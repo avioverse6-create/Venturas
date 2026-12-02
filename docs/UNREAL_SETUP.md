@@ -1,19 +1,25 @@
 # Unreal Engine project
 
-Open `Venturas.uproject` with Unreal Engine 5.4 (or update EngineAssociation to
-the installed compatible UE5 version), allow C++ modules to compile, then press Play.
-The GameMode spawns the first procedural district blockout automatically.
+Open `Venturas.uproject` with Unreal Engine 5.4. If you have another UE5 release,
+update the `EngineAssociation` field to the installed version and regenerate project
+files. Allow the C++ modules to compile, then press Play.
 
-This milestone is a geometry/collision prototype using Unreal's built-in primitive
-meshes. It deliberately does not pretend the GamerX texture pack has been imported:
-the next content pass must select individual textures, create material instances,
-and assign them to road/building/foliage slots.
+The GameMode spawns the first procedural district, a player pawn and an evening
+lighting setup. The district currently uses Unreal's built-in primitive meshes as
+temporary geometry. It has road surfaces, sidewalks, building collision blocks,
+grass patches and simple tree trunk/crown placeholders. The compact top-left HUD
+currently draws a static minimap mockup, health/armour bars and cash.
 
-The character currently has a capsule and third-person camera, but no final skinned
-mesh or animation blueprint yet. Keyboard and gamepad axes are configured for editor
-testing. A touch joystick and HUD widget are the next UI task.
+This is a geometry and gameplay prototype, not final art. The GamerX.mp catalogue
+is the planned source for surface textures:
+https://gamerx.mp/objects/textures/
 
-For Android, install the matching Unreal Android toolchain (Android Studio, SDK/NDK
-and JDK versions required by the chosen UE release), configure Project Settings >
-Platforms > Android, then package ARM64 Development first. Validate on a physical
-phone before enabling shipping optimizations.
+The actual texture files have **not** yet been imported or assigned. The next content
+pass must select specific catalogue entries, create mobile material instances, and
+apply them to the road/building/foliage slots. The character is currently a capsule
+with a third-person camera; it still needs a rigged mesh and animation blueprint.
+Touch joystick input and a live player-position minimap are also pending.
+
+For Android, install the Android toolchain required by the chosen Unreal release,
+configure Project Settings > Platforms > Android, and package an ARM64 Development
+build first. Validate on a physical phone before enabling shipping optimizations.
