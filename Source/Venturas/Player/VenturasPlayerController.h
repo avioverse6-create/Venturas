@@ -8,7 +8,7 @@ class VENTURAS_API AVenturasPlayerController : public APlayerController
 {
     GENERATED_BODY()
 public:
-    AVenturasPlayerController();
+    AVenturasPlayerController();\n    bool IsMoveTouchActive() const { return MoveFinger != INDEX_NONE; }\n    FVector2D GetMoveTouchOrigin() const { return MoveOrigin; }\n    FVector2D GetMoveTouchPosition() const { return CurrentMovePosition; }
 protected:
     virtual void SetupInputComponent() override;
     virtual void PlayerTick(float DeltaTime) override;
