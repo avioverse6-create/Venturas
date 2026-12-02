@@ -1,0 +1,13 @@
+#pragma once
+#include "../core/CollisionWorld.h"
+#include <string>
+#include <vector>
+namespace venturas {
+enum class CityElementType{Road,Sidewalk,BuildingLot,Tree,StreetLight,Grass};
+struct CityElement{CityElementType type;Vec3 center,size;std::string materialSlot;};
+class CityLayout{
+public:void generateMediumDistrict();const std::vector<CityElement>&elements()const{return elements_;}
+ const CollisionWorld&collision()const{return collision_;}
+private:std::vector<CityElement>elements_;CollisionWorld collision_;
+};
+}
