@@ -60,3 +60,15 @@ catalogue is accessible, but the current development environment cannot directly
 download its binary files; use the official per-texture PNG downloads and then run the
 importer. Check GamerX.mp usage terms before redistributing source PNGs in a public
 repository or shipped game.
+
+
+## Automated verify → import → material build
+
+After placing unchanged GamerX PNGs in `assets/gamerx/raw/`:
+
+1. Install Pillow in the local Python environment and run `python tools/validate_gamerx_intake.py` for a dry run.
+2. Review the report. Run `python tools/validate_gamerx_intake.py --write-manifest` to save verified dimensions, alpha status and `downloaded=yes` flags.
+3. In Unreal Editor, run `tools/import_gamerx_textures.py`.
+4. Then run `tools/build_gamerx_materials.py`. It creates one opaque material per approved texture under `/Game/Venturas/Materials/GamerX` and writes `Saved/GamerXMaterialMap.csv` for the world-material assignment pass.
+
+The material builder deliberately does not guess masked foliage or glass transparency. Those need explicit material intent and review before use. It also cannot create road materials until verified road PNGs have been added to the manifest and downloaded. The source catalogue has many road textures, but do not infer a texture filename from a category label.
