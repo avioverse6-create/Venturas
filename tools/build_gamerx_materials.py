@@ -54,8 +54,17 @@ for row in approved:
     unreal.MaterialEditingLibrary.connect_material_property(
         sample, "RGB", unreal.MaterialProperty.MP_BASE_COLOR
     )
-    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
-    material.set_editor_property("two_sided", False)
+    has_alpha = row.get("alpha_status", "").strip().lower() == "present"
+    material.set_editor_property(
+        "blend_mode",
+        unreal.BlendMode.BLEND_MASKED if has_alpha else unreal.BlendMode.BLEND_OPAQUE
+    )
+    material.set_editor_property("two_sided", has_alpha)
+    if has_alpha:
+        material.set_editor_property("opacity_mask_clip_value", 0.333)
+        unreal.MaterialEditingLibrary.connect_material_property(
+            sample, "A", unreal.MaterialProperty.MP_OPACITY_MASK
+        )
     unreal.MaterialEditingLibrary.recompile_material(material)
     unreal.EditorAssetLibrary.save_loaded_asset(material)
     created.append((name, row.get("material_slot", ""), material_path))
