@@ -1,21 +1,27 @@
 # Venturas
 
-Mobile 3D open-world prototype in C++.
+Mobile third-person open-world prototype in C++.
 
-## Current milestone: gameplay foundation
+## Current implementation
 
-- C++17 engine-independent gameplay library.
-- Medium district blockout with roads, sidewalks, building lots, trees and grass material slots.
-- Basic axis-separated obstacle collision.
-- Mobile joystick input model with walk/run and idle-look states.
-- Compact HUD data model for health, armour, cash and minimap visibility.
-- CMake test target.
+- C++17 engine-independent gameplay library with movement states and collision helpers.
+- Unreal Engine 5.4 C++ project scaffold in `Venturas.uproject`.
+- Procedural medium-district blockout: road grid, sidewalks, building collision blocks,
+  grass patches and tree placeholders using instanced meshes.
+- Third-person capsule pawn and follow camera.
+- Evening lighting and a compact top-left HUD mockup (map placeholder, health/armour bars, cash).
+- CMake test target for the portable gameplay core and GitHub Actions workflow.
 
-This is an early prototype foundation, **not yet a playable Android game**. Rendering,
-touchscreen integration, asset import, character rig/animation playback and Android
-packaging remain upcoming milestones.
+The project is an early prototype, **not yet a playable Android release**. The Unreal
+project has not yet been compiled in an Unreal Engine installation or packaged to a
+phone. The current city and HUD use placeholder geometry/graphics.
 
-## Build and test
+## Open in Unreal Engine
+
+Open `Venturas.uproject` with Unreal Engine 5.4, allow C++ modules to compile, then
+press Play. Setup details: [docs/UNREAL_SETUP.md](docs/UNREAL_SETUP.md).
+
+## Build portable C++ core
 
 Requires CMake 3.20+ and a C++17 compiler.
 
@@ -25,13 +31,18 @@ cmake --build build
 ctest --test-dir build --output-on-failure
 ```
 
-## Visual and asset direction
+## Art direction and asset pipeline
 
-GamerX.mp — All Textures is the intended texture catalogue:
+GamerX.mp — All Textures is the intended source catalogue:
 https://gamerx.mp/objects/textures/
 
-Import only selected textures needed by the scene. Keep a source manifest, alpha
-channels and mipmaps; prepare ASTC/ETC2 mobile variants. Textures do not create meshes,
-UVs, skeletons or animation clips; those assets must be supplied separately.
+The actual texture files have **not** yet been imported or assigned. The next content
+pass is to select individual source textures, create mobile material instances, and
+apply them to the city materials. Import only the textures needed for the current
+district; preserve alpha, generate mipmaps and prepare ASTC/ETC2 variants.
 
-See [asset pipeline](docs/ASSET_PIPELINE.md) and [roadmap](docs/ROADMAP.md).
+Textures do not create meshes, UVs, character skeletons or animation clips; those
+assets are separate work items.
+
+See [asset pipeline](docs/ASSET_PIPELINE.md), [Unreal setup](docs/UNREAL_SETUP.md),
+and [roadmap](docs/ROADMAP.md).
