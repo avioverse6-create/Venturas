@@ -10,7 +10,7 @@ Mobile third-person open-world prototype in C++.
   grass patches and tree placeholders using instanced meshes.
 - Third-person capsule pawn and follow camera.
 - Mobile touch input prototype: left-side drag movement and right-side camera drag.
-- Evening lighting and a compact top-left HUD (placeholder minimap, player-driven health/armour bars and cash).
+- Evening lighting and a compact top-left HUD (placeholder minimap, player-driven health/armour bars and cash).\n- GamerX.mp source manifest, category index and Unreal batch PNG importer.
 - CMake test target for the portable gameplay core and GitHub Actions workflow.
 
 The project is an early prototype, **not yet a playable Android release**. The Unreal
@@ -37,7 +37,7 @@ ctest --test-dir build --output-on-failure
 GamerX.mp — All Textures is the intended source catalogue:
 https://gamerx.mp/objects/textures/
 
-The actual texture files have **not** yet been imported or assigned. The next content
+The original GamerX PNG payloads have **not** yet been downloaded into this repository or assigned. The source manifest and batch importer are ready. The next content
 pass is to select individual source textures, create mobile material instances, and
 apply them to the city materials. Import only the textures needed for the current
 district; preserve alpha, generate mipmaps and prepare ASTC/ETC2 variants.
@@ -45,5 +45,5 @@ district; preserve alpha, generate mipmaps and prepare ASTC/ETC2 variants.
 Textures do not create meshes, UVs, character skeletons or animation clips; those
 assets are separate work items.
 
-See [asset pipeline](docs/ASSET_PIPELINE.md), [Unreal setup](docs/UNREAL_SETUP.md),
+See [asset pipeline](docs/ASSET_PIPELINE.md), [GamerX category index](assets/gamerx/catalogue-categories.csv), [Unreal setup](docs/UNREAL_SETUP.md),
 and [roadmap](docs/ROADMAP.md).
