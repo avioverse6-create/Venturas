@@ -10,7 +10,8 @@ Mobile third-person open-world prototype in C++.
   grass patches and tree placeholders using instanced meshes.
 - Third-person capsule pawn and follow camera.
 - Mobile touch input prototype: left-side drag movement and right-side camera drag.
-- Evening lighting and a compact top-left HUD (placeholder minimap, player-driven health/armour bars and cash).\n- GamerX.mp source manifest, category index and Unreal batch PNG importer.
+- Evening lighting and a compact top-left HUD (placeholder minimap, player-driven health/armour bars and cash).
+- GamerX.mp source manifest, category index and Unreal batch PNG importer.
 - CMake test target for the portable gameplay core and GitHub Actions workflow.
 
 The project is an early prototype, **not yet a playable Android release**. The Unreal
