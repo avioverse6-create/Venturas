@@ -38,8 +38,7 @@ Object detail pages also list texture names and source TXD used by their models.
 
 Enable the Unreal Editor **Python Editor Script Plugin**, open the project, then run
 `tools/import_gamerx_textures.py` from the Unreal Python console or an Editor Utility.
-It imports all PNGs in the raw folder to `/Game/Venturas/Textures/GamerX`, with world
-texture LOD grouping, mip generation and streaming enabled. Inspect alpha-bearing
+It imports only PNGs whose manifest rows explicitly say `downloaded=yes`, matching the exact texture name to the PNG filename. It rejects missing/duplicate approved files and warns about unapproved PNGs. Imported assets go to `/Game/Venturas/Textures/GamerX`, with world texture LOD grouping, mip generation and streaming enabled. Inspect alpha-bearing
 foliage/sign textures and set their material blend mode deliberately; the importer
 does not guess masked/translucent material intent.
 
