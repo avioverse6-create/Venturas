@@ -10,8 +10,8 @@
 - [x] Initial visual mobile control guides and player-stat-driven HUD bars.
 
 ## Next milestones
-1. Download the original PNGs needed for every in-game surface from GamerX.mp All Textures, record each exact source in the manifest, and import them using the Unreal batch importer. No other texture source is allowed.
-2. Create and assign mobile materials from those GamerX textures for road, sidewalk, wall, roof, grass, bark, foliage, glass and metal.
+1. Download the original PNGs needed for every in-game surface from GamerX.mp All Textures, record each exact source in the 142-entry manifest, verify dimensions/alpha, and import them using the Unreal batch importer. No other texture source is allowed.
+2. [x] Add deterministic material generation and bind the first verified-texture asset paths to building, sidewalk, ground, bark and foliage components (assets activate when originals are downloaded/imported).\n- [ ] Create and assign final mobile materials from GamerX textures for road/asphalt and road markings, plus glass and remaining surfaces.
 3. Open and compile the Unreal project in the target UE5 installation; resolve any engine-version/API differences.
 4. Replace primitive blockout with modular building, road, curb, lamp and vegetation meshes.
 5. Import a properly licensed rigged character and connect idle, walk and run animations.
