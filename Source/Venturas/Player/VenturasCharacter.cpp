@@ -11,23 +11,19 @@ AVenturasCharacter::AVenturasCharacter()
     bUseControllerRotationPitch = false;
     bUseControllerRotationYaw = false;
     bUseControllerRotationRoll = false;
-
     GetCharacterMovement()->bOrientRotationToMovement = true;
     GetCharacterMovement()->RotationRate = FRotator(0.0f, 540.0f, 0.0f);
     GetCharacterMovement()->MaxWalkSpeed = 360.0f;
     GetCharacterMovement()->BrakingDecelerationWalking = 1800.0f;
-
     CameraBoom = CreateDefaultSubobject<USpringArmComponent>(TEXT("CameraBoom"));
     CameraBoom->SetupAttachment(RootComponent);
     CameraBoom->TargetArmLength = 420.0f;
     CameraBoom->bUsePawnControlRotation = true;
     CameraBoom->SetRelativeLocation(FVector(0, 0, 65));
-
     FollowCamera = CreateDefaultSubobject<UCameraComponent>(TEXT("FollowCamera"));
     FollowCamera->SetupAttachment(CameraBoom, USpringArmComponent::SocketName);
     FollowCamera->bUsePawnControlRotation = false;
 }
-
 void AVenturasCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 {
     Super::SetupPlayerInputComponent(Input);
@@ -38,13 +34,17 @@ void AVenturasCharacter::SetupPlayerInputComponent(UInputComponent* Input)
 }
 void AVenturasCharacter::MoveForward(float Value)
 {
-    if (Controller && FMath::Abs(Value) > KINDA_SMALL_NUMBER)
-        AddMovementInput(FRotationMatrix(Controller->GetControlRotation()).GetUnitAxis(EAxis::X), Value);
+    if (Controller && FMath::Abs(Value) > KINDA_SMALL_NUMBER) {
+        const FRotator Yaw(0, Controller->GetControlRotation().Yaw, 0);
+        AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::X), Value);
+    }
 }
 void AVenturasCharacter::MoveRight(float Value)
 {
-    if (Controller && FMath::Abs(Value) > KINDA_SMALL_NUMBER)
-        AddMovementInput(FRotationMatrix(Controller->GetControlRotation()).GetUnitAxis(EAxis::Y), Value);
+    if (Controller && FMath::Abs(Value) > KINDA_SMALL_NUMBER) {
+        const FRotator Yaw(0, Controller->GetControlRotation().Yaw, 0);
+        AddMovementInput(FRotationMatrix(Yaw).GetUnitAxis(EAxis::Y), Value);
+    }
 }
 void AVenturasCharacter::Turn(float Value) { AddControllerYawInput(Value); }
 void AVenturasCharacter::LookUp(float Value) { AddControllerPitchInput(Value); }
