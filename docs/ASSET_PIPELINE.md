@@ -71,4 +71,16 @@ After placing unchanged GamerX PNGs in `assets/gamerx/raw/`:
 3. In Unreal Editor, run `tools/import_gamerx_textures.py`.
 4. Then run `tools/build_gamerx_materials.py`. It creates one opaque material per approved texture under `/Game/Venturas/Materials/GamerX` and writes `Saved/GamerXMaterialMap.csv` for the world-material assignment pass.
 
-The material builder deliberately does not guess masked foliage or glass transparency. Those need explicit material intent and review before use. It also cannot create road materials until verified road PNGs have been added to the manifest and downloaded. The source catalogue has many road textures, but do not infer a texture filename from a category label.
+The material builder uses the verified manifest alpha flag: PNGs with alpha become two-sided masked materials with the alpha channel connected to Opacity Mask; PNGs without alpha become opaque. Review foliage and glass cutout edges in Unreal before shipping; true translucent glass still needs a dedicated material setup. It also cannot create road materials until verified road PNGs have been added to the manifest and downloaded. The source catalogue has many road textures, but do not infer a texture filename from a category label.
+
+
+## Current world bindings
+
+`AVenturasCityBlockout` now attempts to load generated GamerX materials by their deterministic asset paths:
+- Buildings: `M_GX_brickred`
+- Sidewalks: `M_GX_concretenewb256`
+- Grass/ground: `M_GX_des_dirtgrassmixbmp`
+- Tree trunk/bark: `M_GX_kbtree3_test`
+- Tree crown/foliage: `M_GX_vegaspalm01_128`
+
+If a texture has not been downloaded, verified, imported and built, the corresponding component stays without that final material. No default engine texture is substituted. Road asphalt and road markings still need exact GamerX source texture entries before the road component can be bound.
