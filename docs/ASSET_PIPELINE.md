@@ -16,9 +16,9 @@ leave the greybox material visibly provisional.
 
 ## Source selection already catalogued
 
-`assets/texture-manifest.csv` is a starter selection index. Texture names and TXD
+`assets/texture-manifest.csv` is a source selection index. Texture names and TXD
 associations were transcribed from GamerX.mp texture/object catalogue pages. It is
-not proof that PNGs have been downloaded. All rows currently say `downloaded=no`
+not proof that PNGs have been downloaded. The current manifest contains 122 catalogued texture names. Rows still say `downloaded=no`
 and `alpha_status=unknown` until the original PNG is inspected.
 
 The exact PNG download action is provided on each texture file page. For example,
