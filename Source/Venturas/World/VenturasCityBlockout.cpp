@@ -12,7 +12,7 @@ AVenturasCityBlockout::AVenturasCityBlockout()
     auto MakeHISM = [this](const TCHAR* Name, const TCHAR* MeshPath) {
         auto* C = CreateDefaultSubobject<UHierarchicalInstancedStaticMeshComponent>(Name);
         C->SetupAttachment(SceneRoot);
-        static ConstructorHelpers::FObjectFinder<UStaticMesh> Mesh(MeshPath);
+        ConstructorHelpers::FObjectFinder<UStaticMesh> Mesh(MeshPath);
         if (Mesh.Succeeded()) C->SetStaticMesh(Mesh.Object);
         C->SetMobility(EComponentMobility::Static);
         C->SetCollisionObjectType(ECC_WorldStatic);
@@ -32,7 +32,6 @@ AVenturasCityBlockout::AVenturasCityBlockout()
     TreeCrowns->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     GrassPatches->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 }
-
 void AVenturasCityBlockout::AddBox(UHierarchicalInstancedStaticMeshComponent* C,
                                    FVector Center, FVector Size, bool bCollision)
 {
@@ -40,7 +39,6 @@ void AVenturasCityBlockout::AddBox(UHierarchicalInstancedStaticMeshComponent* C,
     C->AddInstance(FTransform(FRotator::ZeroRotator, Center, Size / 100.0f));
     C->SetCollisionEnabled(bCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 }
-
 void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
@@ -52,7 +50,6 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
     constexpr int NX = 4, NY = 3;
     const float DistrictWidth = NX * Block;
     const float DistrictDepth = NY * Block;
-
     for (int X = 0; X <= NX; ++X) {
         const float PX = X * Block;
         AddBox(Roads, FVector(PX, DistrictDepth * .5f, -9), FVector(820, DistrictDepth + 900, 18), false);
@@ -65,7 +62,6 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
         AddBox(Sidewalks, FVector(DistrictWidth * .5f, PY - 520, 12), FVector(DistrictWidth + 900, 220, 24), true);
         AddBox(Sidewalks, FVector(DistrictWidth * .5f, PY + 520, 12), FVector(DistrictWidth + 900, 220, 24), true);
     }
-
     for (int X = 0; X < NX; ++X) for (int Y = 0; Y < NY; ++Y) {
         const FVector C(X * Block + Block * .5f, Y * Block + Block * .5f, 0);
         AddBox(Buildings, C + FVector(0, 0, 520), FVector(1500, 1750, 1040), true);
