@@ -2,6 +2,7 @@
 #include "Components/SceneComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
+#include "Materials/MaterialInterface.h"
 
 AVenturasCityBlockout::AVenturasCityBlockout()
 {
@@ -31,6 +32,19 @@ AVenturasCityBlockout::AVenturasCityBlockout()
     TreeTrunks->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     TreeCrowns->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     GrassPatches->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+
+    // Final materials are generated only from verified GamerX PNGs. Missing assets
+    // are intentionally left unassigned; no engine or third-party texture fallback.
+    auto ApplyGamerX = [](UHierarchicalInstancedStaticMeshComponent* Component,
+                          const TCHAR* MaterialPath) {
+        if (!Component) return;
+        UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, MaterialPath);
+        if (Material) Component->SetMaterial(0, Material);
+    };
+    ApplyGamerX(Buildings, TEXT("/Game/Venturas/Materials/GamerX/M_GX_brickred.M_GX_brickred"));
+    ApplyGamerX(Sidewalks, TEXT("/Game/Venturas/Materials/GamerX/M_GX_concretenewb256.M_GX_concretenewb256"));
+    ApplyGamerX(GrassPatches, TEXT("/Game/Venturas/Materials/GamerX/M_GX_des_dirtgrassmixbmp.M_GX_des_dirtgrassmixbmp"));
+    ApplyGamerX(TreeTrunks, TEXT("/Game/Venturas/Materials/GamerX/M_GX_wood14s.M_GX_wood14s"));
 }
 void AVenturasCityBlockout::AddBox(UHierarchicalInstancedStaticMeshComponent* C,
                                    FVector Center, FVector Size, bool bCollision)
