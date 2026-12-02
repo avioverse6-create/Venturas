@@ -1,2 +1,32 @@
-source_page,source_filename,material_slot,width,height,alpha,notes
-https://gamerx.mp/objects/textures/,,,,,,
+texture_name,category,material_slot,source_txd,source_page,expected_use,alpha_status,downloaded
+kb_bckdrp,sky_backdrop,sky_backdrop,runwayx.txd,https://gamerx.mp/objects/textures/runwayx/,background/backdrop,unknown,no
+brickred,bricks,building_wall,gx_bdups_int.txd,https://gamerx.mp/objects/20056-gx-bdups-int/,red brick wall,unknown,no
+comptwall23,walls,building_wall,gx_bdups_int.txd,https://gamerx.mp/objects/20056-gx-bdups-int/,building wall,unknown,no
+marble01_128,stone,interior_floor,gx_bdups_int.txd,https://gamerx.mp/objects/20056-gx-bdups-int/,polished stone surface,unknown,no
+des_dirtgrassmixbmp,grass_ground,terrain_ground,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,dirt and grass blend,unknown,no
+des_dirtgrassmixc,grass_ground,terrain_ground,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,dirt and grass blend companion,unknown,no
+des_dirt2blend,soil,terrain_ground,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,blended dirt,unknown,no
+des_dirt2track,soil,terrain_ground,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,dirt track,unknown,no
+des_shingles,roof,roof,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,roof shingles,unknown,no
+des_woodfence1,wood,fence,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,wooden fence,unknown,no
+offwhitebrix,bricks,building_wall,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,light brick wall,unknown,no
+steel64,metal,metal_trim,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,steel surface,unknown,no
+wood14s,wood,wood_trim,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,wood surface,unknown,no
+grass_128hv,grass_ground,terrain_grass,gx_woodhaus04_int.txd,https://gamerx.mp/objects/20032-gx-woodhaus04-int/,grass,unknown,no
+grass_path_law,grass_ground,terrain_ground,gx_woodhaus04_int.txd,https://gamerx.mp/objects/20032-gx-woodhaus04-int/,grass path,unknown,no
+sw_barnwood1,wood,building_wall,gx_woodhaus04_int.txd,https://gamerx.mp/objects/20032-gx-woodhaus04-int/,weathered barn wood,unknown,no
+sw_barnwoodblu,wood,building_wall,gx_woodhaus04_int.txd,https://gamerx.mp/objects/20032-gx-woodhaus04-int/,painted barn wood,unknown,no
+sw_wallbrick_06,bricks,building_wall,gx_woodhaus04_int.txd,https://gamerx.mp/objects/20032-gx-woodhaus04-int/,brick wall,unknown,no
+rufwallb256hi,walls,building_wall,gx_woodhaus04_int.txd,https://gamerx.mp/objects/20032-gx-woodhaus04-int/,rough wall,unknown,no
+concretenewb256,concrete,building_concrete,gx_box_hse_01_int.txd,https://gamerx.mp/objects/20069-gx-box-hse-01-int/,concrete,unknown,no
+ws_blocks_grey_1,concrete,building_concrete,gx_box_hse_01_int.txd,https://gamerx.mp/objects/20069-gx-box-hse-01-int/,grey blockwork,unknown,no
+ws_rooftarmac1,roof,roof,gx_box_hse_01_int.txd,https://gamerx.mp/objects/20069-gx-box-hse-01-int/,roof tarmac,unknown,no
+ws_chimneypot,roof,roof_detail,gx_box_hse_01_int.txd,https://gamerx.mp/objects/20069-gx-box-hse-01-int/,chimney material,unknown,no
+fence1,wood,fence,gx_woodhaus04_int.txd,https://gamerx.mp/objects/20032-gx-woodhaus04-int/,fence material,unknown,no
+aluminiumbands256,metal,metal_trim,gx_ganghous01_int.txd,https://gamerx.mp/objects/20086-gx-ganghous01-int/,aluminium bands,unknown,no
+heliconcrete,concrete,building_concrete,gx_ganghous01_int.txd,https://gamerx.mp/objects/20086-gx-ganghous01-int/,concrete wall,unknown,no
+motel_wall4,walls,building_wall,gx_ganghous01_int.txd,https://gamerx.mp/objects/20086-gx-ganghous01-int/,painted motel wall,unknown,no
+ws_rotten_concrete1,concrete,building_concrete,gx_ganghous01_int.txd,https://gamerx.mp/objects/20086-gx-ganghous01-int/,aged concrete,unknown,no
+ab_wallpaper01,interior_wall,interior_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,wallpaper,unknown,no
+mp_carter_tilewall,tiles,interior_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,wall tile,unknown,no
+ws_peeling_ceiling1_big,interior_wall,interior_ceiling,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,worn ceiling,unknown,no
