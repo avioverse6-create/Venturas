@@ -13,7 +13,7 @@ AVenturasPlayerController::AVenturasPlayerController()
     bEnableMouseOverEvents = false;
 }
 
-void AVenturasPlayerController::SetupInputComponent()
+void AVenturasPlayerController::PlayerTick(float DeltaTime)\n{\n    Super::PlayerTick(DeltaTime);\n    if (MoveFinger != INDEX_NONE) ApplyJoystick(CurrentMovePosition);\n}\n\nvoid AVenturasPlayerController::SetupInputComponent()
 {
     Super::SetupInputComponent();
     if (!InputComponent) return;
@@ -56,7 +56,7 @@ void AVenturasPlayerController::TouchMoved(ETouchIndex::Type Finger, FVector Loc
 void AVenturasPlayerController::TouchReleased(ETouchIndex::Type Finger, FVector Location)
 {
     const int32 FingerId = static_cast<int32>(Finger);
-    if (FingerId == MoveFinger) MoveFinger = INDEX_NONE;
+    if (FingerId == MoveFinger) { MoveFinger = INDEX_NONE; CurrentMovePosition = MoveOrigin; }
     if (FingerId == LookFinger) LookFinger = INDEX_NONE;
 }
 
