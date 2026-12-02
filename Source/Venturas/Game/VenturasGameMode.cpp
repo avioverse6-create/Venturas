@@ -3,7 +3,7 @@
 #include "World/VenturasCityBlockout.h"
 #include "UI/VenturasHUD.h"
 #include "Engine/World.h"
-#include "Engine/PlayerController.h"
+#include "GameFramework/PlayerController.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/SkyLight.h"
 #include "Engine/ExponentialHeightFog.h"
