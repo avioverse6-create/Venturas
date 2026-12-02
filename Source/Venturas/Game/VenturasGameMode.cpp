@@ -3,7 +3,7 @@
 #include "World/VenturasCityBlockout.h"
 #include "UI/VenturasHUD.h"
 #include "Engine/World.h"
-#include "Engine/PlayerStart.h"
+#include "Engine/PlayerController.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/SkyLight.h"
 #include "Engine/ExponentialHeightFog.h"
@@ -25,9 +25,14 @@ void AVenturasGameMode::StartPlay()
     World->SpawnActor<AVenturasCityBlockout>(AVenturasCityBlockout::StaticClass(),
         FVector::ZeroVector, FRotator::ZeroRotator);
 
-    // Spawn point on a clear block near the first intersection.
-    World->SpawnActor<APlayerStart>(APlayerStart::StaticClass(),
-        FVector(1150, 1150, 130), FRotator(0, 135, 0));
+    // Explicit fallback spawn so the prototype does not depend on a hand-placed PlayerStart.
+    if (APlayerController* PC = World->GetFirstPlayerController()) {
+        if (!PC->GetPawn()) {
+            AVenturasCharacter* Pawn = World->SpawnActor<AVenturasCharacter>(
+                AVenturasCharacter::StaticClass(), FVector(0, 1000, 150), FRotator(0, 90, 0));
+            if (Pawn) PC->Possess(Pawn);
+        }
+    }
 
     ADirectionalLight* Sun = World->SpawnActor<ADirectionalLight>(
         ADirectionalLight::StaticClass(), FVector(0, 0, 900), FRotator(-12, -35, 0));
@@ -44,6 +49,6 @@ void AVenturasGameMode::StartPlay()
         AExponentialHeightFog::StaticClass());
     if (Fog) {
         Fog->GetComponent()->FogDensity = 0.008f;
-        Fog->GetComponent()->FogInscatteringColor = FColor(48, 57, 78);
+        Fog->GetComponent()->FogInscatteringColor = FLinearColor(0.08f, 0.10f, 0.16f);
     }
 }
