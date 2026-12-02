@@ -121,3 +121,23 @@ snpdhus2,walls,building_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/200
 ws_altz_wall7,walls,interior_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,interior wall,unknown,no
 ws_peeling_ceiling2,interior_wall,interior_ceiling,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,interior ceiling,unknown,no
 ws_green_wall1,walls,building_wall,gx_box_hse_01_int.txd,https://gamerx.mp/objects/20069-gx-box-hse-01-int/,building wall,unknown,no
+des_sherrifwall1,walls,building_wall,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,building wall,unknown,no
+hs3_wall5,walls,building_wall,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,building wall,unknown,no
+hsv_wall1,walls,building_wall,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,building wall,unknown,no
+mp_burn_ceiling,interior_wall,interior_ceiling,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,interior ceiling,unknown,no
+mp_motel_whitewall,walls,building_wall,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,building wall,unknown,no
+skirtingb,wood,building_trim,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,building trim,unknown,no
+sw_flag01,fabric,flag,gx_bighus01_int.txd,https://gamerx.mp/objects/20034-gx-bighus01-int/,flag,unknown,no
+flooringwd02_int,wood,interior_floor,gx_bigburb_03_int.txd,https://gamerx.mp/objects/20036-gx-bigburb-03-int/,interior floor,unknown,no
+sw_wind10,glass_windows,window,gx_bigburb_03_int.txd,https://gamerx.mp/objects/20036-gx-bigburb-03-int/,window,unknown,no
+ventc64,metal,building_trim,gx_bigburb_03_int.txd,https://gamerx.mp/objects/20036-gx-bigburb-03-int/,building trim,unknown,no
+airportwall_2_2,walls,building_wall,gx_opmans01_int.txd,https://gamerx.mp/objects/20060-gx-opmans01-int/,building wall,unknown,no
+backstageceiling1_128,interior_wall,interior_ceiling,gx_opmans01_int.txd,https://gamerx.mp/objects/20060-gx-opmans01-int/,interior ceiling,unknown,no
+chromepipe2_64hv,metal,building_trim,gx_opmans01_int.txd,https://gamerx.mp/objects/20060-gx-opmans01-int/,building trim,unknown,no
+concpanel_la,concrete,building_concrete,gx_opmans01_int.txd,https://gamerx.mp/objects/20060-gx-opmans01-int/,building concrete,unknown,no
+concretewall22_256,concrete,building_concrete,gx_opmans01_int.txd,https://gamerx.mp/objects/20060-gx-opmans01-int/,building concrete,unknown,no
+gx_opm_glass,glass_windows,window,gx_opmans01_int.txd,https://gamerx.mp/objects/20060-gx-opmans01-int/,window,unknown,no
+ws_corrugated2,metal,roof,gx_opmans01_int.txd,https://gamerx.mp/objects/20060-gx-opmans01-int/,roof,unknown,no
+kbtree3_test,plants_trees,foliage,gx_palm_small.txd,https://gamerx.mp/objects/20004-gx-palm-small/,foliage,unknown,no
+planta256,plants_trees,foliage,gx_palm_small.txd,https://gamerx.mp/objects/20004-gx-palm-small/,foliage,unknown,no
+vegaspalm01_128,plants_trees,foliage,gx_palm_small.txd,https://gamerx.mp/objects/20004-gx-palm-small/,foliage,unknown,no
