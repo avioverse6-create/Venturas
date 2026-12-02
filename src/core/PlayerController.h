@@ -1,0 +1,16 @@
+#pragma once
+#include "CollisionWorld.h"
+namespace venturas {
+struct JoystickInput{float x{0},y{0};bool sprint{false};};
+enum class PlayerAnimation{IdleLook,Walk,Run};
+struct PlayerState{
+ Vec3 position{0,0,0};float yawRadians{0};float health{100},armour{0},dollars{500};
+ PlayerAnimation animation{PlayerAnimation::IdleLook};float idleSeconds{0};
+};
+class PlayerController{
+public:
+ PlayerController(float walkSpeed=2.2f,float runSpeed=4.0f);
+ void update(PlayerState&,JoystickInput,float dt,const CollisionWorld&);
+private:float walkSpeed_,runSpeed_;
+};
+}
