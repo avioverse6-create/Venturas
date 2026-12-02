@@ -103,7 +103,7 @@ def main():
             print("[FOUND] {} -> {}".format(name, candidates[0]))
             if args.download:
                 data = fetch(candidates[0])
-                if not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                if not data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10))):
                     raise ValueError("response is not a PNG")
                 with open(target, "wb") as out:
                     out.write(data)
