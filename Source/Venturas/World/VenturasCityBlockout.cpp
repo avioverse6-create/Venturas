@@ -44,7 +44,8 @@ AVenturasCityBlockout::AVenturasCityBlockout()
     ApplyGamerX(Buildings, TEXT("/Game/Venturas/Materials/GamerX/M_GX_brickred.M_GX_brickred"));
     ApplyGamerX(Sidewalks, TEXT("/Game/Venturas/Materials/GamerX/M_GX_concretenewb256.M_GX_concretenewb256"));
     ApplyGamerX(GrassPatches, TEXT("/Game/Venturas/Materials/GamerX/M_GX_des_dirtgrassmixbmp.M_GX_des_dirtgrassmixbmp"));
-    ApplyGamerX(TreeTrunks, TEXT("/Game/Venturas/Materials/GamerX/M_GX_wood14s.M_GX_wood14s"));
+    ApplyGamerX(TreeTrunks, TEXT("/Game/Venturas/Materials/GamerX/M_GX_kbtree3_test.M_GX_kbtree3_test"));
+    ApplyGamerX(TreeCrowns, TEXT("/Game/Venturas/Materials/GamerX/M_GX_vegaspalm01_128.M_GX_vegaspalm01_128"));
 }
 void AVenturasCityBlockout::AddBox(UHierarchicalInstancedStaticMeshComponent* C,
                                    FVector Center, FVector Size, bool bCollision)
