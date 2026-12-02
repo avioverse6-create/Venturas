@@ -1,6 +1,12 @@
 name: Import selected GamerX textures
 
 on:
+  push:
+    paths:
+      - '.github/workflows/import-gamerx-textures.yml'
+      - 'tools/download_gamerx_textures.py'
+      - 'tools/validate_gamerx_intake.py'
+      - 'assets/texture-manifest.csv'
   workflow_dispatch:
     inputs:
       limit:
