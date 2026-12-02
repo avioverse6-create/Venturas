@@ -1,5 +1,5 @@
 #include "VenturasGameMode.h"
-#include "Player/VenturasCharacter.h"
+#include "Player/VenturasCharacter.h"\n#include "Player/VenturasPlayerController.h"
 #include "World/VenturasCityBlockout.h"
 #include "UI/VenturasHUD.h"
 #include "Engine/World.h"
@@ -13,7 +13,7 @@
 
 AVenturasGameMode::AVenturasGameMode()
 {
-    DefaultPawnClass = AVenturasCharacter::StaticClass();
+    DefaultPawnClass = AVenturasCharacter::StaticClass();\n    PlayerControllerClass = AVenturasPlayerController::StaticClass();
     HUDClass = AVenturasHUD::StaticClass();
 }
 void AVenturasGameMode::StartPlay()
