@@ -14,3 +14,12 @@ Performance requirements for the first device build:
 - profile CPU/GPU frame time, memory and thermal throttling on real phones.
 
 Do not claim stable performance until a test build has been profiled on target devices.
+
+
+## Touch controls (prototype)
+The custom `AVenturasPlayerController` splits the touchscreen into two zones:
+- Touch and drag on the left half to move relative to the camera yaw.
+- Touch and drag on the right half to orbit the third-person camera.
+- Releasing the movement finger stops adding movement input on the next frame.
+
+This is an input prototype, not a finished on-screen joystick widget yet. Device testing is required for finger tracking, sensitivity, safe areas, and different aspect ratios. Keep the final virtual-stick visual and touch hit areas comfortably inside the mobile safe area.
