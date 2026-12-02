@@ -16,7 +16,7 @@ import re
 import sys
 import time
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlparse, unquote
+from urllib.parse import urljoin, urlparse, unquote, urlencode
 from urllib.request import Request, urlopen
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -90,25 +90,20 @@ def main():
             print("[SKIP] {} already exists; validate it before marking approved".format(name))
             continue
         try:
-            candidates = discover_pngs(page, name)
-            if not candidates:
-                print("[MISS] {} — no matching PNG link on {}".format(name, page))
-                failed += 1
-                continue
-            if len(candidates) > 1:
-                print("[AMBIGUOUS] {} — {}".format(name, ", ".join(candidates)))
-                failed += 1
-                continue
-            found += 1
-            print("[FOUND] {} -> {}".format(name, candidates[0]))
+            txd_key = os.path.splitext(os.path.basename(txd))[0]
+            image_url = "https://gamerx.mp/objects/texture.png?" + urlencode({"txd": txd_key, "tex": name})
+            print("[FETCH] {} -> {}".format(name, image_url))
             if args.download:
-                data = fetch(candidates[0])
+                data = fetch(image_url)
                 if not data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10))):
-                    raise ValueError("response is not a PNG")
+                    raise ValueError("response is not a PNG (texture name or source TXD may be invalid)")
                 with open(target, "wb") as out:
                     out.write(data)
                 saved += 1
+                found += 1
                 print("[SAVED] {} ({} bytes)".format(target, len(data)))
+            else:
+                found += 1
             time.sleep(max(0.0, args.delay))
         except Exception as exc:
             failed += 1
