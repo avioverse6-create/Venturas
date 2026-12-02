@@ -30,3 +30,16 @@ ws_rotten_concrete1,concrete,building_concrete,gx_ganghous01_int.txd,https://gam
 ab_wallpaper01,interior_wall,interior_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,wallpaper,unknown,no
 mp_carter_tilewall,tiles,interior_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,wall tile,unknown,no
 ws_peeling_ceiling1_big,interior_wall,interior_ceiling,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,worn ceiling,unknown,no
+block2bb,concrete,building_concrete,gx_bighus03_int.txd,https://gamerx.mp/objects/20033-gx-bighus03-int/,concrete block surface,unknown,no
+corr_roof1,roof,roof,gx_bighus03_int.txd,https://gamerx.mp/objects/20033-gx-bighus03-int/,corrugated roof,unknown,no
+des_dirt2,soil,terrain_ground,gx_bighus03_int.txd,https://gamerx.mp/objects/20033-gx-bighus03-int/,desert dirt,unknown,no
+des_ghotwood1,wood,building_wall,gx_bighus03_int.txd,https://gamerx.mp/objects/20033-gx-bighus03-int/,weathered wood,unknown,no
+grass_concpath_128hv,grass_ground,terrain_ground,gx_bighus03_int.txd,https://gamerx.mp/objects/20033-gx-bighus03-int/,grass beside concrete path,unknown,no
+hs3_wall2,walls,building_wall,gx_bighus03_int.txd,https://gamerx.mp/objects/20033-gx-bighus03-int/,exterior wall surface,unknown,no
+sw_lattice,wood,fence,gx_bighus03_int.txd,https://gamerx.mp/objects/20033-gx-bighus03-int/,wood lattice fence,unknown,no
+sw_wind09,wood,building_trim,gx_bighus03_int.txd,https://gamerx.mp/objects/20033-gx-bighus03-int/,wooden exterior trim,unknown,no
+shingles4,roof,roof,gx_bigburb_03_int.txd,https://gamerx.mp/objects/20036-gx-bigburb-03-int/,roof shingles,unknown,no
+wallbeigenew256,walls,building_wall,gx_bigburb_03_int.txd,https://gamerx.mp/objects/20036-gx-bigburb-03-int/,beige wall surface,unknown,no
+ws_vic_wood1,wood,building_wall,gx_bigburb_03_int.txd,https://gamerx.mp/objects/20036-gx-bigburb-03-int/,wood wall surface,unknown,no
+hs3_wall1,walls,building_wall,gx_bigburb_03_int.txd,https://gamerx.mp/objects/20036-gx-bigburb-03-int/,exterior wall surface,unknown,no
+shingles1,roof,roof,gx_box_hse_14_int.txd,https://gamerx.mp/objects/20066-gx-box-hse-14-int/,roof shingles,unknown,no
