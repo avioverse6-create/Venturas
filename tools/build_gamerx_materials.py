@@ -44,13 +44,22 @@ for row in approved:
         unreal.log_error("Could not create material: " + material_path)
         continue
 
-    # Rebuild graph deterministically so rerunning the script updates the texture.
+    # Rebuild graph deterministically. Explicit UV tiling prevents a small GTA
+    # surface texture from being stretched across an entire building/ground slab.
     unreal.MaterialEditingLibrary.delete_all_material_expressions(material)
+    uv = unreal.MaterialEditingLibrary.create_material_expression(
+        material, unreal.MaterialExpressionTextureCoordinate, -640, 40
+    )
+    slot = row.get("material_slot", "").strip().lower()
+    tiling = 3.0 if slot in ("building_wall", "building_concrete", "roof", "terrain_ground", "terrain_grass") else 1.5
+    uv.set_editor_property("u_tiling", tiling)
+    uv.set_editor_property("v_tiling", tiling)
     sample = unreal.MaterialEditingLibrary.create_material_expression(
         material, unreal.MaterialExpressionTextureSampleParameter2D, -320, 0
     )
     sample.set_editor_property("parameter_name", "GamerXTexture")
     sample.set_editor_property("texture", texture)
+    unreal.MaterialEditingLibrary.connect_material_expressions(uv, "", sample, "UVs")
     unreal.MaterialEditingLibrary.connect_material_property(
         sample, "RGB", unreal.MaterialProperty.MP_BASE_COLOR
     )
