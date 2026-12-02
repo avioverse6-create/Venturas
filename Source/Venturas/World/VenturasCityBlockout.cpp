@@ -79,9 +79,32 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
     }
     for (int X = 0; X < NX; ++X) for (int Y = 0; Y < NY; ++Y) {
         const FVector C(X * Block + Block * .5f, Y * Block + Block * .5f, 0);
-        AddBox(Buildings, C + FVector(0, 0, 520), FVector(1500, 1750, 1040), true);
-        AddBox(GrassPatches, C + FVector(1000, 0, 8), FVector(700, 1100, 16), false);
-        AddBox(TreeTrunks, C + FVector(1000, 400, 180), FVector(110, 110, 360), true);
-        AddBox(TreeCrowns, C + FVector(1000, 400, 560), FVector(520, 520, 600), false);
+        const int Pattern = (X * 7 + Y * 11) % 4;
+
+        // A small plaza/yard occupies the center of every block. Building footprints
+        // vary per block so the district does not read as a repeated grid of cubes.
+        AddBox(GrassPatches, C + FVector(0, 0, 7), FVector(920, 1120, 14), false);
+        if (Pattern == 0) {
+            AddBox(Buildings, C + FVector(-620, -280, 390), FVector(900, 1180, 780), true);
+            AddBox(Buildings, C + FVector(520, 360, 610), FVector(760, 920, 1220), true);
+            AddBox(Buildings, C + FVector(40, 850, 260), FVector(1120, 420, 520), true);
+        } else if (Pattern == 1) {
+            AddBox(Buildings, C + FVector(-300, 120, 720), FVector(1780, 1480, 1440), true);
+            AddBox(Buildings, C + FVector(780, -760, 260), FVector(520, 520, 520), true);
+        } else if (Pattern == 2) {
+            AddBox(Buildings, C + FVector(-650, 420, 330), FVector(820, 980, 660), true);
+            AddBox(Buildings, C + FVector(520, -360, 470), FVector(920, 760, 940), true);
+        } else {
+            AddBox(Buildings, C + FVector(0, -180, 520), FVector(1380, 1560, 1040), true);
+        }
+
+        // Two trees and a narrow planted strip give each block a readable edge.
+        AddBox(GrassPatches, C + FVector(-1050, 0, 6), FVector(180, 1780, 12), false);
+        for (int Tree = 0; Tree < 2; ++Tree) {
+            const float TX = Tree == 0 ? 1050.0f : -1050.0f;
+            const float TY = Tree == 0 ? -780.0f : 780.0f;
+            AddBox(TreeTrunks, C + FVector(TX, TY, 175), FVector(95, 95, 350), true);
+            AddBox(TreeCrowns, C + FVector(TX, TY, 545), FVector(430, 430, 520), false);
+        }
     }
 }
