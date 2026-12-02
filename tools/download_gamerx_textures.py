@@ -1,0 +1,124 @@
+#!/usr/bin/env python3
+"""Download original PNGs from GamerX TXD texture pages for manifest-approved names.
+
+Usage:
+  python tools/download_gamerx_textures.py                 # dry run
+  python tools/download_gamerx_textures.py --download      # fetch matching PNGs
+  python tools/download_gamerx_textures.py --download --limit 20
+
+The script discovers PNG links from GamerX pages instead of guessing CDN paths.
+It never substitutes generated or third-party images.
+"""
+import argparse
+import csv
+import os
+import re
+import sys
+import time
+from html.parser import HTMLParser
+from urllib.parse import urljoin, urlparse, unquote
+from urllib.request import Request, urlopen
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+MANIFEST = os.path.join(ROOT, "assets", "texture-manifest.csv")
+RAW_DIR = os.path.join(ROOT, "assets", "gamerx", "raw")
+BASE = "https://gamerx.mp/objects/textures/"
+USER_AGENT = "Venturas-GamerX-Asset-Intake/1.0 (original texture downloader)"
+
+class LinkParser(HTMLParser):
+    def __init__(self):
+        super().__init__()
+        self.links = []
+    def handle_starttag(self, tag, attrs):
+        a = dict(attrs)
+        if tag == "a" and a.get("href"):
+            self.links.append((a["href"], a.get("download", "")))
+        if tag == "img" and a.get("src"):
+            self.links.append((a["src"], a.get("alt", "")))
+
+def fetch(url):
+    req = Request(url, headers={"User-Agent": USER_AGENT})
+    with urlopen(req, timeout=30) as response:
+        if response.status != 200:
+            raise RuntimeError("HTTP {} for {}".format(response.status, url))
+        return response.read()
+
+def page_for_txd(txd):
+    stem = os.path.splitext(os.path.basename(txd))[0]
+    slug = re.sub(r"[^a-zA-Z0-9]+", "-", stem).strip("-").lower()
+    return urljoin(BASE, slug + "/")
+
+def discover_pngs(page_url, texture_name):
+    html = fetch(page_url).decode("utf-8", errors="replace")
+    parser = LinkParser()
+    parser.feed(html)
+    matches = []
+    for href, hint in parser.links:
+        absolute = urljoin(page_url, href)
+        parsed = urlparse(absolute)
+        filename = unquote(os.path.basename(parsed.path))
+        if not filename.lower().endswith(".png"):
+            continue
+        stem = os.path.splitext(filename)[0].lower()
+        hint_text = (hint or "").lower()
+        if stem == texture_name.lower() or texture_name.lower() in hint_text:
+            matches.append(absolute)
+    # Stable unique ordering; prefer an exact filename match.
+    return sorted(set(matches), key=lambda u: (os.path.splitext(os.path.basename(urlparse(u).path))[0].lower() != texture_name.lower(), u))
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--download", action="store_true", help="actually download PNG files")
+    ap.add_argument("--limit", type=int, default=0, help="maximum number of textures to process")
+    ap.add_argument("--delay", type=float, default=0.4, help="seconds between requests")
+    args = ap.parse_args()
+
+    with open(MANIFEST, newline="", encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    pending = [r for r in rows if r.get("downloaded", "").strip().lower() != "yes"]
+    if args.limit:
+        pending = pending[:args.limit]
+    os.makedirs(RAW_DIR, exist_ok=True)
+
+    found = saved = failed = 0
+    for row in pending:
+        name = row["texture_name"].strip()
+        txd = row["source_txd"].strip()
+        page = page_for_txd(txd)
+        target = os.path.join(RAW_DIR, name + ".png")
+        if os.path.isfile(target):
+            print("[SKIP] {} already exists; validate it before marking approved".format(name))
+            continue
+        try:
+            candidates = discover_pngs(page, name)
+            if not candidates:
+                print("[MISS] {} — no matching PNG link on {}".format(name, page))
+                failed += 1
+                continue
+            if len(candidates) > 1:
+                print("[AMBIGUOUS] {} — {}".format(name, ", ".join(candidates)))
+                failed += 1
+                continue
+            found += 1
+            print("[FOUND] {} -> {}".format(name, candidates[0]))
+            if args.download:
+                data = fetch(candidates[0])
+                if not data.startswith(b"\\x89PNG\\r\\n\\x1a\\n"):
+                    raise ValueError("response is not a PNG")
+                with open(target, "wb") as out:
+                    out.write(data)
+                saved += 1
+                print("[SAVED] {} ({} bytes)".format(target, len(data)))
+            time.sleep(max(0.0, args.delay))
+        except Exception as exc:
+            failed += 1
+            print("[ERROR] {}: {}".format(name, exc), file=sys.stderr)
+
+    print("\nSummary: {} matching links, {} PNGs downloaded, {} unresolved.".format(found, saved, failed))
+    if not args.download:
+        print("Dry run only. Re-run with --download to save original PNGs.")
+    if failed:
+        sys.exit(2)
+
+if __name__ == "__main__":
+    main()
