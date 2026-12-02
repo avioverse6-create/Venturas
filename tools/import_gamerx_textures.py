@@ -3,7 +3,7 @@
 import os
 import unreal
 
-PROJECT_ROOT = os.path.abspath(os.path.join(unreal.Paths.project_dir(), ".."))
+PROJECT_ROOT = os.path.abspath(unreal.Paths.project_dir())
 SOURCE_DIR = os.path.join(PROJECT_ROOT, "assets", "gamerx", "raw")
 DESTINATION = "/Game/Venturas/Textures/GamerX"
 
