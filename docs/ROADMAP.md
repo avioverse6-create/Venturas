@@ -12,6 +12,6 @@
 2. Import selected GamerX.mp textures and create road, sidewalk, wall, roof, grass, bark and foliage materials.
 3. Replace primitive blockout with modular building, road, curb, lamp and vegetation meshes.
 4. Import a rigged character and connect idle, walk and run animations.
-5. Add a touch joystick, right-side camera drag and responsive mobile HUD.
-6. Replace the static minimap mockup with a player-following map/capture.
-7. Package Android ARM64 Development and profile on real target phones.
+5. [x] Add first-pass left-side touch movement and right-side camera drag in a custom player controller.\n6. Add a visible virtual-stick widget, tune touch zones/sensitivity and make the HUD responsive.
+7. Replace the static minimap mockup with a player-following map/capture.
+8. Package Android ARM64 Development and profile on real target phones.
