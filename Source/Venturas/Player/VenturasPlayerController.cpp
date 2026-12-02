@@ -1,9 +1,6 @@
 #include "VenturasPlayerController.h"
-#include "GameFramework/Character.h"
 #include "GameFramework/Pawn.h"
 #include "GameFramework/PlayerInput.h"
-#include "Engine/Engine.h"
-#include "Engine/GameViewportClient.h"
 
 AVenturasPlayerController::AVenturasPlayerController()
 {
@@ -13,7 +10,13 @@ AVenturasPlayerController::AVenturasPlayerController()
     bEnableMouseOverEvents = false;
 }
 
-void AVenturasPlayerController::PlayerTick(float DeltaTime)\n{\n    Super::PlayerTick(DeltaTime);\n    if (MoveFinger != INDEX_NONE) ApplyJoystick(CurrentMovePosition);\n}\n\nvoid AVenturasPlayerController::SetupInputComponent()
+void AVenturasPlayerController::PlayerTick(float DeltaTime)
+{
+    Super::PlayerTick(DeltaTime);
+    if (MoveFinger != INDEX_NONE) ApplyJoystick(CurrentMovePosition);
+}
+
+void AVenturasPlayerController::SetupInputComponent()
 {
     Super::SetupInputComponent();
     if (!InputComponent) return;
@@ -32,7 +35,7 @@ void AVenturasPlayerController::TouchPressed(ETouchIndex::Type Finger, FVector L
     if (Position.X < Width * 0.5f && MoveFinger == INDEX_NONE) {
         MoveFinger = FingerId;
         MoveOrigin = Position;
-        ApplyJoystick(Position);
+        CurrentMovePosition = Position;
     } else if (Position.X >= Width * 0.5f && LookFinger == INDEX_NONE) {
         LookFinger = FingerId;
         LastLookPosition = Position;
@@ -44,7 +47,7 @@ void AVenturasPlayerController::TouchMoved(ETouchIndex::Type Finger, FVector Loc
     const int32 FingerId = static_cast<int32>(Finger);
     const FVector2D Position(Location.X, Location.Y);
     if (FingerId == MoveFinger) {
-        ApplyJoystick(Position);
+        CurrentMovePosition = Position;
     } else if (FingerId == LookFinger) {
         const FVector2D Delta = Position - LastLookPosition;
         AddYawInput(Delta.X * LookSensitivity);
@@ -56,7 +59,10 @@ void AVenturasPlayerController::TouchMoved(ETouchIndex::Type Finger, FVector Loc
 void AVenturasPlayerController::TouchReleased(ETouchIndex::Type Finger, FVector Location)
 {
     const int32 FingerId = static_cast<int32>(Finger);
-    if (FingerId == MoveFinger) { MoveFinger = INDEX_NONE; CurrentMovePosition = MoveOrigin; }
+    if (FingerId == MoveFinger) {
+        MoveFinger = INDEX_NONE;
+        CurrentMovePosition = MoveOrigin;
+    }
     if (FingerId == LookFinger) LookFinger = INDEX_NONE;
 }
 
