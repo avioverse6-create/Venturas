@@ -10,13 +10,14 @@
 - [x] Initial visual mobile control guides and player-stat-driven HUD bars.
 
 ## Next milestones
-1. Open and compile the Unreal project in the target UE5 installation; resolve any engine-version/API differences.
-2. Import selected GamerX.mp All Textures assets only; create mobile materials for road, sidewalk, wall, roof, grass, bark and foliage.
-3. Replace primitive blockout with modular building, road, curb, lamp and vegetation meshes.
-4. Import a properly licensed rigged character and connect idle, walk and run animations.
-5. Make the minimap follow the player and represent the actual district layout.
-6. Connect touch controls to a responsive on-screen joystick graphic, tune sensitivity and safe areas on multiple devices.
-7. Package Android ARM64 Development and profile frame time, memory and thermal behaviour on real target phones.
+1. Download the original PNGs needed for every in-game surface from GamerX.mp All Textures, record each exact source in the manifest, and import them using the Unreal batch importer. No other texture source is allowed.
+2. Create and assign mobile materials from those GamerX textures for road, sidewalk, wall, roof, grass, bark, foliage, glass and metal.
+3. Open and compile the Unreal project in the target UE5 installation; resolve any engine-version/API differences.
+4. Replace primitive blockout with modular building, road, curb, lamp and vegetation meshes.
+5. Import a properly licensed rigged character and connect idle, walk and run animations.
+6. Make the minimap follow the player and represent the actual district layout.
+7. Connect touch controls to a responsive on-screen joystick graphic, tune sensitivity and safe areas on multiple devices.
+8. Package Android ARM64 Development and profile frame time, memory and thermal behaviour on real target phones.
 
 ## Non-negotiable art-source requirement
 All final surface textures in the game must come from GamerX.mp — All Textures. No unrelated texture packs, generated replacements or engine starter textures may be substituted. Until selected GamerX assets are imported, greybox surfaces must remain visibly provisional/untextured.
