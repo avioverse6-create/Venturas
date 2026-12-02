@@ -43,3 +43,46 @@ wallbeigenew256,walls,building_wall,gx_bigburb_03_int.txd,https://gamerx.mp/obje
 ws_vic_wood1,wood,building_wall,gx_bigburb_03_int.txd,https://gamerx.mp/objects/20036-gx-bigburb-03-int/,wood wall surface,unknown,no
 hs3_wall1,walls,building_wall,gx_bigburb_03_int.txd,https://gamerx.mp/objects/20036-gx-bigburb-03-int/,exterior wall surface,unknown,no
 shingles1,roof,roof,gx_box_hse_14_int.txd,https://gamerx.mp/objects/20066-gx-box-hse-14-int/,roof shingles,unknown,no
+acrooftop1256,roof,roof,gx_bighus02_int.txd,https://gamerx.mp/objects/20035-gx-bighus02-int/,roof,unknown,no
+des_dirtgrassmixb,grass_ground,terrain_ground,gx_bighus02_int.txd,https://gamerx.mp/objects/20035-gx-bighus02-int/,terrain ground,unknown,no
+gb_nastybar08,walls,building_wall,gx_bighus02_int.txd,https://gamerx.mp/objects/20035-gx-bighus02-int/,building wall,unknown,no
+hsv_wall2,walls,building_wall,gx_bighus02_int.txd,https://gamerx.mp/objects/20035-gx-bighus02-int/,building wall,unknown,no
+kb_kit_wal1,walls,building_wall,gx_bighus02_int.txd,https://gamerx.mp/objects/20035-gx-bighus02-int/,building wall,unknown,no
+la_carp3,tiles,interior_floor,gx_bighus02_int.txd,https://gamerx.mp/objects/20035-gx-bighus02-int/,interior floor,unknown,no
+mp_apt1_kitchfloor,tiles,interior_floor,gx_bighus02_int.txd,https://gamerx.mp/objects/20035-gx-bighus02-int/,interior floor,unknown,no
+skirtingw,wood,building_trim,gx_bighus02_int.txd,https://gamerx.mp/objects/20035-gx-bighus02-int/,building trim,unknown,no
+vent01_64,metal,building_trim,gx_bighus02_int.txd,https://gamerx.mp/objects/20035-gx-bighus02-int/,building trim,unknown,no
+whiteceil_int,interior_wall,interior_ceiling,gx_bighus02_int.txd,https://gamerx.mp/objects/20035-gx-bighus02-int/,interior ceiling,unknown,no
+ah_blu_paper,interior_wall,interior_wall,gx_woodhaus03_int.txd,https://gamerx.mp/objects/20038-gx-woodhaus03-int/,interior wall,unknown,no
+alleydoor9b,doors,door,gx_woodhaus03_int.txd,https://gamerx.mp/objects/20038-gx-woodhaus03-int/,door,unknown,no
+mp_apt1_roomfloor,tiles,interior_floor,gx_woodhaus03_int.txd,https://gamerx.mp/objects/20038-gx-woodhaus03-int/,interior floor,unknown,no
+mp_apt1_woodpanel,wood,interior_wall,gx_woodhaus03_int.txd,https://gamerx.mp/objects/20038-gx-woodhaus03-int/,interior wall,unknown,no
+rooftiles2,roof,roof,gx_woodhaus03_int.txd,https://gamerx.mp/objects/20038-gx-woodhaus03-int/,roof,unknown,no
+sw_corrugtile,metal,roof,gx_woodhaus03_int.txd,https://gamerx.mp/objects/20038-gx-woodhaus03-int/,roof,unknown,no
+mp_furn_floor,tiles,interior_floor,gx_woodhaus03_int.txd,https://gamerx.mp/objects/20038-gx-woodhaus03-int/,interior floor,unknown,no
+airconditioner01_128,metal,building_detail,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,building detail,unknown,no
+airconditioner02_128,metal,building_detail,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,building detail,unknown,no
+badhousegttrng03_128,metal,building_trim,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,building trim,unknown,no
+badhousewallb01_256,walls,building_wall,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,building wall,unknown,no
+badhousewallb02_128,walls,building_wall,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,building wall,unknown,no
+badhousewallc01_128,walls,building_wall,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,building wall,unknown,no
+badhousewallc02_128,walls,building_wall,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,building wall,unknown,no
+banding3_64hv,metal,building_trim,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,building trim,unknown,no
+banding9_64hv,metal,building_trim,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,building trim,unknown,no
+comptwindo4,glass_windows,window,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,window,unknown,no
+genroof02_128,roof,roof,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,roof,unknown,no
+grass,grass_ground,terrain_grass,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,terrain grass,unknown,no
+hs2_2carpet1,fabric,interior_floor,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,interior floor,unknown,no
+mp_apt1_bathfloor1,tiles,interior_floor,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,interior floor,unknown,no
+mp_apt1_bathtiles,tiles,interior_wall,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,interior wall,unknown,no
+redstones01_256,stone,building_wall,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,building wall,unknown,no
+upt_fence_mesh,metal,fence,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,fence,unknown,no
+venbuildwh_law2,walls,building_wall,gx_shabbyhouse02_int.txd,https://gamerx.mp/objects/20039-gx-shabbyhouse02-int/,building wall,unknown,no
+ah_poshwdflr1,wood,interior_floor,gx_box_hse_04_int.txd,https://gamerx.mp/objects/20081-gx-box-hse-04-int/,interior floor,unknown,no
+conc_wall2_128h,concrete,building_concrete,gx_box_hse_04_int.txd,https://gamerx.mp/objects/20081-gx-box-hse-04-int/,building concrete,unknown,no
+floor_tileone_256,tiles,interior_floor,gx_box_hse_04_int.txd,https://gamerx.mp/objects/20081-gx-box-hse-04-int/,interior floor,unknown,no
+lacreamwall1,walls,building_wall,gx_box_hse_04_int.txd,https://gamerx.mp/objects/20081-gx-box-hse-04-int/,building wall,unknown,no
+stonewall_la,stone,building_wall,gx_box_hse_04_int.txd,https://gamerx.mp/objects/20081-gx-box-hse-04-int/,building wall,unknown,no
+ws_doorframe,wood,door_frame,gx_box_hse_04_int.txd,https://gamerx.mp/objects/20081-gx-box-hse-04-int/,door frame,unknown,no
+ws_railing1,metal,fence,gx_box_hse_04_int.txd,https://gamerx.mp/objects/20081-gx-box-hse-04-int/,fence,unknown,no
+ws_wood_doors2,wood,door,gx_box_hse_04_int.txd,https://gamerx.mp/objects/20081-gx-box-hse-04-int/,door,unknown,no
