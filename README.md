@@ -8,7 +8,8 @@ Mobile third-person open-world prototype in C++.
 - Unreal Engine 5.4 C++ project scaffold in `Venturas.uproject`.
 - Procedural medium-district blockout: road grid, sidewalks, building collision blocks,
   grass patches and tree placeholders using instanced meshes.
-- Third-person capsule pawn and follow camera.\n- Mobile touch input prototype: left-side drag movement and right-side camera drag.
+- Third-person capsule pawn and follow camera.
+- Mobile touch input prototype: left-side drag movement and right-side camera drag.
 - Evening lighting and a compact top-left HUD (placeholder minimap, player-driven health/armour bars and cash).
 - CMake test target for the portable gameplay core and GitHub Actions workflow.
 
