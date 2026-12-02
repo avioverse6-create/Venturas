@@ -15,7 +15,6 @@ AVenturasCityBlockout::AVenturasCityBlockout()
         static ConstructorHelpers::FObjectFinder<UStaticMesh> Mesh(MeshPath);
         if (Mesh.Succeeded()) C->SetStaticMesh(Mesh.Object);
         C->SetMobility(EComponentMobility::Static);
-        C->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
         C->SetCollisionObjectType(ECC_WorldStatic);
         C->SetCollisionResponseToAllChannels(ECR_Block);
         return C;
@@ -48,29 +47,30 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
     Roads->ClearInstances(); Sidewalks->ClearInstances(); Buildings->ClearInstances();
     TreeTrunks->ClearInstances(); TreeCrowns->ClearInstances(); GrassPatches->ClearInstances();
 
+    // Unreal uses X/Y for the ground plane and Z for height.
     constexpr float Block = 2800.0f;
-    constexpr int NX = 4, NZ = 3;
+    constexpr int NX = 4, NY = 3;
     const float DistrictWidth = NX * Block;
-    const float DistrictDepth = NZ * Block;
+    const float DistrictDepth = NY * Block;
 
     for (int X = 0; X <= NX; ++X) {
         const float PX = X * Block;
-        AddBox(Roads, FVector(PX, 0, DistrictDepth * .5f), FVector(820, 18, DistrictDepth + 900), false);
-        AddBox(Sidewalks, FVector(PX - 520, 12, DistrictDepth * .5f), FVector(220, 24, DistrictDepth + 900), true);
-        AddBox(Sidewalks, FVector(PX + 520, 12, DistrictDepth * .5f), FVector(220, 24, DistrictDepth + 900), true);
+        AddBox(Roads, FVector(PX, DistrictDepth * .5f, -9), FVector(820, DistrictDepth + 900, 18), false);
+        AddBox(Sidewalks, FVector(PX - 520, DistrictDepth * .5f, 12), FVector(220, DistrictDepth + 900, 24), true);
+        AddBox(Sidewalks, FVector(PX + 520, DistrictDepth * .5f, 12), FVector(220, DistrictDepth + 900, 24), true);
     }
-    for (int Z = 0; Z <= NZ; ++Z) {
-        const float PZ = Z * Block;
-        AddBox(Roads, FVector(DistrictWidth * .5f, 0, PZ), FVector(DistrictWidth + 900, 18, 820), false);
-        AddBox(Sidewalks, FVector(DistrictWidth * .5f, 12, PZ - 520), FVector(DistrictWidth + 900, 24, 220), true);
-        AddBox(Sidewalks, FVector(DistrictWidth * .5f, 12, PZ + 520), FVector(DistrictWidth + 900, 24, 220), true);
+    for (int Y = 0; Y <= NY; ++Y) {
+        const float PY = Y * Block;
+        AddBox(Roads, FVector(DistrictWidth * .5f, PY, -9), FVector(DistrictWidth + 900, 820, 18), false);
+        AddBox(Sidewalks, FVector(DistrictWidth * .5f, PY - 520, 12), FVector(DistrictWidth + 900, 220, 24), true);
+        AddBox(Sidewalks, FVector(DistrictWidth * .5f, PY + 520, 12), FVector(DistrictWidth + 900, 220, 24), true);
     }
 
-    for (int X = 0; X < NX; ++X) for (int Z = 0; Z < NZ; ++Z) {
-        const FVector C(X * Block + Block * .5f, 0, Z * Block + Block * .5f);
-        AddBox(Buildings, C + FVector(0, 520, 0), FVector(1500, 1040, 1750), true);
-        AddBox(GrassPatches, C + FVector(1000, 8, 0), FVector(700, 16, 1100), false);
-        AddBox(TreeTrunks, C + FVector(1000, 180, 400), FVector(110, 360, 110), true);
-        AddBox(TreeCrowns, C + FVector(1000, 560, 400), FVector(520, 600, 520), false);
+    for (int X = 0; X < NX; ++X) for (int Y = 0; Y < NY; ++Y) {
+        const FVector C(X * Block + Block * .5f, Y * Block + Block * .5f, 0);
+        AddBox(Buildings, C + FVector(0, 0, 520), FVector(1500, 1750, 1040), true);
+        AddBox(GrassPatches, C + FVector(1000, 0, 8), FVector(700, 1100, 16), false);
+        AddBox(TreeTrunks, C + FVector(1000, 400, 180), FVector(110, 110, 360), true);
+        AddBox(TreeCrowns, C + FVector(1000, 400, 560), FVector(520, 520, 600), false);
     }
 }
