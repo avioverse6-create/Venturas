@@ -22,4 +22,4 @@ The custom `AVenturasPlayerController` splits the touchscreen into two zones:
 - Touch and drag on the right half to orbit the third-person camera.
 - Releasing the movement finger stops adding movement input on the next frame.
 
-This is an input prototype, not a finished on-screen joystick widget yet. Device testing is required for finger tracking, sensitivity, safe areas, and different aspect ratios. Keep the final virtual-stick visual and touch hit areas comfortably inside the mobile safe area.
+The HUD now draws a translucent circular base and thumb ring, following the active left touch. The right-side camera affordance is visual only; there are no separate action buttons wired yet. Device testing is still required for finger tracking, sensitivity, safe areas and different aspect ratios.
