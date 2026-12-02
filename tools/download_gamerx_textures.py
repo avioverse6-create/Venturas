@@ -45,7 +45,7 @@ def fetch(url):
 
 def page_for_txd(txd):
     stem = os.path.splitext(os.path.basename(txd))[0]
-    slug = re.sub(r"[^a-zA-Z0-9]+", "-", stem).strip("-").lower()
+    slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", stem).strip("-").lower()
     return urljoin(BASE, slug + "/")
 
 def discover_pngs(page_url, texture_name):
@@ -90,20 +90,20 @@ def main():
             print("[SKIP] {} already exists; validate it before marking approved".format(name))
             continue
         try:
-            txd_key = os.path.splitext(os.path.basename(txd))[0]
-            image_url = "https://gamerx.mp/objects/texture.png?" + urlencode({"txd": txd_key, "tex": name})
+            matches = discover_pngs(page, name)
+            if not matches:
+                raise ValueError("no original PNG link found on TXD texture page {}".format(page))
+            image_url = matches[0]
             print("[FETCH] {} -> {}".format(name, image_url))
+            found += 1
             if args.download:
                 data = fetch(image_url)
                 if not data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10))):
-                    raise ValueError("response is not a PNG (texture name or source TXD may be invalid)")
+                    raise ValueError("response is not a PNG (texture page returned another format)")
                 with open(target, "wb") as out:
                     out.write(data)
                 saved += 1
-                found += 1
                 print("[SAVED] {} ({} bytes)".format(target, len(data)))
-            else:
-                found += 1
             time.sleep(max(0.0, args.delay))
         except Exception as exc:
             failed += 1
