@@ -1,5 +1,6 @@
 #include "VenturasHUD.h"
-#include "Player/VenturasCharacter.h"\n#include "Player/VenturasPlayerController.h"
+#include "Player/VenturasCharacter.h"
+#include "Player/VenturasPlayerController.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
 #include "Engine/Engine.h"
