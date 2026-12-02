@@ -1,5 +1,5 @@
 #include "VenturasHUD.h"
-#include "Player/VenturasCharacter.h"
+#include "Player/VenturasCharacter.h"\n#include "Player/VenturasPlayerController.h"
 #include "Engine/Canvas.h"
 #include "Engine/Font.h"
 #include "Engine/Engine.h"
@@ -66,11 +66,21 @@ void AVenturasHUD::DrawHUD()
     }
 
     // Visual virtual-stick guide; touch input is handled by AVenturasPlayerController.
-    const FVector2D StickCenter(112.0f * Scale, ViewH - 112.0f * Scale);
+    FVector2D StickCenter(112.0f * Scale, ViewH - 112.0f * Scale);
+    FVector2D StickKnob = StickCenter;
+    if (const AVenturasPlayerController* TouchPC = Cast<AVenturasPlayerController>(PlayerOwner)) {
+        if (TouchPC->IsMoveTouchActive()) {
+            StickCenter = TouchPC->GetMoveTouchOrigin();
+            FVector2D Offset = TouchPC->GetMoveTouchPosition() - StickCenter;
+            const float MaxRadius = 54.0f * Scale;
+            if (Offset.Size() > MaxRadius) Offset = Offset.GetSafeNormal() * MaxRadius;
+            StickKnob = StickCenter + Offset;
+        }
+    }
     DrawRing(Canvas, StickCenter, 54.0f * Scale, FLinearColor(1, 1, 1, 0.48f), 48, 2.0f);
-    DrawRing(Canvas, StickCenter, 22.0f * Scale, FLinearColor(1, 1, 1, 0.65f), 32, 2.0f);
-    Tile(StickCenter.X - 2.0f * Scale, StickCenter.Y - 2.0f * Scale,
-         4.0f * Scale, 4.0f * Scale, FLinearColor(1, 1, 1, 0.72f));
+    DrawRing(Canvas, StickKnob, 22.0f * Scale, FLinearColor(1, 1, 1, 0.78f), 32, 2.0f);
+    Tile(StickKnob.X - 2.0f * Scale, StickKnob.Y - 2.0f * Scale,
+         4.0f * Scale, 4.0f * Scale, FLinearColor(1, 1, 1, 0.82f));
 
     // Camera/action affordance on the right, purely visual at this stage.
     const FVector2D ActionCenter(ViewW - 92.0f * Scale, ViewH - 104.0f * Scale);
