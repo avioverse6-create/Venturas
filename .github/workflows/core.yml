@@ -10,6 +10,8 @@ jobs:
   build-and-test:
     runs-on: ubuntu-latest
     steps:
+      - name: Configure Git for SHA-256 repository
+        run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
       - name: Configure
         run: cmake -S . -B build -DVENTURAS_BUILD_TESTS=ON
