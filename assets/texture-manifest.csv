@@ -86,3 +86,38 @@ stonewall_la,stone,building_wall,gx_box_hse_04_int.txd,https://gamerx.mp/objects
 ws_doorframe,wood,door_frame,gx_box_hse_04_int.txd,https://gamerx.mp/objects/20081-gx-box-hse-04-int/,door frame,unknown,no
 ws_railing1,metal,fence,gx_box_hse_04_int.txd,https://gamerx.mp/objects/20081-gx-box-hse-04-int/,fence,unknown,no
 ws_wood_doors2,wood,door,gx_box_hse_04_int.txd,https://gamerx.mp/objects/20081-gx-box-hse-04-int/,door,unknown,no
+cj_lightwood,wood,building_wall,gx_westrn11_int.txd,https://gamerx.mp/objects/20051-gx-westrn11-int/,building wall,unknown,no
+des_greyslats,wood,building_wall,gx_westrn11_int.txd,https://gamerx.mp/objects/20051-gx-westrn11-int/,building wall,unknown,no
+des_ntwnwin2,glass_windows,window,gx_westrn11_int.txd,https://gamerx.mp/objects/20051-gx-westrn11-int/,window,unknown,no
+des_ntwnwin6,glass_windows,window,gx_westrn11_int.txd,https://gamerx.mp/objects/20051-gx-westrn11-int/,window,unknown,no
+des_oldtinroof,roof,roof,gx_westrn11_int.txd,https://gamerx.mp/objects/20051-gx-westrn11-int/,roof,unknown,no
+des_whitewin1,glass_windows,window,gx_westrn11_int.txd,https://gamerx.mp/objects/20051-gx-westrn11-int/,window,unknown,no
+des_woodslats1,wood,building_wall,gx_westrn11_int.txd,https://gamerx.mp/objects/20051-gx-westrn11-int/,building wall,unknown,no
+des_woodslats2,wood,building_wall,gx_westrn11_int.txd,https://gamerx.mp/objects/20051-gx-westrn11-int/,building wall,unknown,no
+dinerfloor,tiles,interior_floor,gx_westrn11_int.txd,https://gamerx.mp/objects/20051-gx-westrn11-int/,interior floor,unknown,no
+mp_diner_woodwall,wood,interior_wall,gx_westrn11_int.txd,https://gamerx.mp/objects/20051-gx-westrn11-int/,interior wall,unknown,no
+des_adobedoor3,doors,door,gx_westrn7_int.txd,https://gamerx.mp/objects/20072-gx-westrn7-int/,door,unknown,no
+sjmbigold5,walls,building_wall,gx_westrn7_int.txd,https://gamerx.mp/objects/20072-gx-westrn7-int/,building wall,unknown,no
+ws_oldpainted,walls,building_wall,gx_westrn7_int.txd,https://gamerx.mp/objects/20072-gx-westrn7-int/,building wall,unknown,no
+airportmetalwall256,metal,building_wall,gx_shed3_int.txd,https://gamerx.mp/objects/20057-gx-shed3-int/,building wall,unknown,no
+cj_white_wall2,walls,building_wall,gx_shed3_int.txd,https://gamerx.mp/objects/20057-gx-shed3-int/,building wall,unknown,no
+des_hooswin2,glass_windows,window,gx_shed3_int.txd,https://gamerx.mp/objects/20057-gx-shed3-int/,window,unknown,no
+dirty01,concrete,building_concrete,gx_shed3_int.txd,https://gamerx.mp/objects/20057-gx-shed3-int/,building concrete,unknown,no
+hospunder_law,walls,building_wall,gx_shed3_int.txd,https://gamerx.mp/objects/20057-gx-shed3-int/,building wall,unknown,no
+mp_pinemedical,walls,building_wall,gx_shed3_int.txd,https://gamerx.mp/objects/20057-gx-shed3-int/,building wall,unknown,no
+ws_oldpainted2,walls,building_wall,gx_shed3_int.txd,https://gamerx.mp/objects/20057-gx-shed3-int/,building wall,unknown,no
+ab_panel_woodgrime,wood,interior_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,interior wall,unknown,no
+ah_badceil,interior_wall,interior_ceiling,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,interior ceiling,unknown,no
+ah_cheapredcarpet,fabric,interior_floor,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,interior floor,unknown,no
+ah_fitlhskirting,wood,building_trim,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,building trim,unknown,no
+ah_utilbor4,walls,interior_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,interior wall,unknown,no
+brick,bricks,building_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,building wall,unknown,no
+comptwall16,walls,building_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,building wall,unknown,no
+mcstraps_wall2,walls,interior_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,interior wall,unknown,no
+mp_diner_ceilingdirt,interior_wall,interior_ceiling,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,interior ceiling,unknown,no
+mp_diner_floordirt,tiles,interior_floor,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,interior floor,unknown,no
+sanpednhus1r,walls,building_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,building wall,unknown,no
+snpdhus2,walls,building_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,building wall,unknown,no
+ws_altz_wall7,walls,interior_wall,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,interior wall,unknown,no
+ws_peeling_ceiling2,interior_wall,interior_ceiling,gx_ganghous05_int.txd,https://gamerx.mp/objects/20085-gx-ganghous05-int/,interior ceiling,unknown,no
+ws_green_wall1,walls,building_wall,gx_box_hse_01_int.txd,https://gamerx.mp/objects/20069-gx-box-hse-01-int/,building wall,unknown,no
