@@ -1,17 +1,23 @@
-# Build outputs
-/build/
-/cmake-build-*/
-/.gradle/
-/.idea/
-/.vscode/
+Binaries/
+DerivedDataCache/
+Intermediate/
+Saved/
+.vs/
+.idea/
+.vscode/
+build/
+cmake-build-*/
+.gradle/
+*.sln
+*.xcodeproj
+*.xcworkspace
+*.user
+*.suo
+*.pdb
 *.apk
 *.aab
 *.so
 *.o
 *.obj
-*.pdb
 .DS_Store
-
-# Imported assets are kept out of Git until their source and redistribution
-# permissions are verified.
 Assets/Imported/
