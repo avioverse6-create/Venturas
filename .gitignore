@@ -1,0 +1,17 @@
+# Build outputs
+/build/
+/cmake-build-*/
+/.gradle/
+/.idea/
+/.vscode/
+*.apk
+*.aab
+*.so
+*.o
+*.obj
+*.pdb
+.DS_Store
+
+# Imported assets are kept out of Git until their source and redistribution
+# permissions are verified.
+Assets/Imported/
