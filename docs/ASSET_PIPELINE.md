@@ -1,32 +1,63 @@
-# GamerX texture pipeline
-Source catalogue: https://gamerx.mp/objects/textures/
+# GamerX.mp All Textures — source-first import
 
-Use selected GamerX.mp textures for asphalt, markings, concrete, grass, soil, bark,
-foliage, plaster, brick, roof, glass and metal. Maintain a manifest containing source
-page, filename, dimensions, alpha channel and material slot. Keep alpha for foliage,
-generate mipmaps, and prepare ASTC plus ETC2 Android variants.
+Official catalogue: https://gamerx.mp/objects/textures/
 
-Do not bulk-import thousands of images into the mobile build. Select only materials
-used by the current district and validate UV scale, seams and compression on devices.
+The catalogue states that it contains 32,282 GTA San Andreas and SA-MP textures,
+extracted at original dimensions and transparency. It provides individual PNG
+downloads and category browsing (roads, grass/ground, walls, concrete, roofs,
+wood, metal, glass/windows, plants/trees and more).
 
-Textures are not geometry. Roads, buildings, trees and props require meshes and UVs.
-The character requires a skinned mesh, skeleton and separate idle/walk/run animation
-clips. Evening ambience is primarily lighting, sky, exposure and street lights; use
-catalogue sky textures only if a suitable source is present.
+## Non-negotiable source policy
 
+Every final surface texture used by Venturas must be an original texture downloaded
+from GamerX.mp. Do not substitute Unreal starter content, marketplace packs, generated
+images, or textures from other websites. If a desired texture is not yet downloaded,
+leave the greybox material visibly provisional.
 
-## Source-of-truth rule
-**Every texture shipped in the game must come from the GamerX.mp All Textures catalogue.**
-Do not fill missing slots with engine starter textures, marketplace packs, generated
-textures or unrelated websites. Temporary greybox geometry may remain untextured while
-the correct catalogue assets are being selected.
+## Source selection already catalogued
 
-Place downloaded, permitted source files under `assets/gamerx/raw/`. For every imported
-texture, record the exact catalogue page, original filename, intended material slot,
-dimensions and alpha-channel status in `assets/texture-manifest.csv`. Keep original
-files unchanged in the source archive; create mobile-compressed derivatives during the
-Unreal import/build pipeline. Verify the catalogue's usage terms before redistributing
-any downloaded files in this repository or a packaged game.
+`assets/texture-manifest.csv` is a starter selection index. Texture names and TXD
+associations were transcribed from GamerX.mp texture/object catalogue pages. It is
+not proof that PNGs have been downloaded. All rows currently say `downloaded=no`
+and `alpha_status=unknown` until the original PNG is inspected.
 
-No GamerX texture files have been added yet. The manifest currently records the source
-catalogue only; this is intentional and must not be mistaken for completed imports.
+The exact PNG download action is provided on each texture file page. For example,
+GamerX.mp's `runwayx.txd` page lists the texture `kb_bckdrp` at 256×256 px.
+Object detail pages also list texture names and source TXD used by their models.
+
+## Intake
+
+1. Open a texture or TXD page on GamerX.mp.
+2. Download its original PNG using the site's Download PNG control.
+3. Put the PNG unchanged in `assets/gamerx/raw/`.
+4. Record the exact page, texture name, original TXD, dimensions and alpha status in
+   `assets/texture-manifest.csv`.
+5. Do not rename the source file; the texture name should remain recognizable.
+
+## Unreal import
+
+Enable the Unreal Editor **Python Editor Script Plugin**, open the project, then run
+`tools/import_gamerx_textures.py` from the Unreal Python console or an Editor Utility.
+It imports all PNGs in the raw folder to `/Game/Venturas/Textures/GamerX`, with world
+texture LOD grouping, mip generation and streaming enabled. Inspect alpha-bearing
+foliage/sign textures and set their material blend mode deliberately; the importer
+does not guess masked/translucent material intent.
+
+## Mobile rules
+
+- Preserve original source PNGs in the raw archive; do not overwrite them with compressed copies.
+- Use mipmaps and texture streaming.
+- Validate ASTC support and an ETC2 fallback on target Android devices.
+- Avoid loading all 32,282 textures into memory. The entire catalogue is the allowed
+  source library; only textures actually used by the current world should be cooked
+  into the mobile build.
+- Record every final imported texture in the manifest and verify the source page.
+
+## Current honest status
+
+No original PNG files have been committed yet. This repository now contains the source
+manifest and an Unreal batch-import script, not the texture payload itself. The web
+catalogue is accessible, but the current development environment cannot directly
+download its binary files; use the official per-texture PNG downloads and then run the
+importer. Check GamerX.mp usage terms before redistributing source PNGs in a public
+repository or shipped game.
