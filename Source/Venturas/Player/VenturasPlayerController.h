@@ -10,14 +10,14 @@ class VENTURAS_API AVenturasPlayerController : public APlayerController
 public:
     AVenturasPlayerController();
 protected:
-    virtual void SetupInputComponent() override;
+    virtual void SetupInputComponent() override;\n    virtual void PlayerTick(float DeltaTime) override;
     void TouchPressed(ETouchIndex::Type Finger, FVector Location);
     void TouchMoved(ETouchIndex::Type Finger, FVector Location);
     void TouchReleased(ETouchIndex::Type Finger, FVector Location);
 private:
     int32 MoveFinger = INDEX_NONE;
     int32 LookFinger = INDEX_NONE;
-    FVector2D MoveOrigin = FVector2D::ZeroVector;
+    FVector2D MoveOrigin = FVector2D::ZeroVector;\n    FVector2D CurrentMovePosition = FVector2D::ZeroVector;
     FVector2D LastLookPosition = FVector2D::ZeroVector;
     float JoystickRadius = 92.0f;
     float LookSensitivity = 0.12f;
