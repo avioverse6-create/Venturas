@@ -36,6 +36,9 @@ bool CollisionWorld::groundHeightAt(float x,float z,float referenceY,float maxDr
  if(!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(referenceY)||maxDrop<0.0f||maxRise<0.0f)return false;
  float best=-INFINITY;bool found=false;
  auto test=[&](std::size_t index){const auto&b=obstacles_[index];if(x+radius<b.min.x||x-radius>b.max.x||z+radius<b.min.z||z-radius>b.max.z)return;
+  const float thickness=b.max.y-b.min.y;
+  // Walkable support candidates are thin horizontal surfaces, not building walls or roofs.
+  if(thickness>2.0f)return;
   const float top=b.max.y;if(top>referenceY+maxRise||top<referenceY-maxDrop)return;
   if(!found||top>best){best=top;found=true;}};
  const int minX=static_cast<int>(std::floor((x-radius)/kCellSize)),maxX=static_cast<int>(std::floor((x+radius)/kCellSize));
