@@ -77,9 +77,11 @@ def main(root: Path, out: Path) -> None:
         xyz = []
         for i in range(0, len(p), 3):
             x,y,z = p[i:i+3]
-            qx = x*m[0] + y*m[4] + z*m[8] + m[12]
-            qy = x*m[1] + y*m[5] + z*m[9] + m[13]
-            qz = x*m[2] + y*m[6] + z*m[10] + m[14]
+            # rwfury exposes the DFF frame rotation as a row-major 3x3.
+            # Apply that basis directly to the column-vector vertex.
+            qx = x*m[0] + y*m[1] + z*m[2] + m[12]
+            qy = x*m[4] + y*m[5] + z*m[6] + m[13]
+            qz = x*m[8] + y*m[9] + z*m[10] + m[14]
             xyz.append((qx,qy,qz)); ys.append(qy)
         transformed.append((mesh, xyz))
     low, high = min(ys), max(ys)
@@ -138,8 +140,9 @@ def main(root: Path, out: Path) -> None:
                 if any(slot < 0 or slot >= len(palette) for slot in palette_slots):
                     raise SystemExit(f"Bone palette slot out of range in mesh {mesh.name!r}")
                 bones = [int(palette[slot]) for slot in palette_slots]
-                if any(b < 0 or b >= len(skeleton) or b > 63 for b in bones):
-                    raise SystemExit(f"HAnim node index out of shader palette range in mesh {mesh.name!r}")
+                valid_node_indices = {int(bone.node_index) for bone in skeleton}
+                if any(b not in valid_node_indices or b > 63 for b in bones):
+                    raise SystemExit(f"Skin palette references an unknown/out-of-range HAnim node index in mesh {mesh.name!r}")
                 if any(not math.isfinite(w) or w < 0.0 for w in weights):
                     raise SystemExit(f"Invalid skin weights in mesh {mesh.name!r}")
                 total = sum(weights)
