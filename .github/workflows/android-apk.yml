@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - 'app/**'
+      - 'src/**'
+      - 'tests/**'
       - 'assets/samp/raw/**'
       - 'assets/samp-texture-manifest.csv'
       - '*.gradle'
