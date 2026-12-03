@@ -77,11 +77,11 @@ AVenturasCityBlockout::AVenturasCityBlockout()
 
     EveningFog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("EveningHaze"));
     EveningFog->SetupAttachment(SceneRoot);
-    EveningFog->SetFogDensity(0.012f);
-    EveningFog->SetFogHeightFalloff(0.18f);
-    EveningFog->SetFogMaxOpacity(0.32f);
-    EveningFog->SetStartDistance(500.0f);
-    EveningFog->SetFogInscatteringColor(FLinearColor(0.62f, 0.31f, 0.20f));
+    EveningFog->FogDensity = 0.012f;
+    EveningFog->FogHeightFalloff = 0.18f;
+    EveningFog->FogMaxOpacity = 0.32f;
+    EveningFog->StartDistance = 500.0f;
+    EveningFog->FogInscatteringColor = FLinearColor(0.62f, 0.31f, 0.20f);
 }
 
 void AVenturasCityBlockout::AddBox(UHierarchicalInstancedStaticMeshComponent* C,
