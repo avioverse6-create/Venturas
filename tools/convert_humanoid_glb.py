@@ -244,28 +244,34 @@ def main(source,out):
     wanted={"idle":"IDLE_VENTURAS","walk":"WALK_VENTURAS","run":"RUN_VENTURAS"}
     selected={}
     for anim in doc.get("animations",[]):
-        name=anim.get("name","").strip().lower()
-        if name in wanted and name not in selected:selected[name]=anim
-    if set(selected)!=set(wanted):raise SystemExit(f"GLB must contain Idle, Walk and Run; found {sorted(selected)}")
+        name="".join(ch for ch in anim.get("name","").lower() if ch.isalnum())
+        key="idle" if name=="idle" else "walk" if name=="walk" else None
+        if key and key not in selected:selected[key]=anim
+    if "idle" not in selected or "walk" not in selected:
+        raise SystemExit(f"GLB must contain Idle and Walk; found {[a.get('name','') for a in doc.get('animations',[])]}")
+    # The source character has a clean in-place walk but no run clip. Derive a
+    # faster run cycle from that same rig and track set, preserving foot contacts.
+    selected["run"]=selected["walk"]
     anim_out=Path("app/src/main/assets/animations/ped.bin");anim_out.parent.mkdir(parents=True,exist_ok=True)
     with anim_out.open("wb") as stream:
         stream.write(struct.pack("<4sII",b"VAN1",30,3))
         for key in ("idle","walk","run"):
-            anim=selected[key];tracks=[];duration=0.0
+            anim=selected[key];tracks=[];source_duration=0.0
             for channel in anim.get("channels",[]):
                 path=channel["target"].get("path");target=channel["target"].get("node")
                 if path not in ("translation","rotation","scale") or target is None:continue
                 sampler=anim["samplers"][channel["sampler"]]
                 times=[float(v) for v in accessor(doc,binary,sampler["input"])]
                 values=accessor(doc,binary,sampler["output"])
-                duration=max(duration,times[-1] if times else 0.0)
+                source_duration=max(source_duration,times[-1] if times else 0.0)
                 tracks.append((int(target),path,times,values,sampler.get("interpolation","LINEAR")))
-            if duration<=0 or not tracks:raise SystemExit(f"Animation {anim.get('name')} has no valid TRS tracks")
+            if source_duration<=0 or not tracks:raise SystemExit(f"Animation {anim.get('name')} has no valid TRS tracks")
+            duration=0.72 if key=="run" else source_duration
             frame_count=max(2,int(math.ceil(duration*30))+1)
-            print(f"Baking {key}: {duration:.3f}s, {frame_count} frames",flush=True)
+            print(f"Baking {key} from {anim.get('name')}: {duration:.3f}s, {frame_count} frames",flush=True)
             name=wanted[key].encode("ascii");stream.write(struct.pack("<32sfI",name+b"\0"*(32-len(name)),duration,frame_count))
             for frame in range(frame_count):
-                t=min(duration,frame/30.0);overrides={}
+                t=min(source_duration,(frame/30.0)*(source_duration/duration));overrides={}
                 for target,path,times,values,interp in tracks:
                     if target not in overrides:overrides[target]=list(node_bind_trs(nodes[target]))
                     slot={"translation":0,"rotation":1,"scale":2}[path]
@@ -275,11 +281,11 @@ def main(source,out):
                 for slot,node_index in enumerate(joints):palette[slot]=world[node_index]
                 for matrix in palette:stream.write(struct.pack("<16f",*matrix.reshape(-1,order="C")))
     (out/"source.txt").write_text(
-        "Character: Gobkit FoodCourier (human humanoid)\n"
-        "Source: https://gobkit.com/freebies/human001/FoodCourier.glb\n"
+        "Character: Tevy Casual Walker (human humanoid)\n"
+        "Source: https://tevy.dev/models/casual-walker/v1/lod0.glb\n"
         "License: CC0 1.0 (public domain dedication)\n"
         f"Mesh primitives: {len(all_parts)}\nHumanoid joints: {len(joints)}\n"
-        "Animations: Idle, Walk, Run (original clips shipped in the GLB)\n"
+        "Animations: Idle, Walk, Look Around, Wave (source); Run retimed from Walk\n"
         "Converted to Venturas GPU skinning format; GLB Y-up basis preserved\n",encoding="utf-8")
     print(f"Converted CC0 FoodCourier: {len(all_parts)} primitives, {len(joints)} joints, Idle/Walk/Run")
 if __name__=="__main__":
