@@ -146,6 +146,14 @@ bool loadCJAnimations(Renderer&r){
 void multiplyColumnMajor(const float*a,const float*b,float*out){
  for(int col=0;col<4;++col)for(int row=0;row<4;++row){float v=0;for(int k=0;k<4;++k)v+=a[k*4+row]*b[col*4+k];out[col*4+row]=v;}
 }
+void gtaSkinToRuntimeBasis(const float*source,float*out){
+ // Vertices are converted GTA (X,Y,Z) -> runtime (X,Z,-Y).
+ // Conjugate each skin matrix by that same basis change: C * M * inverse(C).
+ out[0]= source[0]; out[4]=-source[4]; out[8]= source[8]; out[12]= source[12];
+ out[1]= source[2]; out[5]= source[10];out[9]=-source[6]; out[13]= source[14];
+ out[2]=-source[1]; out[6]=-source[9];out[10]=source[5]; out[14]=-source[13];
+ out[3]=0.0f;out[7]=0.0f;out[11]=0.0f;out[15]=1.0f;
+}
 const AnimationClip* chooseCJClip(const Renderer&r){
  const char* wanted=r.player.animation==PlayerAnimation::Run?"RUN_player":(r.player.animation==PlayerAnimation::Walk?"WALK_player":"IDLE_STANCE");
  for(const auto&clip:r.cjAnimations){
@@ -170,8 +178,9 @@ bool uploadCJPalette(Renderer&r,const ModelPart&part,const AnimationClip*clip){
    float global[16],inverse[16],skin[16];
    for(int k=0;k<16;++k){const size_t index=static_cast<size_t>(bone)*16u+k;global[k]=clip->matrices[baseA+index]+(clip->matrices[baseB+index]-clip->matrices[baseA+index])*blend;inverse[k]=part.inverseBind[index];}
    multiplyColumnMajor(global,inverse,skin);
-   for(float value:skin)if(!std::isfinite(value)||std::fabs(value)>10000.0f){valid=false;break;}
-   if(valid)std::copy(skin,skin+16,palette.begin()+bone*16);
+   float runtimeSkin[16];gtaSkinToRuntimeBasis(skin,runtimeSkin);
+   for(float value:runtimeSkin)if(!std::isfinite(value)||std::fabs(value)>10000.0f){valid=false;break;}
+   if(valid)std::copy(runtimeSkin,runtimeSkin+16,palette.begin()+bone*16);
   }
  }
  if(!valid){for(int i=0;i<64;++i){float* m=palette.data()+i*16;std::fill(m,m+16,0.0f);m[0]=m[5]=m[10]=m[15]=1.0f;}}
