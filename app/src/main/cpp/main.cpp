@@ -267,6 +267,77 @@ bool loadStaticObject(Renderer&r,const char*directory,V3 position,float yaw){
  }
  LOGE("Loaded original SA object %s: %d mesh parts",directory,loaded);return loaded>0;
 }
+bool loadWorldModel(Renderer&r,int modelId,WorldModel&world){
+ char manifestPath[96];std::snprintf(manifestPath,sizeof(manifestPath),"world/models/%d/manifest.bin",modelId);
+ std::vector<unsigned char> manifest;if(!readAsset(r.assets,manifestPath,manifest)||manifest.size()<4)return false;
+ uint32_t partCount=0;std::memcpy(&partCount,manifest.data(),4);
+ if(partCount==0||partCount>64||manifest.size()!=4ull+static_cast<uint64_t>(partCount)*20ull)return false;
+ std::map<std::string,GLuint> textureCache;
+ for(uint32_t i=0;i<partCount;++i){
+  const size_t entry=4+static_cast<size_t>(i)*20;
+  uint32_t expectedCount=0;std::memcpy(&expectedCount,manifest.data()+entry,4);
+  char textureKey[17]{};std::memcpy(textureKey,manifest.data()+entry+4,16);
+  char meshPath[128];std::snprintf(meshPath,sizeof(meshPath),"world/models/%d/part_%u.bin",modelId,i);
+  std::vector<unsigned char> data;if(!readAsset(r.assets,meshPath,data)||data.size()<4)return false;
+  uint32_t count=0;std::memcpy(&count,data.data(),4);
+  if(count!=expectedCount||count==0||count%3||data.size()!=4ull+static_cast<uint64_t>(count)*sizeof(Vertex))return false;
+  ModelPart part{};part.count=static_cast<GLsizei>(count);glGenBuffers(1,&part.vbo);
+  glBindBuffer(GL_ARRAY_BUFFER,part.vbo);glBufferData(GL_ARRAY_BUFFER,data.size()-4,data.data()+4,GL_STATIC_DRAW);
+  if(textureKey[0]){
+   std::string key(textureKey);
+   auto found=textureCache.find(key);
+   if(found!=textureCache.end())part.texture=found->second;
+   else{
+    char texturePath[96];std::snprintf(texturePath,sizeof(texturePath),"world/textures/%s.png",key.c_str());
+    std::vector<unsigned char> pngBytes;
+    if(readAsset(r.assets,texturePath,pngBytes)){
+     int w=0,h=0,n=0;unsigned char*pixels=stbi_load_from_memory(pngBytes.data(),static_cast<int>(pngBytes.size()),&w,&h,&n,4);
+     if(pixels&&w>0&&h>0){
+      glGenTextures(1,&part.texture);glBindTexture(GL_TEXTURE_2D,part.texture);
+      glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+      glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+      glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
+      glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+      glGenerateMipmap(GL_TEXTURE_2D);stbi_image_free(pixels);
+      textureCache.emplace(key,part.texture);world.ownedTextures.push_back(part.texture);
+     }else if(pixels)stbi_image_free(pixels);
+    }
+   }
+  }
+  world.parts.push_back(part);
+ }
+ world.loaded=!world.parts.empty();
+ return world.loaded;
+}
+void unloadWorldModel(WorldModel&world){
+ for(auto&part:world.parts)if(part.vbo)glDeleteBuffers(1,&part.vbo);
+ for(GLuint texture:world.ownedTextures)if(texture)glDeleteTextures(1,&texture);
+ world.parts.clear();world.ownedTextures.clear();world.loaded=false;
+}
+bool loadVcs2ompWorld(Renderer&r){
+ AAssetDir*dir=AAssetManager_openDir(r.assets,"world/instances");
+ if(!dir){LOGE("VCS2OMP instance directory missing");return false;}
+ size_t instanceTotal=0;
+ while(const char*entry=AAssetDir_getNextFileName(dir)){
+  std::string name(entry);if(name.size()<5||name.substr(name.size()-4)!=".bin")continue;
+  const std::string stem=name.substr(0,name.size()-4);int modelId=0;
+  try{size_t used=0;modelId=std::stoi(stem,&used);if(used!=stem.size())continue;}catch(...){continue;}
+  char path[96];std::snprintf(path,sizeof(path),"world/instances/%s",name.c_str());
+  std::vector<unsigned char>data;if(!readAsset(r.assets,path,data)||data.size()<4)continue;
+  uint32_t count=0;std::memcpy(&count,data.data(),4);
+  if(count==0||data.size()!=4ull+static_cast<uint64_t>(count)*12ull*sizeof(float)){
+   LOGE("Invalid VCS2OMP instance stream: %s",path);continue;
+  }
+  WorldModel world;world.instances.resize(count);
+  std::memcpy(world.instances.data(),data.data()+4,static_cast<size_t>(count)*sizeof(WorldInstance));
+  instanceTotal+=count;r.vcsModels.emplace(modelId,std::move(world));
+ }
+ AAssetDir_close(dir);
+ if(r.vcsModels.empty()){LOGE("No VCS2OMP instance streams found");return false;}
+ glGenBuffers(1,&r.instanceVbo);
+ LOGE("Indexed VCS2OMP world: %zu model IDs, %zu placements",r.vcsModels.size(),instanceTotal);
+ return true;
+}
 bool init(Renderer&r,ANativeWindow*window){
  r.display=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(r.display==EGL_NO_DISPLAY||!eglInitialize(r.display,nullptr,nullptr))return false;
  const EGLint attrs[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_ES3_BIT,EGL_SURFACE_TYPE,EGL_WINDOW_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_DEPTH_SIZE,24,EGL_NONE};
