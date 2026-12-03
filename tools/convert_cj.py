@@ -88,7 +88,12 @@ def main(root: Path, out: Path) -> None:
             qx = x*m[0] + y*m[4] + z*m[8] + m[12]
             qy = x*m[1] + y*m[5] + z*m[9] + m[13]
             qz = x*m[2] + y*m[6] + z*m[10] + m[14]
-            xyz.append((qx,qy,qz)); ys.append(qy)
+            # GTA San Andreas uses Z-up coordinates (X right, Y depth, Z up),
+            # while the Venturas world is Y-up with Z as the forward axis.
+            # Convert the basis with a proper rotation (determinant +1):
+            # source (x, y, z) -> runtime (x, z, -y).
+            # This keeps the character upright without mirroring its winding.
+            xyz.append((qx,qz,-qy)); ys.append(qz)
         transformed.append((mesh, xyz))
     low, high = min(ys), max(ys)
     if high-low < 1e-4:
@@ -116,8 +121,9 @@ def main(root: Path, out: Path) -> None:
             x,y,z = points[idx]
             u = uv[idx*2] if len(uv) >= idx*2+2 else 0.0
             v = uv[idx*2+1] if len(uv) >= idx*2+2 else 0.0
-            # Venturas uses Y-up world coordinates and Z-forward player heading.
-            verts += struct.pack("<6f", x, y, z, 1.0, u, 1.0-v)
+            # RenderWare/D3D UV origin is top-left. TXD RGBA rows are uploaded
+            # unchanged to GL, where the first row occupies v=0; do not invert V.
+            verts += struct.pack("<6f", x, y, z, 1.0, u, v)
         if not verts:
             continue
         if part_id >= 32:
