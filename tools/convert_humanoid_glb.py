@@ -146,10 +146,15 @@ def main(source,out):
     nodes=doc["nodes"];skins=doc.get("skins",[])
     skinned_nodes=[(i,n) for i,n in enumerate(nodes) if "mesh" in n and "skin" in n]
     if not skinned_nodes:raise SystemExit("Humanoid GLB has no skinned mesh nodes")
+    # Soldier.glb includes several visual variants sharing the same skeleton.
+    # Import the first complete variant and verify that the others use that rig.
     skin_index=skinned_nodes[0][1]["skin"];skin=skins[skin_index];joints=skin["joints"]
     if not 1<=len(joints)<=64:raise SystemExit(f"Humanoid rig must have 1..64 joints, found {len(joints)}")
-    if any(n["skin"]!=skin_index for _,n in skinned_nodes):raise SystemExit("Multiple skin palettes are not supported")
-    print(f"Rig validated: {len(joints)} joints, {len(skinned_nodes)} skinned mesh nodes",flush=True)
+    for _,variant_node in skinned_nodes[1:]:
+        if skins[variant_node["skin"]]["joints"]!=joints:raise SystemExit("Soldier visual variants use different skeletons")
+    variant_count=len(skinned_nodes)
+    skinned_nodes=[skinned_nodes[0]]
+    print(f"Rig validated: {len(joints)} joints, selected 1 of {variant_count} shared-rig visual variants",flush=True)
     joint_slot={node:i for i,node in enumerate(joints)}
     bind_world,_=hierarchy(doc)
     inv_bind=[]
