@@ -216,11 +216,11 @@ def main(root: Path, out: Path) -> None:
         f"Exported skin-weight parts: {skin_part_count}\n"
         f"Skin indices remapped from compact geometry palettes to HAnim node indices\n"
         f"Exported skeleton: skeleton.json ({len(skeleton)} bones)\n"
-        f"Runtime: static bind pose; Android skeletal playback integration pending\n",
+        f"Runtime: four-weight GPU skinning with per-mesh inverse bind matrices and sampled GTA IFP clips\n",
         encoding="utf-8")
     print(f"Converted normal pedestrian {dff_path.name}: {part_id} mesh parts, "
           f"{len(skeleton)} HAnim bones, {len(skinned_geometries)} skinned geometries "
-          f"(bind pose; no animation baked)")
+          f"(skinned mesh with per-mesh inverse bind palettes)")
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
