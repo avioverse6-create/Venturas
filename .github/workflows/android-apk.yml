@@ -8,7 +8,6 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Inventory VCS2OMP object placements (metadata only)
-        continue-on-error: true
         run: |
           curl -fL --retry 3 "https://raw.githubusercontent.com/spicybung/VCS2OMP/omp/filterscripts/VCS2OMP.pwn" -o "$RUNNER_TEMP/VCS2OMP.pwn"
           python3 tools/import_vcs2omp.py "$RUNNER_TEMP/VCS2OMP.pwn" --output "$RUNNER_TEMP/vcs2omp-placement-inventory.csv"
