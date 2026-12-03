@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Convert VCS2OMP models into shared meshes, textures and instanced transforms."""
 from __future__ import annotations
-import csv, hashlib, json, math, struct, sys, zlib
+import csv, hashlib, json, math, re, struct, sys, zlib
 from collections import defaultdict
 from pathlib import Path
 from rwfury import Dff, Txd
