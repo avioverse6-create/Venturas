@@ -35,18 +35,33 @@ def main(source: Path, output: Path) -> None:
     selected = []
     for requested in CLIPS:
         animation = find_clip(generic.animations, requested)
+        if not math.isfinite(float(animation.duration)) or float(animation.duration) <= 0.0:
+            raise SystemExit(f"Animation {animation.name} has an invalid duration")
         tracks = []
         seen_bones = set()
         for track in animation.tracks:
-            if track.bone_id < 0 or track.bone_binding == "unresolved" or not track.times:
-                continue
+            if track.bone_id < 0 or track.bone_binding == "unresolved":
+                raise SystemExit(
+                    f"Animation {animation.name} contains an unmapped bone track "
+                    f"{track.name!r} (source ID {track.source_bone_id})"
+                )
+            if not track.times:
+                raise SystemExit(
+                    f"Animation {animation.name} contains an empty bone track {track.name!r}"
+                )
             if track.bone_id in seen_bones:
                 raise SystemExit(
                     f"Animation {animation.name} has duplicate HAnim bone tag {track.bone_id}"
                 )
             seen_bones.add(track.bone_id)
             frames = []
+            previous_time = -1.0
             for frame in track.iter_keyframes():
+                if float(frame.time) <= previous_time:
+                    raise SystemExit(
+                        f"Non-increasing keyframe times in {animation.name}/{track.name}"
+                    )
+                previous_time = float(frame.time)
                 values = [frame.time, *frame.rotation]
                 if not all(math.isfinite(float(v)) for v in values):
                     raise SystemExit(
