@@ -1,17 +1,10 @@
 #!/usr/bin/env python3
-"""Convert the VCS2OMP static world into shared meshes, textures and instanced transforms.
-
-Input is a checkout of spicybung/VCS2OMP (branch omp), plus the two CSV manifests
-produced by import_vcs2omp.py. Source coordinates are GTA Z-up; output uses the
-Venturas renderer's Y-up basis (x, z, -y).
-"""
+"""Convert VCS2OMP models into shared meshes, textures and instanced transforms."""
 from __future__ import annotations
 import csv, hashlib, json, math, struct, sys, zlib
 from collections import defaultdict
 from pathlib import Path
 from rwfury import Dff, Txd
-
-IDENTITY = (1.0,0.0,0.0, 0.0,1.0,0.0, 0.0,0.0,1.0)
 
 def png(path: Path, w: int, h: int, rgba: bytes) -> None:
     def chunk(tag: bytes, data: bytes) -> bytes:
@@ -26,41 +19,58 @@ def runtime_basis(x: float,y: float,z: float):
 def rotation_matrix(rx: float,ry: float,rz: float):
     x,y,z=(math.radians(v) for v in (rx,ry,rz))
     sx,cx=math.sin(x),math.cos(x); sy,cy=math.sin(y),math.cos(y); sz,cz=math.sin(z),math.cos(z)
-    # Pawn Euler rotations are composed X then Y then Z (Rz * Ry * Rx).
-    return (
-        cz*cy, cz*sy*sx-sz*cx, cz*sy*cx+sz*sx,
-        sz*cy, sz*sy*sx+cz*cx, sz*sy*cx-cz*sx,
-        -sy, cy*sx, cy*cx
-    )
+    return (cz*cy,cz*sy*sx-sz*cx,cz*sy*cx+sz*sx,
+            sz*cy,sz*sy*sx+cz*cx,sz*sy*cx-cz*sx,
+            -sy,cy*sx,cy*cx)
 
 def convert_rotation_to_runtime(r):
-    # C * R * transpose(C), C maps source (x,y,z) -> runtime (x,z,-y).
     c=((1,0,0),(0,0,1),(0,-1,0))
-    return tuple(tuple(sum(c[i][k]*r[k][l]*c[j][l] for k in range(3) for l in range(3)) for j in range(3)) for i in range(3))
+    return tuple(tuple(sum(c[i][k]*r[k*3+l]*c[j][l] for k in range(3) for l in range(3)) for j in range(3)) for i in range(3))
 
 def load_csv(path: Path):
     with path.open(newline="",encoding="utf-8") as f: return list(csv.DictReader(f))
 
-def main(source: Path, placements_csv: Path, models_csv: Path, output: Path):
-    placements=load_csv(placements_csv); registrations={int(r["model_id"]):r for r in load_csv(models_csv)}
+def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Path, output: Path):
+    placements=load_csv(placements_csv)
+    registrations={int(r["model_id"]):r for r in load_csv(models_csv)}
+    fallbacks={int(r["model_id"]):r["dff_stem"] for r in load_csv(fallbacks_csv)}
+    dff_by_stem={p.stem.lower():p for p in (source/"models/vcs/DFF").glob("*.dff")}
+    for mid,stem in fallbacks.items():
+        if mid not in registrations:
+            path=dff_by_stem.get(stem.lower())
+            if path is None: raise SystemExit(f"No VCS2OMP DFF found for native model {mid} ({stem})")
+            registrations[mid]={"model_id":mid,"dff":path.relative_to(source).as_posix(),"txd":""}
     grouped=defaultdict(list)
     for row in placements:
         mid=int(row["model_id"])
-        if mid in registrations: grouped[mid].append(row)
-    missing=sorted({int(r["model_id"]) for r in placements}-set(registrations))
-    if missing: raise SystemExit(f"Unregistered placed model IDs: {missing}")
+        if mid not in registrations: raise SystemExit(f"Unresolved model ID {mid}; missing AddSimpleModel mapping and fallback DFF")
+        grouped[mid].append(row)
+
     root=output/"world"; model_root=root/"models"; texture_root=root/"textures"; instance_root=root/"instances"
-    for p in (model_root,texture_root,instance_root): p.mkdir(parents=True,exist_ok=True)
-    texture_ids={}; converted=0; total_parts=0; texture_count=0; total_vertices=0
-    for mid, rows in sorted(grouped.items()):
-        reg=registrations[mid]
-        dff_path=source/reg["dff"]; txd_path=source/reg["txd"]
-        if not dff_path.is_file() or not txd_path.is_file():
+    for folder in (model_root,texture_root,instance_root): folder.mkdir(parents=True,exist_ok=True)
+    texture_ids=set(); converted=0; total_parts=0; total_vertices=0; untextured_models=[]
+    txd_root=source/"models/vcs/TXD"
+    for mid,rows in sorted(grouped.items()):
+        reg=registrations[mid]; dff_path=source/reg["dff"]
+        txd_path=source/reg["txd"] if reg["txd"] else None
+        if not dff_path.is_file() or (txd_path is not None and not txd_path.is_file()):
             raise SystemExit(f"Missing model assets for {mid}: {dff_path} / {txd_path}")
-        model=Dff.from_file(str(dff_path)); txd=Txd.from_file(str(txd_path))
-        texmap={t.name.lower():t for t in txd.textures}
-        meshes=model.to_generic_meshes()
+        model=Dff.from_file(str(dff_path)); meshes=model.to_generic_meshes()
         if not meshes: raise SystemExit(f"No renderable mesh for model {mid} ({dff_path.name})")
+        texture_names={str(mesh.texture_name).lower() for mesh in meshes if mesh.texture_name}
+        txd=None
+        if txd_path is not None:
+            txd=Txd.from_file(str(txd_path))
+        elif texture_names:
+            best_score=0
+            for candidate in txd_root.glob("*.txd"):
+                candidate_txd=Txd.from_file(str(candidate))
+                score=len(texture_names & {t.name.lower() for t in candidate_txd.textures})
+                if score>best_score: txd_path,txd,best_score=candidate,candidate_txd,score
+        texmap={t.name.lower():t for t in txd.textures} if txd is not None else {}
+        txd_label=txd_path.relative_to(source).as_posix() if txd_path is not None else "untextured"
+        if not texmap: untextured_models.append(mid)
+
         out=model_root/str(mid); out.mkdir(parents=True,exist_ok=True)
         for stale in out.glob("part_*.bin"): stale.unlink()
         manifest=[]; part=0
@@ -83,42 +93,38 @@ def main(source: Path, placements_csv: Path, models_csv: Path, output: Path):
                 verts+=struct.pack("<6f",x,y,z,1.0,u,v)
             if not verts: continue
             (out/f"part_{part}.bin").write_bytes(struct.pack("<I",len(mesh.indices))+verts)
-            texture_id=0xffffffff
-            name=(mesh.texture_name or "").lower()
-            tex=texmap.get(name)
+            texture_key=""; name=(mesh.texture_name or "").lower(); tex=texmap.get(name)
             if tex is not None:
-                key=hashlib.sha1((reg["txd"].lower()+"|"+name).encode()).hexdigest()[:16]
-                if key not in texture_ids:
+                texture_key=hashlib.sha1((txd_label.lower()+"|"+name).encode()).hexdigest()[:16]
+                if texture_key not in texture_ids:
                     mips,_alpha=tex.to_rgba()
                     rgba=bytes(mips[0] if isinstance(mips,(list,tuple)) else mips)
-                    if len(rgba)!=tex.width*tex.height*4: raise SystemExit(f"Invalid RGBA texture {reg['txd']}:{name}")
-                    png(texture_root/f"{key}.png",tex.width,tex.height,rgba)
-                    texture_ids[key]=len(texture_ids); texture_count+=1
-                texture_key=key
+                    if len(rgba)!=tex.width*tex.height*4: raise SystemExit(f"Invalid RGBA texture {txd_label}:{name}")
+                    png(texture_root/f"{texture_key}.png",tex.width,tex.height,rgba)
+                    texture_ids.add(texture_key)
             manifest.append((len(mesh.indices),texture_key)); total_vertices+=len(mesh.indices); part+=1
         if not manifest: raise SystemExit(f"No triangle parts for model {mid}")
         with (out/"manifest.bin").open("wb") as f:
             f.write(struct.pack("<I",len(manifest)))
             for count,key in manifest:
-                f.write(struct.pack("<I",count))
-                f.write(key.encode("ascii")[:16].ljust(16,bytes([0])))
-        (out/"source.txt").write_text(f"DFF: {reg['dff']}\nTXD: {reg['txd']}\nParts: {part}\nInstances: {len(rows)}\n",encoding="utf-8")
+                f.write(struct.pack("<I",count)); f.write(key.encode("ascii")[:16].ljust(16,bytes([0])))
+        (out/"source.txt").write_text(f"DFF: {reg['dff']}\nTXD: {txd_label}\nParts: {part}\nInstances: {len(rows)}\n",encoding="utf-8")
         total_parts+=part; converted+=1
-    # Group placements by model. Every instance stores three affine rows (3x4 floats).
-    for mid, rows in sorted(grouped.items()):
-        out=instance_root/f"{mid}.bin"
-        with out.open("wb") as f:
+
+    # Each placement is a 3x4 affine matrix in the runtime coordinate basis.
+    for mid,rows in sorted(grouped.items()):
+        with (instance_root/f"{mid}.bin").open("wb") as f:
             f.write(struct.pack("<I",len(rows)))
             for row in rows:
                 x,y,z=runtime_basis(float(row["x"]),float(row["y"]),float(row["z"]))
                 rot=convert_rotation_to_runtime(rotation_matrix(float(row["rot_x"]),float(row["rot_y"]),float(row["rot_z"])))
-                for axis in range(3):
-                    f.write(struct.pack("<4f",*rot[axis],(x,y,z)[axis]))
+                for axis in range(3): f.write(struct.pack("<4f",*rot[axis],(x,y,z)[axis]))
     summary={"placements":len(placements),"converted_models":converted,"mesh_parts":total_parts,
-             "texture_images":texture_count,"triangle_vertices":total_vertices,"missing_model_ids":missing}
+             "texture_images":len(texture_ids),"triangle_vertices":total_vertices,
+             "untextured_models":untextured_models}
     (root/"summary.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(summary,sort_keys=True))
 
 if __name__=="__main__":
-    if len(sys.argv)!=5: raise SystemExit("usage: convert_vcs2omp_world.py SOURCE_ROOT PLACEMENTS.csv MODELS.csv OUTPUT_DIR")
-    main(Path(sys.argv[1]),Path(sys.argv[2]),Path(sys.argv[3]),Path(sys.argv[4]))
+    if len(sys.argv)!=6: raise SystemExit("usage: convert_vcs2omp_world.py SOURCE_ROOT PLACEMENTS.csv MODELS.csv FALLBACKS.csv OUTPUT_DIR")
+    main(Path(sys.argv[1]),Path(sys.argv[2]),Path(sys.argv[3]),Path(sys.argv[4]),Path(sys.argv[5]))
