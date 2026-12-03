@@ -34,7 +34,7 @@ struct Renderer {
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud;
- bool joystick=false,sprint=false; float joyX=0,joyY=0,touchX=0,touchY=0; double lastTime=0;
+ bool joystick=false,cameraDrag=false,sprint=false; float joyX=0,joyY=0,touchX=0,touchY=0,cameraYaw=0.0f,cameraPitch=0.18f; double lastTime=0;
 };
 GLuint shader(GLenum type,const char* src){
  GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);
@@ -81,9 +81,9 @@ bool init(Renderer&r,ANativeWindow*window){
 }
 int textureIndex(const std::string&slot){for(size_t i=0;i<kSampTextureCatalog.size();++i)if(kSampTextureCatalog[i].name==slot)return static_cast<int>(i);return -1;}
 void emit(std::vector<Vertex>&out,V3 p,float u,float v,V3 cam,V3 right,V3 up,V3 forward,float aspect){
- V3 d=sub(p,cam);float z=dot(d,forward);if(z<0.25f)return;
+ V3 d=sub(p,cam);float z=dot(d,forward);if(z<0.06f)return;
  const float tanHalf=0.7002f;float x=dot(d,right)/(z*tanHalf*aspect),y=dot(d,up)/(z*tanHalf);
- float depth=(80.0f+0.1f)/(80.0f-0.1f)-(2.0f*80.0f*0.1f/((80.0f-0.1f)*z));
+ float depth=(120.0f+0.06f)/(120.0f-0.06f)-(2.0f*120.0f*0.06f/((120.0f-0.06f)*z));
  out.push_back({x,y,depth,u,v});
 }
 void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,V3 cam,V3 right,V3 up,V3 f,float aspect,float repeatU=1,float repeatV=1){
@@ -111,14 +111,17 @@ void render(Renderer&r){
  if(r.display==EGL_NO_DISPLAY||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return;
  const float dt=r.lastTime>0?std::min(0.05,0.016):0.016;r.lastTime+=dt;
  r.controller.update(r.player,{r.joyX,r.joyY,r.sprint},static_cast<float>(dt),r.city.collision());
- V3 target{r.player.position.x,1.0f,r.player.position.z};
- V3 cam{target.x+8.0f, target.y+10.0f,target.z+16.0f};V3 forward=norm(sub(target,cam)),right=norm(cross(forward,{0,1,0})),up=norm(cross(right,forward));
+ // Close third-person camera, always anchored to the player and rotated by right-side touch.
+ const float cy=std::cos(r.cameraYaw), sy=std::sin(r.cameraYaw);
+ V3 target{r.player.position.x,1.25f,r.player.position.z};
+ V3 cam{target.x-sy*5.0f, target.y+2.35f,target.z-cy*5.0f};
+ V3 forward=norm(sub(target,cam)),right=norm(cross(forward,{0,1,0})),up=norm(cross(right,forward));
  float aspect=static_cast<float>(r.width)/std::max(1,r.height);
  std::array<std::vector<Vertex>,kSampTextureCatalog.size()> batches;std::vector<Vertex> solid;
  // Full district ground uses the SA desert dirt blend texture beneath streets and lots.
  const int groundIndex=textureIndex("des_dirt2blend");
  if(groundIndex>=0&&r.textureReady[static_cast<size_t>(groundIndex)])
-  plane(batches[static_cast<size_t>(groundIndex)],42.0f,-0.08f,42.0f,150.0f,120.0f,cam,right,up,forward,aspect,18,14);
+  plane(batches[static_cast<size_t>(groundIndex)],r.player.position.x,-0.12f,r.player.position.z,700.0f,700.0f,cam,right,up,forward,aspect,90,90);
  for(const auto&e:r.city.elements()){
   int ti=textureIndex(e.materialSlot);if(ti<0||!r.textureReady[static_cast<size_t>(ti)])continue;
   auto&out=batches[static_cast<size_t>(ti)];float x=e.center.x,y=e.center.y,z=e.center.z,sx=e.size.x,sy=e.size.y,sz=e.size.z;
@@ -136,7 +139,7 @@ void render(Renderer&r){
  box(solid,px,1.95f,pz,0.42f,0.42f,0.42f,cam,right,up,forward,aspect);
  box(solid,px-0.16f,0.0f+std::max(0.0f,walk),pz,0.17f,0.75f,0.2f,cam,right,up,forward,aspect);
  box(solid,px+0.16f,0.0f+std::max(0.0f,-walk),pz,0.17f,0.75f,0.2f,cam,right,up,forward,aspect);
- glViewport(0,0,r.width,r.height);glClearColor(0.45f,0.66f,0.76f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glViewport(0,0,r.width,r.height);glClearColor(0.32f,0.48f,0.58f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glUseProgram(r.program);glBindVertexArray(r.vao);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);glUniform1i(r.texLoc,0);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
  for(size_t i=0;i<batches.size();++i)if(!batches[i].empty()){
   glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glBufferData(GL_ARRAY_BUFFER,batches[i].size()*sizeof(Vertex),batches[i].data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(batches[i].size()));
@@ -180,9 +183,10 @@ void command(android_app*app,int32_t cmd){auto*r=static_cast<Renderer*>(app->use
 }
 int32_t input(android_app*app,AInputEvent*e){auto*r=static_cast<Renderer*>(app->userData);if(AInputEvent_getType(e)!=AINPUT_EVENT_TYPE_MOTION)return 0;
  int action=AMotionEvent_getAction(e)&AMOTION_EVENT_ACTION_MASK;float x=AMotionEvent_getX(e,0),y=AMotionEvent_getY(e,0);
- if(action==AMOTION_EVENT_ACTION_DOWN){r->touchX=x;r->touchY=y;r->joystick=(x<r->width*0.42f&&y>r->height*0.52f);r->sprint=(x>r->width*0.78f&&y>r->height*0.55f);if(r->joystick){r->joyX=0;r->joyY=0;}return 1;}
- if(action==AMOTION_EVENT_ACTION_MOVE&&r->joystick){float dx=(x-r->touchX)/(r->width*0.16f),dy=(y-r->touchY)/(r->height*0.16f);float m=std::max(1.0f,std::sqrt(dx*dx+dy*dy));r->joyX=std::clamp(dx/m,-1.0f,1.0f);r->joyY=std::clamp(dy/m,-1.0f,1.0f);return 1;}
- if(action==AMOTION_EVENT_ACTION_UP||action==AMOTION_EVENT_ACTION_CANCEL){r->joystick=false;r->sprint=false;r->joyX=0;r->joyY=0;return 1;}return 1;
+ if(action==AMOTION_EVENT_ACTION_DOWN){r->touchX=x;r->touchY=y;r->joystick=(x<r->width*0.42f&&y>r->height*0.48f);r->cameraDrag=!r->joystick&&x>=r->width*0.42f;r->sprint=(x>r->width*0.82f&&y>r->height*0.65f);return 1;}
+ if(action==AMOTION_EVENT_ACTION_MOVE&&r->joystick){float dx=(x-r->touchX)/(r->width*0.16f),dy=(y-r->touchY)/(r->height*0.16f);float m=std::max(1.0f,std::sqrt(dx*dx+dy*dy));r->joyX=std::clamp(dx/m,-1.0f,1.0f);r->joyY=std::clamp(-dy/m,-1.0f,1.0f);return 1;}
+ if(action==AMOTION_EVENT_ACTION_MOVE&&r->cameraDrag){float dx=x-r->touchX,dy=y-r->touchY;r->cameraYaw-=dx*0.006f;r->cameraPitch=std::clamp(r->cameraPitch-dy*0.002f,-0.05f,0.55f);r->touchX=x;r->touchY=y;return 1;}
+ if(action==AMOTION_EVENT_ACTION_UP||action==AMOTION_EVENT_ACTION_CANCEL){r->joystick=false;r->cameraDrag=false;r->sprint=false;r->joyX=0;r->joyY=0;return 1;}return 1;
 }
 }
 void android_main(android_app*app){app_dummy();Renderer r{};r.assets=app->activity->assetManager;app->userData=&r;app->onAppCmd=command;app->onInputEvent=input;
