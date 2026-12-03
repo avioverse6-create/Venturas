@@ -6,8 +6,16 @@ void CollisionWorld::addGroundSurface(Aabb b){
  if(b.min.x>b.max.x)std::swap(b.min.x,b.max.x);
  if(b.min.y>b.max.y)std::swap(b.min.y,b.max.y);
  if(b.min.z>b.max.z)std::swap(b.min.z,b.max.z);
- // Only near-flat road/bridge bounds are valid support surfaces.
- if(b.max.y-b.min.y<=0.45f)groundSurfaces_.push_back(b);
+ // The importer stores the complete road-model AABB. Its vertical thickness
+ // is not the walkable height: the top face is the road support plane. Keeping
+ // the full AABB here rejected broad road meshes and left the player with no
+ // nearby spawn surface (the nearest accepted surface could be hundreds of
+ // metres away).
+ const float top=b.max.y;
+ if(!std::isfinite(top))return;
+ b.min.y=top;
+ b.max.y=top;
+ groundSurfaces_.push_back(b);
 }
 bool CollisionWorld::nearestGroundPoint(const Vec3& reference,float maxDistance,Vec3& groundPoint)const{
  const float maxD2=maxDistance*maxDistance;float best=maxD2;bool found=false;
