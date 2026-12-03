@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Parse VCS2OMP model registrations and world placements into portable manifests."""
 from __future__ import annotations
-import argparse, csv, json, re
+import argparse, csv, json, math, re
 from pathlib import Path
 
 def strip_comments(source: str) -> str:
@@ -68,7 +68,10 @@ def number(value: str) -> float:
     value=value.strip()
     if not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?",value):
         raise ValueError(value)
-    return float(value)
+    result = float(value)
+    if not math.isfinite(result):
+        raise ValueError(value)
+    return result
 
 def pawn_string(value: str) -> str:
     value=value.strip()
@@ -99,6 +102,10 @@ def main():
     rows=[]; rejected=0
     for _,body in iter_calls(source,("VCSCreateDynamicObject",)):
         p=split_args(body)
+        # The source also contains the helper's function declaration.
+        # It is not a placement and must not inflate rejected-placement counts.
+        if not p or p[0].strip() == "modelid":
+            continue
         try:
             if len(p)<7: raise ValueError("too few arguments")
             model=int(p[0],0); x,y,z,rx,ry,rz=(number(v) for v in p[1:7])
@@ -121,16 +128,23 @@ def main():
         if match:
             mid=int(match.group(1))
             if mid in missing: fallback_names.setdefault(mid,match.group(2).split(".")[0])
+    args.fallbacks_output.parent.mkdir(parents=True,exist_ok=True)
     with args.fallbacks_output.open("w",newline="",encoding="utf-8") as f:
         w=csv.writer(f); w.writerow(("model_id","dff_stem"))
         for mid,stem in sorted(fallback_names.items()): w.writerow((mid,stem))
+    unresolved_fallbacks=sorted(set(missing)-set(fallback_names))
     summary={"placements":len(rows),"registered_models":len(models),"used_model_ids":len(used),
              "used_without_registration":missing,"fallback_names":fallback_names,
+             "unresolved_fallback_ids":unresolved_fallbacks,
              "rejected_placements":rejected,"rejected_model_registrations":bad_models}
     if args.summary:
         args.summary.parent.mkdir(parents=True,exist_ok=True)
         args.summary.write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(summary,sort_keys=True))
     if not rows: raise SystemExit("No numeric VCSCreateDynamicObject placements parsed")
+    if unresolved_fallbacks:
+        raise SystemExit(f"Missing source-name fallback for model IDs: {unresolved_fallbacks}")
+    if rejected:
+        raise SystemExit(f"Rejected {rejected} numeric VCSCreateDynamicObject placements")
     if missing: print(f"Unregistered base-game model IDs (not AddSimpleModel assets): {missing}")
 if __name__=="__main__": main()
