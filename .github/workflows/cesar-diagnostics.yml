@@ -23,3 +23,5 @@ jobs:
         run: |
           python -m pip install "rwfury==0.6.1"
           python tools/validate_cj_skinning.py "$RUNNER_TEMP/cesar.dff"
+
+# rerun
