@@ -217,7 +217,7 @@ jobs:
                   raise SystemExit("APK missing SA-MP PNGs: " + ", ".join(missing))
               if not libs:
                   raise SystemExit("APK missing native libventuras.so")
-              cj_meshes = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bin")]
+              cj_meshes = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bin") and p.rsplit("/", 1)[-1][5:-4].isdigit()]
               if not cj_meshes:
                   raise SystemExit("APK missing converted original CJ RenderWare meshes")
               if "assets/cj/source.txt" not in names or "assets/cj/skeleton.json" not in names:
