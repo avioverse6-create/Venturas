@@ -11,3 +11,17 @@ native Android OpenGL ES renderer.
 
 Original resource directory:
 https://github.com/akacross/hud/tree/main/resource/hud/weapons
+
+
+## Mobile touch controls
+
+The on-foot joystick placement is ported from the public SA-MP Android client
+fork's `TouchDefaultPhoneWidescreen.cfg` (PedMove and ThumbCircle layout):
+https://github.com/vinterely/samp-android-launcher-32-64bit/blob/main/app/src/main/assets/data/TouchDefaultPhoneWidescreen.cfg
+
+The original configuration belongs to the source project under Apache-2.0;
+Venturas reimplements the touch zone and circular control in its own OpenGL ES
+renderer. No GTA:SA game binaries or proprietary character models are copied.
+
+The health/armour bar proportions, colours and outline treatment are ported from
+akacross/hud's default SA-MP HUD configuration and bar renderer.
