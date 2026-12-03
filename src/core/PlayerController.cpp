@@ -30,18 +30,27 @@ void PlayerController::update(PlayerState&p,JoystickInput in,float dt,const Coll
  const float speed=in.sprint?runSpeed_:walkSpeed_;
  const Vec3 displacement=dir*(speed*dt);
  const Vec3 beforeMove=p.position;
- p.position=world.moveWithCollision(p.position,displacement,0.34f,1.78f);
- float moved=std::fabs(p.position.x-beforeMove.x)+std::fabs(p.position.z-beforeMove.z);
- // Coarse imported AABBs can falsely block an entire road corridor. Do not
- // let those approximate boxes freeze locomotion completely.
- if(moved<0.00001f){
-  p.position.x=beforeMove.x+displacement.x;
-  p.position.z=beforeMove.z+displacement.z;
-  moved=std::fabs(displacement.x)+std::fabs(displacement.z);
- }
+ Vec3 candidate=world.moveWithCollision(beforeMove,displacement,0.34f,1.78f);
+ const float moved=std::fabs(candidate.x-beforeMove.x)+std::fabs(candidate.z-beforeMove.z);
  if(moved<0.00001f){p.animation=PlayerAnimation::IdleLook;return;}
- if(p.verticalVelocity<=0.0f&&world.groundHeightAt(p.position.x,p.position.z,p.position.y,2.2f,0.65f,0.60f,ground)){
-  p.position.y=ground+0.045f;p.verticalVelocity=0.0f;p.grounded=true;
+
+ // Do not bypass collision when an approximate obstacle blocks movement.
+ // While grounded, also require a real imported support surface beneath the
+ // candidate foot position. This prevents walking off a bridge/road edge and
+ // then continuing with a false airborne locomotion state.
+ if(p.grounded&&p.verticalVelocity<=0.0f){
+  float candidateGround=0.0f;
+  if(!world.groundHeightAt(candidate.x,candidate.z,beforeMove.y,0.65f,0.65f,0.34f,candidateGround)){
+   p.animation=PlayerAnimation::IdleLook;
+   return;
+  }
+  candidate.y=candidateGround+0.045f;
+  candidateGround=0.0f;
+  p.position=candidate;
+  p.verticalVelocity=0.0f;
+  p.grounded=true;
+ }else{
+  p.position=candidate;
  }
  p.animation=in.sprint?PlayerAnimation::Run:PlayerAnimation::Walk;
 }
