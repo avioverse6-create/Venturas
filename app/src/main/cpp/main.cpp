@@ -551,7 +551,7 @@ void render(Renderer&r){
  const float dt=r.previousFrameTime>0.0?static_cast<float>(std::clamp(now-r.previousFrameTime,0.0,0.05)):0.016f;
  r.previousFrameTime=now;r.lastTime=now;
  // Smooth touch-look to remove the abrupt, pixel-dependent camera jumps on phones.
- const float cameraBlend=1.0f-std::exp(-13.0f*dt);
+ const float cameraBlend=1.0f-std::exp(-8.0f*dt);
  const float yawDelta=std::remainder(r.cameraYawTarget-r.cameraYaw,6.2831853f);
  r.cameraYaw+=yawDelta*cameraBlend;
  r.cameraPitch+=(r.cameraPitchTarget-r.cameraPitch)*cameraBlend;
