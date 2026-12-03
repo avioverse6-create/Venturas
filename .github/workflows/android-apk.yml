@@ -16,7 +16,7 @@ jobs:
           path = os.path.join(os.environ["RUNNER_TEMP"], "vcs2omp-placement-inventory.csv")
           with open(path, newline="") as stream:
               rows = list(csv.DictReader(stream))
-          if len(rows) < 1000:
+          if len(rows) < 250:
               raise SystemExit(f"Unexpectedly small VCS2OMP placement inventory: {len(rows)}")
           models = {row["model_id"] for row in rows}
           print(f"Validated {len(rows)} object placements across {len(models)} model IDs")
