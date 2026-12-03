@@ -102,7 +102,7 @@ jobs:
           "$RUNNER_TEMP/ifp-env/bin/pip" install "rwfury==0.6.1"
           "$RUNNER_TEMP/ifp-env/bin/python" tools/convert_ifp.py "$IFP_FILE" app/src/main/assets/animations/ped.json
           test -s app/src/main/assets/animations/ped.json
-          grep -q '"format":"VenturasIFP1"' app/src/main/assets/animations/ped.json
+          grep -q '"format":"VenturasIFP2"' app/src/main/assets/animations/ped.json
       - name: Install Android SDK and NDK
         shell: bash
         run: |
