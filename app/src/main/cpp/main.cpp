@@ -126,6 +126,13 @@ void box(std::vector<Vertex>&o,float x,float y,float z,float sx,float sy,float s
  quad(o,{x0,y0,z1},{x0,y0,z0},{x0,y1,z0},{x0,y1,z1},cam,rt,up,f,aspect,tz,ty);
  quad(o,{x1,y0,z0},{x1,y0,z1},{x1,y1,z1},{x1,y1,z0},cam,rt,up,f,aspect,tz,ty);
 }
+void treeCross(std::vector<Vertex>&o,float x,float y,float z,float width,float height,V3 cam,V3 rt,V3 up,V3 f,float aspect){
+ const float h=height,w=width*0.5f;
+ // Two world-space crossed alpha-textured cards; unlike a cube, the foliage
+ // silhouette remains readable from every walking direction.
+ quad(o,{x-w,y,z},{x+w,y,z},{x+w,y+h,z},{x-w,y+h,z},cam,rt,up,f,aspect);
+ quad(o,{x,y,z-w},{x,y,z+w},{x,y+h,z+w},{x,y+h,z-w},cam,rt,up,f,aspect);
+}
 void rect(std::vector<Vertex>&o,float x0,float y0,float x1,float y1,V3 colorDummy){
  (void)colorDummy;
  o.push_back({x0,y0,0,1,0,0});o.push_back({x1,y0,0,1,0,0});o.push_back({x1,y1,0,1,0,0});
@@ -155,7 +162,8 @@ void render(Renderer&r){
    case CityElementType::Road:case CityElementType::Sidewalk:case CityElementType::Grass:plane(out,x,y+0.03f,z,sx,sz,cam,right,up,forward,aspect);break;
    case CityElementType::BuildingRoof:plane(out,x,y,z,sx,sz,cam,right,up,forward,aspect,2,2);break;
    case CityElementType::BuildingWindows:quad(out,{x-sx/2,y-sy/2,z},{x+sx/2,y-sy/2,z},{x+sx/2,y+sy/2,z},{x-sx/2,y+sy/2,z},cam,right,up,forward,aspect,2,1);break;
-   case CityElementType::BuildingLot:case CityElementType::TreeTrunk:case CityElementType::TreeCanopy:case CityElementType::PalmTrunk:box(out,x,y,z,sx,sy,sz,cam,right,up,forward,aspect);break;
+   case CityElementType::BuildingLot:case CityElementType::TreeTrunk:case CityElementType::PalmTrunk:box(out,x,y,z,sx,sy,sz,cam,right,up,forward,aspect);break;
+   case CityElementType::TreeCanopy:treeCross(out,x,y,z,sx,sy,cam,right,up,forward,aspect);break;
    default:break;
   }
  }
@@ -165,25 +173,9 @@ void render(Renderer&r){
  box(solid,px,1.95f,pz,0.42f,0.42f,0.42f,cam,right,up,forward,aspect);
  box(solid,px-0.16f,0.0f+std::max(0.0f,walk),pz,0.17f,0.75f,0.2f,cam,right,up,forward,aspect);
  box(solid,px+0.16f,0.0f+std::max(0.0f,-walk),pz,0.17f,0.75f,0.2f,cam,right,up,forward,aspect);
- glViewport(0,0,r.width,r.height);glClearColor(0.52f,0.72f,0.88f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glViewport(0,0,r.width,r.height);glClearColor(0.43f,0.66f,0.84f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glUseProgram(r.program);glBindVertexArray(r.vao);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);glUniform1i(r.texLoc,0);glUniform1i(r.useTexLoc,0);
- // Sunny sky backdrop with warm horizon, sun and layered cloud puffs.
- glDisable(GL_DEPTH_TEST);
- auto skyRect=[&](float x0,float y0,float x1,float y1,float cr,float cg,float cb){
-  std::vector<Vertex> q;rect(q,x0,y0,x1,y1,{});glUniform4f(r.colorLoc,cr,cg,cb,1);
-  glBufferData(GL_ARRAY_BUFFER,q.size()*sizeof(Vertex),q.data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(q.size()));
- };
- skyRect(-1.0f,-0.05f,1.0f,0.30f,0.78f,0.78f,0.69f);skyRect(-1.0f,0.30f,1.0f,1.0f,0.38f,0.66f,0.88f);
- auto skyDisc=[&](float cx,float cy,float radius,float cr,float cg,float cb,float alpha){
-  std::vector<Vertex> q;for(int k=0;k<36;++k){float a0=k*6.2831853f/36,a1=(k+1)*6.2831853f/36;
-   q.push_back({cx,cy,0,1,0,0});q.push_back({cx+std::cos(a0)*radius,cy+std::sin(a0)*radius,0,1,0,0});q.push_back({cx+std::cos(a1)*radius,cy+std::sin(a1)*radius,0,1,0,0});}
-  glUniform4f(r.colorLoc,cr,cg,cb,alpha);glBufferData(GL_ARRAY_BUFFER,q.size()*sizeof(Vertex),q.data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(q.size()));
- };
- skyDisc(0.66f,0.72f,0.105f,1.0f,0.83f,0.43f,1);
- for(int c=0;c<4;++c){float cx=-0.78f+c*0.49f,cy=0.58f+(c%2)*0.12f;
-  skyDisc(cx,cy,0.065f,0.94f,0.97f,1.0f,0.82f);skyDisc(cx+0.07f,cy+0.025f,0.08f,0.98f,0.99f,1.0f,0.88f);skyDisc(cx+0.15f,cy,0.06f,0.93f,0.97f,1.0f,0.80f);
- }
- glEnable(GL_DEPTH_TEST);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
+ // No screen-space fake sun/cloud sprites: sky is kept clear until the licensed panoramic sky asset is bound.\n glEnable(GL_DEPTH_TEST);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
  for(size_t i=0;i<batches.size();++i)if(!batches[i].empty()){
   glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glBufferData(GL_ARRAY_BUFFER,batches[i].size()*sizeof(Vertex),batches[i].data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(batches[i].size()));
  }
