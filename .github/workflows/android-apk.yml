@@ -94,74 +94,60 @@ jobs:
           test "$(stat -c%s app/src/main/assets/sounds/footstep_stone_a.ogg)" -gt 1000
           test "$(stat -c%s app/src/main/assets/sounds/footstep_stone_b.ogg)" -gt 1000
           test "$(stat -c%s app/src/main/assets/sounds/ambience_birds.ogg)" -gt 1000
-      - name: Import original GTA SA Cesar pedestrian DFF and TXD
+      - name: Import CC0 FoodCourier humanoid and original locomotion animations
         run: |
-          mkdir -p "$RUNNER_TEMP/cesar-source" app/src/main/assets/cj
-          curl -fL --retry 4 "https://raw.githubusercontent.com/Kronavarb/Backup-Skins-GTA-SA/master/cesar.dff" -o "$RUNNER_TEMP/cesar-source/cesar.dff"
-          curl -fL --retry 4 "https://raw.githubusercontent.com/Kronavarb/Backup-Skins-GTA-SA/master/cesar.txd" -o "$RUNNER_TEMP/cesar-source/cesar.txd"
-          file "$RUNNER_TEMP/cesar-source/cesar.dff" "$RUNNER_TEMP/cesar-source/cesar.txd"
-          test "$(stat -c%s "$RUNNER_TEMP/cesar-source/cesar.dff")" -gt 10000
-          test "$(stat -c%s "$RUNNER_TEMP/cesar-source/cesar.txd")" -gt 1000
-          python3 -m venv "$RUNNER_TEMP/rwfury-env"
-          "$RUNNER_TEMP/rwfury-env/bin/pip" install "rwfury==0.6.1"
-          "$RUNNER_TEMP/rwfury-env/bin/python" tools/convert_cj.py "$RUNNER_TEMP/cesar-source" app/src/main/assets/cj
-          python3 tools/bake_procedural_animations.py app/src/main/assets/cj/skeleton.json app/src/main/assets/animations/ped.bin
-          test -s app/src/main/assets/animations/ped.bin
-          "$RUNNER_TEMP/rwfury-env/bin/python" tools/validate_cj_skinning.py "$RUNNER_TEMP/cesar-source/cesar.dff"
+          rm -rf app/src/main/assets/cj
+          mkdir -p "$RUNNER_TEMP/humanoid-source" app/src/main/assets/cj app/src/main/assets/animations
+          curl -fL --retry 4 "https://gobkit.com/freebies/human001/FoodCourier.glb" -o "$RUNNER_TEMP/humanoid-source/FoodCourier.glb"
+          test "$(stat -c%s "$RUNNER_TEMP/humanoid-source/FoodCourier.glb")" -gt 100000
+          python3 -m venv "$RUNNER_TEMP/humanoid-env"
+          "$RUNNER_TEMP/humanoid-env/bin/pip" install "numpy==2.2.3"
+          "$RUNNER_TEMP/humanoid-env/bin/python" tools/convert_humanoid_glb.py "$RUNNER_TEMP/humanoid-source/FoodCourier.glb" app/src/main/assets/cj
           test -s app/src/main/assets/cj/part_0.bin
           test -s app/src/main/assets/cj/source.txt
-          grep -Eiq "^DFF: [^/]+\\.DFF$" app/src/main/assets/cj/source.txt
-          grep -Eq '^Skinned geometries: [1-9]' app/src/main/assets/cj/source.txt
-          grep -Eq '^Exported skin-weight parts: [1-9]' app/src/main/assets/cj/source.txt
-          test -s app/src/main/assets/cj/skeleton.json
+          grep -q "License: CC0 1.0" app/src/main/assets/cj/source.txt
+          test -s app/src/main/assets/animations/ped.bin
           python3 - <<'PY'
           from pathlib import Path
-          import json, struct
+          import json, math, struct
           root = Path("app/src/main/assets/cj")
-          transform = root / "model_transform.bin"
-          if not transform.is_file() or transform.stat().st_size != 16:
-              raise SystemExit("Missing post-skin CJ normalization metadata")
-          scale, cx, low, cz = struct.unpack("<4f", transform.read_bytes())
-          if not (0.0 < scale < 1000000.0) or not all(__import__("math").isfinite(v) for v in (scale,cx,low,cz)):
-              raise SystemExit("Invalid post-skin CJ normalization metadata")
+          scale, cx, low, cz = struct.unpack("<4f", (root / "model_transform.bin").read_bytes())
+          if not (0.0 < scale < 1000.0) or not all(math.isfinite(v) for v in (scale,cx,low,cz)):
+              raise SystemExit("Invalid humanoid normalization metadata")
           skeleton = json.loads((root / "skeleton.json").read_text())
-          if not skeleton.get("bone_count") or len(skeleton.get("bones", [])) != skeleton["bone_count"]:
-              raise SystemExit("CJ skeleton metadata is incomplete")
-          parts = sorted((p for p in root.glob("part_*.bin")
-                          if p.stem.split("_")[1].isdigit()),
-                         key=lambda p: int(p.stem.split("_")[1]))
-          if not parts:
-              raise SystemExit("CJ converter produced no mesh parts")
+          if not 1 <= skeleton.get("bone_count",0) <= 64 or len(skeleton.get("bones",[])) != skeleton["bone_count"]:
+              raise SystemExit("Humanoid rig must contain 1..64 joints")
+          parts = sorted((p for p in root.glob("part_*.bin") if p.stem.split("_")[1].isdigit()), key=lambda p:int(p.stem.split("_")[1]))
+          if not parts: raise SystemExit("No humanoid mesh primitives were converted")
           for expected, part in enumerate(parts):
-              if part.stem != f"part_{expected}":
-                  raise SystemExit(f"Non-contiguous CJ mesh sequence at {part.name}")
-              data = part.read_bytes()
-              if len(data) < 4:
-                  raise SystemExit(f"Truncated CJ mesh: {part.name}")
-              count, = struct.unpack_from("<I", data)
-              if count == 0 or len(data) != 4 + count * 24 or count % 3:
-                  raise SystemExit(f"Invalid triangle vertex buffer: {part.name}")
-              bind_path = root / f"{part.stem}.bind.bin"
-              bind = bind_path.read_bytes()
-              if len(bind) != 64 * 16 * 4:
-                  raise SystemExit(f"Invalid inverse-bind matrix palette: {bind_path.name}")
-              skin_path = root / f"{part.stem}.skin.bin"
-              skin = skin_path.read_bytes()
-              skin_count, = struct.unpack_from("<I", skin)
-              if skin_count != count or len(skin) != 4 + count * 20:
-                  raise SystemExit(f"Invalid skin-weight buffer: {skin_path.name}")
-              valid_indices = {int(b["node_index"]) for b in skeleton["bones"]}
+              if part.stem != f"part_{expected}": raise SystemExit(f"Non-contiguous mesh sequence: {part.name}")
+              data=part.read_bytes()
+              if len(data)<4: raise SystemExit(f"Truncated mesh: {part.name}")
+              count,=struct.unpack_from("<I",data)
+              if count==0 or count%3 or len(data)!=4+count*24: raise SystemExit(f"Invalid mesh vertex stream: {part.name}")
+              bind=(root/f"{part.stem}.bind.bin").read_bytes()
+              skin=(root/f"{part.stem}.skin.bin").read_bytes()
+              if len(bind)!=64*16*4: raise SystemExit(f"Invalid 64-joint bind palette: {part.name}")
+              skin_count,=struct.unpack_from("<I",skin)
+              if skin_count!=count or len(skin)!=4+count*20: raise SystemExit(f"Invalid skin stream: {part.name}")
               for vertex in range(count):
-                  offset = 4 + vertex * 20
-                  ids = struct.unpack_from("<4B", skin, offset)
-                  weights = struct.unpack_from("<4f", skin, offset + 4)
-                  if any(b not in valid_indices for b in ids):
-                      raise SystemExit(f"Skin palette was not remapped to CJ HAnim indices: {skin_path.name}")
-                  if any(w < 0 or not __import__("math").isfinite(w) for w in weights):
-                      raise SystemExit(f"Invalid skin weights: {skin_path.name}")
-                  if abs(sum(weights) - 1.0) > 0.002:
-                      raise SystemExit(f"Skin weights are not normalized: {skin_path.name}")
-          print(f"Validated {len(parts)} CJ mesh buffers, skin weights and {skeleton['bone_count']} HAnim bones")
+                  ids=struct.unpack_from("<4B",skin,4+vertex*20)
+                  weights=struct.unpack_from("<4f",skin,8+vertex*20)
+                  if any(i>=skeleton["bone_count"] for i in ids): raise SystemExit(f"Joint index out of range: {part.name}")
+                  if any(not math.isfinite(v) or v<0 for v in weights) or abs(sum(weights)-1)>0.002:
+                      raise SystemExit(f"Invalid skin weights: {part.name}")
+          data=(Path("app/src/main/assets/animations/ped.bin")).read_bytes()
+          if data[:4]!=b"VAN1": raise SystemExit("Invalid Venturas animation bundle")
+          fps,clips=struct.unpack_from("<II",data,4)
+          if fps!=30 or clips!=3: raise SystemExit("Expected 30 FPS Idle/Walk/Run clips")
+          names=[];offset=12
+          for _ in range(clips):
+              name=data[offset:offset+32].split(b"\\0",1)[0].decode("ascii");duration,frames=struct.unpack_from("<fI",data,offset+32);offset+=40
+              if duration<=0 or frames<2: raise SystemExit(f"Invalid animation clip {name}")
+              offset+=frames*64*16*4;names.append(name)
+          if offset!=len(data) or names!=["IDLE_VENTURAS","WALK_VENTURAS","RUN_VENTURAS"]:
+              raise SystemExit(f"Incomplete animation data: {names}")
+          print(f"Validated CC0 humanoid: {len(parts)} mesh parts, {skeleton['bone_count']} joints, clips={names}")
           PY
       # Legacy world props and animation packs are intentionally not imported.
       - name: Install Android SDK and NDK
