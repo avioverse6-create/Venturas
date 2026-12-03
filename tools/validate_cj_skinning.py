@@ -92,6 +92,38 @@ def main(path: Path):
     for i in range(len(local)):
         world(i)
 
+    def alternate_globals(transpose_basis: bool, parent_first: bool):
+        locals_alt = []
+        for frame in model.frames:
+            r, p = frame.rotation_matrix, frame.position
+            if transpose_basis:
+                m = [r[0],r[3],r[6],p[0], r[1],r[4],r[7],p[1], r[2],r[5],r[8],p[2], 0.,0.,0.,1.]
+            else:
+                m = [r[0],r[1],r[2],p[0], r[3],r[4],r[5],p[1], r[6],r[7],r[8],p[2], 0.,0.,0.,1.]
+            locals_alt.append(m)
+        result = [None] * len(locals_alt)
+        active = set()
+        def visit(idx):
+            if result[idx] is not None: return result[idx]
+            if idx in active: raise ValueError("cyclic DFF hierarchy")
+            active.add(idx)
+            parent = int(model.frames[idx].parent)
+            if parent < 0: result[idx] = locals_alt[idx]
+            else:
+                par = visit(parent)
+                result[idx] = mul(par,locals_alt[idx]) if parent_first else mul(locals_alt[idx],par)
+            active.remove(idx)
+            return result[idx]
+        for idx in range(len(result)): visit(idx)
+        return result
+
+    alternate = {
+        "transposed,parent*local": global_m,
+        "transposed,local*parent": alternate_globals(True, False),
+        "raw,parent*local": alternate_globals(False, True),
+        "raw,local*parent": alternate_globals(False, False),
+    }
+
     by_node = {int(b.node_index): b for b in bones}
     root_bone = min(bones, key=lambda b: int(b.node_index))
     root_frame = model.get_hanim_frame_index(int(root_bone.node_id))
@@ -112,6 +144,7 @@ def main(path: Path):
         "transpose(inverse)*global", "rootInv*global*inverse",
         "global*inverse*rootInv", "rootInv*global*inverse*rootGlobal",
     )}
+    hierarchy_candidates = {name: [] for name in alternate}
     product_sets = {name: [] for name in candidates}
     failures = []
     for geom_index, geom in enumerate(model.geometries):
@@ -159,6 +192,10 @@ def main(path: Path):
             for name, product in options.items():
                 candidates[name].append(max(abs(a - b) for a, b in zip(product, IDENTITY)))
                 product_sets[name].append(product)
+            for mode, matrices in alternate.items():
+                g_alt = matrices[frame_index]
+                product_alt = mul(g_alt, inv)
+                hierarchy_candidates[mode].append(max(abs(a-b) for a,b in zip(product_alt, IDENTITY)))
             product = options["global*inverse"]
             error = candidates["global*inverse"][-1]
             checked += 1
@@ -187,6 +224,9 @@ def main(path: Path):
                 print("Candidate " + name + " first product: " + " ".join(f"{v:.7g}" for v in product_sets[name][0]))
     if checked == 0:
         raise SystemExit("FAIL: no active skin influences were validated")
+    for mode, errors in hierarchy_candidates.items():
+        ordered = sorted(errors)
+        print(f"Hierarchy {mode} with global*inverse: max={max(errors):.8g}, median={ordered[len(ordered)//2]:.8g}")
     print("Diagnostic only: candidate matrix conventions compared; no convention is accepted until it passes across all active bones.")
 
 
