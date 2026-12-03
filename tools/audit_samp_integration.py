@@ -43,9 +43,8 @@ def main():
     if missing_files:
         errors.append("Manifest textures absent from assets/samp/raw: " + ", ".join(missing_files))
 
-    missing_builder = sorted(set(names) - set(re.findall(r'row\["texture_name"\]', builder)))
-    if missing_builder:
-        errors.append("Material builder does not iterate manifest-derived validation rows.")
+    if 'row["texture_name"]' not in builder or 'row["material_slot"]' not in builder:
+        errors.append("Material builder is missing manifest texture/material-slot handling.")
 
     by_name = {row["texture_name"].strip(): row for row in manifest}
     wired = sorted(set(names) & mapped_names)
