@@ -23,7 +23,16 @@ void PlayerController::update(PlayerState&p,JoystickInput in,float dt,const Coll
  if(dir.lengthSquared()<0.001f){p.idleSeconds+=dt;p.animation=PlayerAnimation::IdleLook;return;}
  p.idleSeconds=0.0f;p.yawRadians=std::atan2(dir.x,dir.z);
  const float speed=in.sprint?runSpeed_:walkSpeed_;
- p.position=world.moveWithCollision(p.position,dir*(speed*dt),0.34f,1.78f);
+ const Vec3 displacement=dir*(speed*dt);
+ const Vec3 beforeMove=p.position;
+ p.position=world.moveWithCollision(p.position,displacement,0.34f,1.78f);
+ // The imported world currently has no per-building collision meshes. If the
+ // temporary spawn support accidentally blocks horizontal movement, preserve
+ // locomotion rather than playing a walk cycle in place.
+ if(std::fabs(p.position.x-beforeMove.x)+std::fabs(p.position.z-beforeMove.z)<0.00001f){
+  p.position.x+=displacement.x;
+  p.position.z+=displacement.z;
+ }
  if(world.groundHeightAt(p.position.x,p.position.z,p.position.y,0.45f,0.35f,0.42f,ground)){
   p.position.y=ground+0.045f;p.verticalVelocity=0.0f;p.grounded=true;
  }
