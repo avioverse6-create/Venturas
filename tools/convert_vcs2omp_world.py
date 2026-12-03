@@ -68,16 +68,9 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
         txd=None
         if txd_path is not None:
             txd=Txd.from_file(str(txd_path))
-        elif texture_names:
-            best_score=0
-            for candidate in txd_root.glob("*.txd"):
-                if candidate not in txd_cache:
-                    try: txd_cache[candidate]=Txd.from_file(str(candidate))
-                    except Exception: txd_cache[candidate]=None
-                candidate_txd=txd_cache[candidate]
-                if candidate_txd is None: continue
-                score=len(texture_names & {t.name.lower() for t in candidate_txd.textures})
-                if score>best_score: txd_path,txd,best_score=candidate,candidate_txd,score
+        # Never guess a model's TXD by searching unrelated archives for matching
+        # texture names: common names can bind buildings to water/road textures.
+        # Missing explicit TXD mappings remain untextured until correctly mapped.
         texmap={t.name.lower():t for t in txd.textures} if txd is not None else {}
         txd_label=txd_path.relative_to(source).as_posix() if txd_path is not None else "untextured"
         if not texmap: untextured_models.append(mid)
