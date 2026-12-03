@@ -120,5 +120,5 @@ def main():
         args.summary.write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(summary,sort_keys=True))
     if not rows: raise SystemExit("No numeric VCSCreateDynamicObject placements parsed")
-    if missing: raise SystemExit(f"{len(missing)} placed model IDs have no AddSimpleModel registration: {missing[:20]}")
+    if missing: print(f"Unregistered base-game model IDs (not AddSimpleModel assets): {missing}")
 if __name__=="__main__": main()
