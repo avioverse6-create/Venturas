@@ -603,7 +603,7 @@ void render(Renderer&r){
      glDrawArraysInstanced(GL_TRIANGLES,0,part.count,world.visibleCount);
     }
    }
-   for(GLuint attribute=4;attribute<=6;++attribute)glVertexAttribDivisor(attribute,0);
+   for(GLuint attribute=4;attribute<=6;++attribute){glVertexAttribDivisor(attribute,0);glDisableVertexAttribArray(attribute);}
    glUniform1i(r.useInstancingLoc,0);glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
   }
  }
