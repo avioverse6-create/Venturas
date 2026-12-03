@@ -211,6 +211,16 @@ jobs:
               bind = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bind.bin")]
               if len(skin) != len(meshes) or len(bind) != len(meshes):
                   raise SystemExit("APK missing bind-pose skin or inverse-bind data")
+              world_models = [p for p in names if p.startswith("assets/world/models/") and p.endswith("/manifest.bin")]
+              world_instances = [p for p in names if p.startswith("assets/world/instances/") and p.endswith(".bin")]
+              world_textures = [p for p in names if p.startswith("assets/world/textures/") and p.endswith(".png")]
+              required_world = ("assets/world/collisions.bin", "assets/world/summary.json",
+                                "assets/world/VCS2OMP-LICENSE.txt", "assets/world/VCS2OMP-README.md")
+              missing_world = [p for p in required_world if p not in names]
+              if missing_world or not world_models or len(world_models) != len(world_instances) or not world_textures:
+                  raise SystemExit(f"APK missing/incomplete VCS2OMP world package: {missing_world}; "
+                                   f"models={len(world_models)}, instances={len(world_instances)}, "
+                                   f"textures={len(world_textures)}")
               if "assets/sky/realistic_day_cumulus.png" not in names:
                   raise SystemExit("APK missing CC0 sky panorama")
               hud = [p for p in names if p.endswith(("hud/radardisc.png", "hud/fist.png", "hud/radar_north.png"))]
