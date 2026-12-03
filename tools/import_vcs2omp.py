@@ -15,7 +15,7 @@ def split_args(text: str):
     for i, ch in enumerate(text):
         if quote:
             if escaped: escaped = False
-            elif ch == "\\\\": escaped = True
+            elif ch == "\\": escaped = True
             elif ch == quote: quote = None
         elif ch in ('"', "'"): quote = ch
         elif ch in "([{": depth += 1
@@ -35,7 +35,7 @@ def iter_calls(source: str):
                 ch = source[j]
                 if quote:
                     if escaped: escaped = False
-                    elif ch == "\\\\": escaped = True
+                    elif ch == "\\": escaped = True
                     elif ch == quote: quote = None
                 elif ch in ('"', "'"): quote = ch
                 elif ch == "(": depth += 1
@@ -50,7 +50,7 @@ def iter_calls(source: str):
 
 def number(value: str) -> float:
     value = value.strip()
-    if not re.fullmatch(r"[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?", value):
+    if not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?", value):
         raise ValueError(value)
     return float(value)
 
