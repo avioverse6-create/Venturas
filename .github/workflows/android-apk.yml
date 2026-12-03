@@ -305,3 +305,5 @@ jobs:
 # Re-run root-space diagnostics after fixing candidate list.
 
 # Re-run cross-bone matrix consistency diagnostics.
+
+# Re-run DFF hierarchy convention diagnostics.
