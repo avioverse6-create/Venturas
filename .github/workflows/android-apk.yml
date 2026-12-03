@@ -51,7 +51,7 @@ jobs:
       - name: Import original CJ RenderWare DFF and TXD model
         run: |
           mkdir -p "$RUNNER_TEMP/cj-source" app/src/main/assets/cj
-          curl -fL --retry 4 "https://files.gtainside.com/202306/1687812236_Default%20CJ.zip" -o "$RUNNER_TEMP/default-cj.zip"
+          curl -fL --retry 4 -A "Mozilla/5.0 VenturasAssetImporter/1.0" -e "https://www.gtainside.com/" "https://files.gtainside.com/202306/1687812236_Default%20CJ.zip" -o "$RUNNER_TEMP/default-cj.zip"
           unzip -q "$RUNNER_TEMP/default-cj.zip" -d "$RUNNER_TEMP/cj-source"
           python3 -m venv "$RUNNER_TEMP/rwfury-env"
           "$RUNNER_TEMP/rwfury-env/bin/pip" install "rwfury==0.6.1"
