@@ -802,7 +802,7 @@ int32_t input(android_app*app,AInputEvent*e){
    const float magnitude=std::sqrt(dx*dx+dy*dy);
    const float response=std::clamp(magnitude,0.0f,1.0f);
    const float inv=magnitude>0.0001f?1.0f/magnitude:0.0f;
-   r->joyX=dx*inv*response;r->joyY=-dy*inv*response;
+   r->joyX=dx*inv*response;r->joyY=dy*inv*response;
   }
   int ci=findIndex(r->cameraPointer);
   if(ci>=0){float x=AMotionEvent_getX(e,ci),y=AMotionEvent_getY(e,ci);const float yawSensitivity=6.2831853f/std::max(1,r->width)*1.10f;
