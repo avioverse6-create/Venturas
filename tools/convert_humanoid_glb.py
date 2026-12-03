@@ -185,7 +185,7 @@ def main(source,out):
                 for joint_id,weight in zip(joints0[vertex_index],weights0[vertex_index]):
                     joint_id=int(joint_id);weight=float(weight)
                     if weight<=1e-8:continue
-                    if joint_id<0 or joint_id>=len(joints):raise SystemExit("Vertex references an invalid skin joint")
+                    if joint_id<0 or joint_id>=len(joints):raise SystemExit(f"Invalid skin joint: primitive={len(all_parts)} vertex={vertex_index} joint_slot={joint_id} joint_count={len(joints)} weights={weights0[vertex_index]} raw_joint_ids={joints0[vertex_index]}")
                     accumulated+=(bind_world[joints[joint_id]]@inv_bind[joint_id]@source_position)*weight
                     total_weight+=weight
                 if total_weight<=1e-8:accumulated=mesh_position
