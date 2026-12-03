@@ -18,6 +18,7 @@ import time
 from html.parser import HTMLParser
 from urllib.parse import urljoin, urlparse, unquote, urlencode, parse_qsl, urlunparse
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 MANIFEST = os.path.join(ROOT, "assets", "texture-manifest.csv")
@@ -45,15 +46,40 @@ def fetch(url, referer=None):
     if referer:
         headers["Referer"] = referer
     req = Request(url, headers=headers)
-    with urlopen(req, timeout=30) as response:
-        if response.status != 200:
-            raise RuntimeError("HTTP {} for {}".format(response.status, url))
-        return response.read()
+    try:
+        with urlopen(req, timeout=30) as response:
+            if response.status != 200:
+                raise RuntimeError("HTTP {} for {}".format(response.status, url))
+            return response.read()
+    except HTTPError as exc:
+        body = exc.read(400).decode("utf-8", errors="replace").replace("\n", " ")
+        raise RuntimeError("HTTP {} for {} ({}): {}".format(
+            exc.code, url, exc.headers.get("Content-Type", "unknown"), body[:240]
+        )) from exc
 
 def page_for_txd(txd):
     stem = os.path.splitext(os.path.basename(txd))[0]
     slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", stem).strip("-").lower()
     return urljoin(BASE, slug + "/")
+
+def resolve_texture_page(object_page, txd_name):
+    """Follow the TXD link published by the GamerX object page.
+
+    The manifest's source_page is authoritative; do not infer a texture-page
+    URL from the TXD filename when the object page already links to it.
+    """
+    html = fetch(object_page).decode("utf-8", errors="replace")
+    parser = LinkParser()
+    parser.feed(html)
+    expected = os.path.splitext(os.path.basename(txd_name))[0].lower()
+    for href, hint in parser.links:
+        absolute = urljoin(object_page, href)
+        parsed = urlparse(absolute)
+        path = parsed.path.rstrip("/").lower()
+        if "/objects/textures/" in path and path.rsplit("/", 1)[-1] == expected:
+            return absolute.rstrip("/") + "/"
+    raise ValueError("object page does not link to TXD texture page: {}".format(object_page))
+
 
 def discover_pngs(page_url, texture_name):
     html = fetch(page_url).decode("utf-8", errors="replace")
@@ -98,12 +124,15 @@ def main():
     for row in pending:
         name = row["texture_name"].strip()
         txd = row["source_txd"].strip()
-        page = page_for_txd(txd)
+        object_page = row.get("source_page", "").strip()
         target = os.path.join(RAW_DIR, name + ".png")
         if os.path.isfile(target):
             print("[SKIP] {} already exists; validate it before marking approved".format(name))
             continue
         try:
+            if not object_page:
+                raise ValueError("manifest row has no source_page for {}".format(name))
+            page = resolve_texture_page(object_page, txd)
             matches = discover_pngs(page, name)
             if not matches:
                 raise ValueError("no original PNG link found on TXD texture page {}".format(page))
