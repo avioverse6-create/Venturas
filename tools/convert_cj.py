@@ -146,12 +146,28 @@ def main(root: Path, out: Path) -> None:
                      0.0, 0.0, 1.0, 0.0,
                      0.0, 0.0, 0.0, 1.0]
                 )
+            # Only bones with non-zero vertex influence need a real inverse-bind
+            # matrix. Some community-exported DFFs contain NaN placeholders for
+            # unused palette entries; keep those slots identity, but never mask
+            # an invalid matrix that can deform an actual vertex.
+            active_bones = set()
+            for influences, weights in zip(skin_plugin.bone_indices, skin_plugin.weights):
+                for slot, weight in zip(influences, weights):
+                    if weight > 1e-8:
+                        if slot < 0 or slot >= len(skin_plugin.used_bone_indices):
+                            raise SystemExit(f"Invalid active skin slot in mesh {mesh.name!r}")
+                        active_bones.add(int(skin_plugin.used_bone_indices[slot]))
             for node_index in skin_plugin.used_bone_indices:
                 if node_index < 0 or node_index >= 64 or node_index >= len(skin_plugin.inverse_matrices):
                     raise SystemExit(f"Invalid inverse-bind palette in mesh {mesh.name!r}")
                 matrix = [float(v) for v in skin_plugin.inverse_matrices[node_index]]
                 if len(matrix) != 16 or not all(math.isfinite(v) for v in matrix):
-                    raise SystemExit(f"Invalid inverse-bind matrix in mesh {mesh.name!r}")
+                    if int(node_index) in active_bones:
+                        raise SystemExit(
+                            f"Invalid inverse-bind matrix for active bone {node_index} "
+                            f"in mesh {mesh.name!r}: {matrix!r}"
+                        )
+                    continue
                 bind_palette[int(node_index)] = matrix
             bind_blob = bytearray()
             for matrix in bind_palette:
