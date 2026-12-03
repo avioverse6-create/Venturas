@@ -62,13 +62,15 @@ def page_for_txd(txd):
     slug = re.sub(r"[^a-zA-Z0-9_-]+", "-", stem).strip("-").lower()
     return urljoin(BASE, slug + "/")
 
-def resolve_texture_page(object_page, txd_name):
+def resolve_texture_page(object_page, txd_name, html_cache):
     """Follow the TXD link published by the GamerX object page.
 
     The manifest's source_page is authoritative; do not infer a texture-page
     URL from the TXD filename when the object page already links to it.
     """
-    html = fetch(object_page).decode("utf-8", errors="replace")
+    if object_page not in html_cache:
+        html_cache[object_page] = fetch(object_page).decode("utf-8", errors="replace")
+    html = html_cache[object_page]
     parser = LinkParser()
     parser.feed(html)
     expected = os.path.splitext(os.path.basename(txd_name))[0].lower()
@@ -81,8 +83,10 @@ def resolve_texture_page(object_page, txd_name):
     raise ValueError("object page does not link to TXD texture page: {}".format(object_page))
 
 
-def discover_pngs(page_url, texture_name):
-    html = fetch(page_url).decode("utf-8", errors="replace")
+def discover_pngs(page_url, texture_name, html_cache):
+    if page_url not in html_cache:
+        html_cache[page_url] = fetch(page_url).decode("utf-8", errors="replace")
+    html = html_cache[page_url]
     parser = LinkParser()
     parser.feed(html)
     matches = []
@@ -96,7 +100,12 @@ def discover_pngs(page_url, texture_name):
                 query = urlencode([("tex", params["tex"]), ("txd", params["txd"])])
                 absolute = urlunparse(parsed._replace(query=query))
         parsed = urlparse(absolute)
+        params = dict(parse_qsl(parsed.query, keep_blank_values=True))
+        texture_param = unquote(params.get("tex", "")).lower()
         filename = unquote(os.path.basename(parsed.path))
+        if parsed.path.endswith("/texture.png") and texture_param == texture_name.lower():
+            matches.append(absolute)
+            continue
         if not filename.lower().endswith(".png"):
             continue
         stem = os.path.splitext(filename)[0].lower()
@@ -121,6 +130,8 @@ def main():
     os.makedirs(RAW_DIR, exist_ok=True)
 
     found = saved = failed = 0
+    html_cache = {}
+    texture_page_cache = {}
     for row in pending:
         name = row["texture_name"].strip()
         txd = row["source_txd"].strip()
@@ -132,8 +143,10 @@ def main():
         try:
             if not object_page:
                 raise ValueError("manifest row has no source_page for {}".format(name))
-            page = resolve_texture_page(object_page, txd)
-            matches = discover_pngs(page, name)
+            if object_page not in texture_page_cache:
+                texture_page_cache[object_page] = resolve_texture_page(object_page, txd, html_cache)
+            page = texture_page_cache[object_page]
+            matches = discover_pngs(page, name, html_cache)
             if not matches:
                 raise ValueError("no original PNG link found on TXD texture page {}".format(page))
             image_url = matches[0]
