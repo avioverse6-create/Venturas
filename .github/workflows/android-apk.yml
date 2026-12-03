@@ -142,7 +142,7 @@ jobs:
           if fps!=30 or clips!=3: raise SystemExit("Expected 30 FPS Idle/Walk/Run clips")
           names=[];offset=12
           for _ in range(clips):
-              name=data[offset:offset+32].split(b"\\0",1)[0].decode("ascii");duration,frames=struct.unpack_from("<fI",data,offset+32);offset+=40
+              name=data[offset:offset+32].split(bytes([0]),1)[0].decode("ascii");duration,frames=struct.unpack_from("<fI",data,offset+32);offset+=40
               if duration<=0 or frames<2: raise SystemExit(f"Invalid animation clip {name}")
               offset+=frames*64*16*4;names.append(name)
           if offset!=len(data) or names!=["IDLE_VENTURAS","WALK_VENTURAS","RUN_VENTURAS"]:
