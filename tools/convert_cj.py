@@ -100,7 +100,7 @@ def main(root: Path, out: Path) -> None:
         header = struct.pack("<I", len(mesh.indices))
         (out / f"part_{part_id}.bin").write_bytes(header + verts)
         # Preserve the original four-influence skin data alongside the bind-pose
-        # vertex stream. The Android renderer can consume this without reparsing DFF.
+        # vertex stream. This preserves the original influences for the Android skinning path.
         if mesh.has_skinning:
             if len(mesh.bone_indices) != mesh.vertex_count * 4 or len(mesh.bone_weights) != mesh.vertex_count * 4:
                 raise SystemExit(f"Incomplete skin weights in mesh {mesh.name!r}")
