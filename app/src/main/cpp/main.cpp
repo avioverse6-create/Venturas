@@ -207,12 +207,34 @@ void command(android_app*app,int32_t cmd){auto*r=static_cast<Renderer*>(app->use
  if(cmd==APP_CMD_INIT_WINDOW&&app->window){if(!init(*r,app->window))LOGE("OpenGL ES initialization failed");}
  else if(cmd==APP_CMD_TERM_WINDOW)shutdown(*r);
 }
-int32_t input(android_app*app,AInputEvent*e){auto*r=static_cast<Renderer*>(app->userData);if(AInputEvent_getType(e)!=AINPUT_EVENT_TYPE_MOTION)return 0;
- int action=AMotionEvent_getAction(e)&AMOTION_EVENT_ACTION_MASK;float x=AMotionEvent_getX(e,0),y=AMotionEvent_getY(e,0);
- if(action==AMOTION_EVENT_ACTION_DOWN){r->touchX=x;r->touchY=y;r->joystick=(x<r->width*0.42f&&y>r->height*0.48f);r->cameraDrag=!r->joystick&&x>=r->width*0.42f;r->sprint=(x>r->width*0.82f&&y>r->height*0.65f);return 1;}
- if(action==AMOTION_EVENT_ACTION_MOVE&&r->joystick){float dx=(x-r->touchX)/(r->width*0.16f),dy=(y-r->touchY)/(r->height*0.16f);float m=std::max(1.0f,std::sqrt(dx*dx+dy*dy));r->joyX=std::clamp(dx/m,-1.0f,1.0f);r->joyY=std::clamp(-dy/m,-1.0f,1.0f);return 1;}
- if(action==AMOTION_EVENT_ACTION_MOVE&&r->cameraDrag){float dx=x-r->touchX,dy=y-r->touchY;r->cameraYaw-=dx*0.006f;r->cameraPitch=std::clamp(r->cameraPitch-dy*0.002f,-0.05f,0.55f);r->touchX=x;r->touchY=y;return 1;}
- if(action==AMOTION_EVENT_ACTION_UP||action==AMOTION_EVENT_ACTION_CANCEL){r->joystick=false;r->cameraDrag=false;r->sprint=false;r->joyX=0;r->joyY=0;return 1;}return 1;
+int32_t input(android_app*app,AInputEvent*e){
+ auto*r=static_cast<Renderer*>(app->userData);
+ if(AInputEvent_getType(e)!=AINPUT_EVENT_TYPE_MOTION)return 0;
+ int action=AMotionEvent_getAction(e),masked=action&AMOTION_EVENT_ACTION_MASK;
+ int ai=(action&AMOTION_EVENT_ACTION_POINTER_INDEX_MASK)>>AMOTION_EVENT_ACTION_POINTER_INDEX_SHIFT;
+ auto findIndex=[&](int id){for(size_t i=0;i<AMotionEvent_getPointerCount(e);++i)if(AMotionEvent_getPointerId(e,i)==id)return static_cast<int>(i);return -1;};
+ if(masked==AMOTION_EVENT_ACTION_DOWN||masked==AMOTION_EVENT_ACTION_POINTER_DOWN){
+  float x=AMotionEvent_getX(e,ai),y=AMotionEvent_getY(e,ai);int id=AMotionEvent_getPointerId(e,ai);
+  if(x<r->width*0.42f&&y>r->height*0.48f&&r->joystickPointer<0){r->joystick=true;r->joystickPointer=id;r->joyOriginX=x;r->joyOriginY=y;}
+  else if(r->cameraPointer<0){r->cameraDrag=true;r->cameraPointer=id;r->cameraLastX=x;r->cameraLastY=y;}
+  if(x>r->width*0.84f&&y>r->height*0.68f)r->sprint=true;
+  return 1;
+ }
+ if(masked==AMOTION_EVENT_ACTION_MOVE){
+  int ji=findIndex(r->joystickPointer);
+  if(ji>=0){float x=AMotionEvent_getX(e,ji),y=AMotionEvent_getY(e,ji);float dx=(x-r->joyOriginX)/(r->width*0.16f),dy=(y-r->joyOriginY)/(r->height*0.16f);float m=std::max(1.0f,std::sqrt(dx*dx+dy*dy));r->joyX=std::clamp(dx/m,-1.0f,1.0f);r->joyY=std::clamp(-dy/m,-1.0f,1.0f);}
+  int ci=findIndex(r->cameraPointer);
+  if(ci>=0){float x=AMotionEvent_getX(e,ci),y=AMotionEvent_getY(e,ci);r->cameraYaw-=(x-r->cameraLastX)*0.006f;r->cameraPitch=std::clamp(r->cameraPitch-(y-r->cameraLastY)*0.003f,-0.35f,0.75f);r->cameraLastX=x;r->cameraLastY=y;}
+  return 1;
+ }
+ if(masked==AMOTION_EVENT_ACTION_POINTER_UP||masked==AMOTION_EVENT_ACTION_UP||masked==AMOTION_EVENT_ACTION_CANCEL){
+  int id=AMotionEvent_getPointerId(e,ai);
+  if(id==r->joystickPointer){r->joystickPointer=-1;r->joystick=false;r->joyX=0;r->joyY=0;}
+  if(id==r->cameraPointer){r->cameraPointer=-1;r->cameraDrag=false;}
+  if(masked==AMOTION_EVENT_ACTION_UP||masked==AMOTION_EVENT_ACTION_CANCEL){r->joystickPointer=-1;r->cameraPointer=-1;r->joystick=false;r->cameraDrag=false;r->sprint=false;r->joyX=0;r->joyY=0;}
+  return 1;
+ }
+ return 1;
 }
 }
 void android_main(android_app*app){app_dummy();Renderer r{};r.assets=app->activity->assetManager;app->userData=&r;app->onAppCmd=command;app->onInputEvent=input;
