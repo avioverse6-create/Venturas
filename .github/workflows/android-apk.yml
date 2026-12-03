@@ -116,6 +116,24 @@ jobs:
                       raise SystemExit(f"Skin weights are not normalized: {skin_path.name}")
           print(f"Validated {len(parts)} CJ mesh buffers, skin weights and {skeleton['bone_count']} HAnim bones")
           PY
+      - name: Import original GTA SA house and Area 51 lookout tower DFF TXD
+        run: |
+          SRC="https://raw.githubusercontent.com/UnitedMel/SA-Definitive-Map-Content-Additions/418e5796d11c1fc41ce6ae94ffc7786c187b2f72/.cdimages/gta3_img"
+          mkdir -p "$RUNNER_TEMP/samp-objects" app/src/main/assets/objects/house app/src/main/assets/objects/tower
+          curl -fL --retry 4 "$SRC/compmedhos3_lae.dff" -o "$RUNNER_TEMP/samp-objects/compmedhos3_lae.dff"
+          curl -fL --retry 4 "$SRC/comedhos1_la.txd" -o "$RUNNER_TEMP/samp-objects/comedhos1_la.txd"
+          curl -fL --retry 4 "$SRC/a51_spottower.dff" -o "$RUNNER_TEMP/samp-objects/a51_spottower.dff"
+          curl -fL --retry 4 "$SRC/milbase.txd" -o "$RUNNER_TEMP/samp-objects/milbase.txd"
+          test "$(stat -c%s "$RUNNER_TEMP/samp-objects/compmedhos3_lae.dff")" -gt 10000
+          test "$(stat -c%s "$RUNNER_TEMP/samp-objects/comedhos1_la.txd")" -gt 10000
+          test "$(stat -c%s "$RUNNER_TEMP/samp-objects/a51_spottower.dff")" -gt 10000
+          test "$(stat -c%s "$RUNNER_TEMP/samp-objects/milbase.txd")" -gt 10000
+          "$RUNNER_TEMP/rwfury-env/bin/python" tools/convert_samp_objects.py "$RUNNER_TEMP/samp-objects" app/src/main/assets/objects/house house
+          "$RUNNER_TEMP/rwfury-env/bin/python" tools/convert_samp_objects.py "$RUNNER_TEMP/samp-objects" app/src/main/assets/objects/tower tower
+          test -s app/src/main/assets/objects/house/part_0.bin
+          test -s app/src/main/assets/objects/tower/part_0.bin
+          test -s app/src/main/assets/objects/house/source.txt
+          test -s app/src/main/assets/objects/tower/source.txt
       - name: Import original GTA SA pedestrian animations for Cesar skeleton
         run: |
           sudo apt-get update
