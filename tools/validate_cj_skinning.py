@@ -154,3 +154,5 @@ if __name__ == "__main__":
 # CI executes this validator before any Android package is assembled.
 
 # Re-run after expanding matrix convention diagnostics.
+
+# Trigger CI for the diagnostic candidate comparison.
