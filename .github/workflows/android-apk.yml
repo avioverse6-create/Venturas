@@ -87,6 +87,17 @@ jobs:
               skin_count, = struct.unpack_from("<I", skin)
               if skin_count != count or len(skin) != 4 + count * 20:
                   raise SystemExit(f"Invalid skin-weight buffer: {skin_path.name}")
+              valid_indices = {int(b["node_index"]) for b in skeleton["bones"]}
+              for vertex in range(count):
+                  offset = 4 + vertex * 20
+                  ids = struct.unpack_from("<4B", skin, offset)
+                  weights = struct.unpack_from("<4f", skin, offset + 4)
+                  if any(b not in valid_indices for b in ids):
+                      raise SystemExit(f"Skin palette was not remapped to CJ HAnim indices: {skin_path.name}")
+                  if any(w < 0 or not __import__("math").isfinite(w) for w in weights):
+                      raise SystemExit(f"Invalid skin weights: {skin_path.name}")
+                  if abs(sum(weights) - 1.0) > 0.002:
+                      raise SystemExit(f"Skin weights are not normalized: {skin_path.name}")
           print(f"Validated {len(parts)} CJ mesh buffers, skin weights and {skeleton['bone_count']} HAnim bones")
           PY
       - name: Import original GTA SA pedestrian animations
