@@ -119,12 +119,12 @@ void plane(std::vector<Vertex>&o,float x,float y,float z,float sx,float sz,V3 ca
  quad(o,{x-sx/2,y,z-sz/2},{x+sx/2,y,z-sz/2},{x+sx/2,y,z+sz/2},{x-sx/2,y,z+sz/2},cam,rt,up,f,aspect,u,v);
 }
 void box(std::vector<Vertex>&o,float x,float y,float z,float sx,float sy,float sz,V3 cam,V3 rt,V3 up,V3 f,float aspect){
- float x0=x-sx/2,x1=x+sx/2,y0=y,y1=y+sy,z0=z-sz/2,z1=z+sz/2;
- quad(o,{x0,y1,z1},{x1,y1,z1},{x1,y1,z0},{x0,y1,z0},cam,rt,up,f,aspect,1,1);
- quad(o,{x0,y0,z0},{x1,y0,z0},{x1,y1,z0},{x0,y1,z0},cam,rt,up,f,aspect,1,1);
- quad(o,{x1,y0,z1},{x0,y0,z1},{x0,y1,z1},{x1,y1,z1},cam,rt,up,f,aspect,1,1);
- quad(o,{x0,y0,z1},{x0,y0,z0},{x0,y1,z0},{x0,y1,z1},cam,rt,up,f,aspect,1,1);
- quad(o,{x1,y0,z0},{x1,y0,z1},{x1,y1,z1},{x1,y1,z0},cam,rt,up,f,aspect,1,1);
+ float x0=x-sx/2,x1=x+sx/2,y0=y,y1=y+sy,z0=z-sz/2,z1=z+sz/2; float tx=std::max(1.0f,sx/4.0f),ty=std::max(1.0f,sy/4.0f),tz=std::max(1.0f,sz/4.0f);
+ quad(o,{x0,y1,z1},{x1,y1,z1},{x1,y1,z0},{x0,y1,z0},cam,rt,up,f,aspect,tx,tz);
+ quad(o,{x0,y0,z0},{x1,y0,z0},{x1,y1,z0},{x0,y1,z0},cam,rt,up,f,aspect,tx,ty);
+ quad(o,{x1,y0,z1},{x0,y0,z1},{x0,y1,z1},{x1,y1,z1},cam,rt,up,f,aspect,tz,ty);
+ quad(o,{x0,y0,z1},{x0,y0,z0},{x0,y1,z0},{x0,y1,z1},cam,rt,up,f,aspect,tz,ty);
+ quad(o,{x1,y0,z0},{x1,y0,z1},{x1,y1,z1},{x1,y1,z0},cam,rt,up,f,aspect,tz,ty);
 }
 void rect(std::vector<Vertex>&o,float x0,float y0,float x1,float y1,V3 colorDummy){
  (void)colorDummy;
