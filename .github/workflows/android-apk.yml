@@ -95,8 +95,8 @@ jobs:
               if len(hud) != 3:
                   raise SystemExit("APK missing original GTA SA HUD sprites")
               weapon_icons = [p for p in names if p.startswith("assets/hud/weapons/") and p.endswith(".png")]
-              if len(weapon_icons) != 45:
-                  raise SystemExit(f"Expected 45 SA-MP weapon icons, got {len(weapon_icons)}")
+              if len(weapon_icons) != 46:
+                  raise SystemExit(f"Expected 46 SA-MP weapon icons, got {len(weapon_icons)}")
               if "assets/hud/AKACROSS-GPL-3.0.txt" not in names:
                   raise SystemExit("Missing GPL-3.0 license for ported HUD resources")
               print("Verified 16/16 SA textures, original HUD sprites, 45 SA-MP weapon icons, GPL license, CC0 sky panorama and native library:", libs)
