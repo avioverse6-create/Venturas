@@ -148,8 +148,8 @@ void uploadCJPalette(Renderer&r,const ModelPart&part,const AnimationClip*clip){
  if(!clip||clip->frameCount<2){for(int i=0;i<64;++i){palette[i*16]=palette[i*16+5]=palette[i*16+10]=palette[i*16+15]=1.0f;}}
  else{
   const float t=std::fmod(static_cast<float>(r.animationClock),clip->duration);
-  const float frame=t*30.0f;const uint32_t a=std::min(static_cast<uint32_t>(frame),clip->frameCount-1);
-  const uint32_t b=(a+1)%clip->frameCount;const float blend=frame-std::floor(frame);
+  const float frame=t*static_cast<float>(r.cjAnimationFps);const uint32_t a=std::min(static_cast<uint32_t>(frame),clip->frameCount-1);
+  const uint32_t b=std::min(a+1,clip->frameCount-1);const float blend=(a==clip->frameCount-1)?0.0f:frame-std::floor(frame);
   const size_t baseA=static_cast<size_t>(a)*64u*16u,baseB=static_cast<size_t>(b)*64u*16u;
   for(int bone=0;bone<64;++bone){
    float global[16],inverse[16],skin[16];
