@@ -35,8 +35,8 @@ def main():
     validated_names = {row["texture_name"].strip() for row in validated}
     mapped_names = set(re.findall(r"M_SA_([A-Za-z0-9_]+)", cpp))
     required_component_materials = {
-        "Roads": "M_SA_des_dirt2track",
-        "Sidewalks": "M_SA_comptwall23",
+        "Roads": "M_SA_road1256",
+        "Sidewalks": "M_SA_vegaspavement2_256",
         "Buildings": "M_SA_brickred",
         "BuildingStone": "M_SA_sw_wallbrick_06",
         "BuildingStucco": "M_SA_venbuildwh_law2",
