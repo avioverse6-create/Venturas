@@ -150,6 +150,34 @@ jobs:
           PY
           python3 tools/bake_animations.py app/src/main/assets/cj/skeleton.json app/src/main/assets/animations/ped.json app/src/main/assets/animations/ped.bin
           test -s app/src/main/assets/animations/ped.bin
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          data = Path("app/src/main/assets/animations/ped.bin").read_bytes()
+          if len(data) < 12:
+              raise SystemExit("Baked GTA animation file is truncated")
+          magic, fps, count = struct.unpack_from("<4sII", data)
+          if magic != b"VAN1" or fps != 30 or count != 3:
+              raise SystemExit("Baked GTA animation header/clips are invalid")
+          offset = 12
+          names = set()
+          for _ in range(count):
+              if len(data) - offset < 40:
+                  raise SystemExit("Truncated baked GTA animation clip header")
+              name, duration, frames = struct.unpack_from("<32sfI", data, offset)
+              offset += 40
+              name = name.split(b"\\0", 1)[0].decode("ascii")
+              if duration <= 0 or frames < 2:
+                  raise SystemExit(f"Invalid baked animation clip: {name}")
+              expected = frames * 64 * 16 * 4
+              if len(data) - offset < expected:
+                  raise SystemExit(f"Truncated baked animation matrices: {name}")
+              names.add(name.casefold())
+              offset += expected
+          if names != {"idle_stance", "walk_player", "run_player"} or offset != len(data):
+              raise SystemExit(f"Unexpected baked GTA clips or trailing data: {names}")
+          print("Validated runtime-ready idle, walk and run skeletal matrices")
+          PY
       - name: Install Android SDK and NDK
         shell: bash
         run: |
