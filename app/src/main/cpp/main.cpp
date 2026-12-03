@@ -17,6 +17,7 @@
 #include <cstdint>
 #include <chrono>
 #include <cstdio>
+#include <utility>
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "Venturas", __VA_ARGS__)
 namespace {
@@ -36,7 +37,7 @@ struct Renderer {
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud;
- bool joystick=false,cameraDrag=false,sprint=false; int joystickPointer=-1,cameraPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f; double lastTime=0,previousFrameTime=0;
+ bool joystick=false,cameraDrag=false,sprint=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f; double lastTime=0,previousFrameTime=0;
 };
 GLuint shader(GLenum type,const char* src){
  GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);
@@ -267,6 +268,8 @@ void render(Renderer&r){
  r.hud.health=std::clamp(r.player.health,0.0f,100.0f);
  r.hud.armour=std::clamp(r.player.armour,0.0f,100.0f);
  r.hud.dollars=r.player.dollars;
+ r.sprintEnergy=std::clamp(r.sprintEnergy+(r.sprint&& (std::fabs(r.joyX)+std::fabs(r.joyY)>0.08f)?-24.0f:14.0f)*dt,0.0f,100.0f);
+ r.hud.sprint=r.sprintEnergy;
  // Close third-person camera, always anchored to the player and rotated by right-side touch.
  const float cy=std::cos(r.cameraYaw), sy=std::sin(r.cameraYaw);
  V3 target{r.player.position.x,1.25f,r.player.position.z};
@@ -354,14 +357,19 @@ void render(Renderer&r){
   addRect(hudv,0.670f,0.710f,0.670f+0.290f*(std::clamp(r.hud.vehicleHealth,0.0f,1000.0f)/1000.0f),0.727f);
   drawHud(hudv,0.92f,0.72f,0.16f,0.96f);
  }
- // Five inactive wanted stars until wanted-level gameplay is wired.
- hudv.clear();
- for(int k=0;k<5;++k){if(k>=std::clamp(r.hud.wantedLevel,0,5))continue;float sx=0.695f+k*.050f,sy=0.725f;
-  for(int q=0;q<10;++q){float a0=q*0.6283185f,a1=(q+1)*0.6283185f;
-   hudv.push_back({sx,sy,0,1,0,0});hudv.push_back({sx+std::cos(a0)*.014f,sy+std::sin(a0)*.014f,0,1,0,0});hudv.push_back({sx+std::cos(a1)*.014f,sy+std::sin(a1)*.014f,0,1,0,0});
+ // Five wanted stars; active stars are gold, inactive stars stay dim.
+ for(int k=0;k<5;++k){
+  hudv.clear();const float sx=0.695f+k*.050f,sy=0.725f;
+  for(int q=0;q<10;++q){
+   const float a0=q*0.6283185f-1.5707963f,a1=(q+1)*0.6283185f-1.5707963f;
+   const float rr0=(q%2==0?0.014f:0.0065f),rr1=((q+1)%2==0?0.014f:0.0065f);
+   hudv.push_back({sx,sy,0,1,0,0});
+   hudv.push_back({sx+std::cos(a0)*rr0,sy+std::sin(a0)*rr0,0,1,0,0});
+   hudv.push_back({sx+std::cos(a1)*rr1,sy+std::sin(a1)*rr1,0,1,0,0});
   }
+  const bool active=k<std::clamp(r.hud.wantedLevel,0,5);
+  drawHud(hudv,active?1.0f:0.30f,active?0.82f:0.32f,active?0.18f:0.36f,0.96f);
  }
- drawHud(hudv,0.32f,0.34f,0.38f,0.95f);
  // Original GTA SA fist icon is used for the unarmed weapon slot.
  const int weaponId=std::clamp(r.hud.weaponId,0,48);
  drawHudSprite(r.weaponTextures[weaponId]?r.weaponTextures[weaponId]:r.hudFistTexture,0.625f,0.815f,0.690f,0.925f);
@@ -383,7 +391,6 @@ void render(Renderer&r){
  };
  std::vector<Vertex> mapRoads,mapBuildings;
  auto mapQuad=[&](std::vector<Vertex>&out,float x,float z,float sx,float sz){
-  const float cs=std::cos(r.cameraYaw),sn=std::sin(r.cameraYaw);
   const float hx=sx*.5f,hz=sz*.5f;
   const float wx[4]={-hx,hx,hx,-hx},wz[4]={-hz,-hz,hz,hz};
   Vertex vv[6];const int order[6]={0,1,2,0,2,3};
