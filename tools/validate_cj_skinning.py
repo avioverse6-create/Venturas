@@ -240,3 +240,5 @@ if __name__ == "__main__":
 # Re-run after expanding matrix convention diagnostics.
 
 # Trigger CI for the diagnostic candidate comparison.
+
+# Focused hierarchy diagnostic workflow trigger.
