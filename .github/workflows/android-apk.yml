@@ -4,6 +4,8 @@ on:
   push:
     paths:
       - 'app/**'
+      - 'assets/samp/raw/**'
+      - 'assets/samp-texture-manifest.csv'
       - '*.gradle'
       - 'gradle.properties'
       - '.github/workflows/android-apk.yml'
