@@ -132,8 +132,19 @@ bool loadCJAnimations(Renderer&r){
   if(!std::isfinite(clip.duration)||clip.duration<=0||clip.frameCount<2||clip.frameCount>10000)return false;
   const size_t bytes=static_cast<size_t>(clip.frameCount)*frameBytes;
   if(bytes>static_cast<size_t>(data.data()+data.size()-p))return false;
-  clip.matrices.resize(static_cast<size_t>(clip.frameCount)*64u*16u);
-  std::memcpy(clip.matrices.data(),p,bytes);p+=bytes;
+  // bake_animations.py serializes matrices as row-major 4x4 arrays.
+  // The GLES skinning path and inverseBind palette use column-major arrays.
+  // Transpose each matrix while loading so both operands share one convention.
+  std::vector<float> rowMajor(static_cast<size_t>(clip.frameCount)*64u*16u);
+  std::memcpy(rowMajor.data(),p,bytes);p+=bytes;
+  clip.matrices.resize(rowMajor.size());
+  for(uint32_t frameIndex=0;frameIndex<clip.frameCount;++frameIndex){
+   for(uint32_t bone=0;bone<64;++bone){
+    const size_t base=(static_cast<size_t>(frameIndex)*64u+bone)*16u;
+    for(int row=0;row<4;++row)for(int col=0;col<4;++col)
+     clip.matrices[base+static_cast<size_t>(col*4+row)]=rowMajor[base+static_cast<size_t>(row*4+col)];
+   }
+  }
   if(!std::all_of(clip.matrices.begin(),clip.matrices.end(),[](float v){return std::isfinite(v);})){LOGE("Non-finite matrix in GTA clip %s",name);return false;}
   r.cjAnimations.push_back(std::move(clip));
  }
