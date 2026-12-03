@@ -37,7 +37,8 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
     dff_by_stem={p.stem.lower():p for p in (source/"models/vcs/DFF").glob("*.dff")}
     for mid,stem in fallbacks.items():
         if mid not in registrations:
-            path=dff_by_stem.get(stem.lower())
+            normalized=re.sub(r"_L\d+$","",stem,flags=re.IGNORECASE)
+            path=dff_by_stem.get(stem.lower()) or dff_by_stem.get(normalized.lower())
             if path is None: raise SystemExit(f"No VCS2OMP DFF found for native model {mid} ({stem})")
             registrations[mid]={"model_id":mid,"dff":path.relative_to(source).as_posix(),"txd":""}
     grouped=defaultdict(list)
@@ -51,10 +52,15 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
     texture_ids=set(); converted=0; total_parts=0; total_vertices=0; untextured_models=[]; model_bounds={}
     txd_root=source/"models/vcs/TXD"
     for mid,rows in sorted(grouped.items()):
-        reg=registrations[mid]; dff_path=source/reg["dff"]
-        txd_path=source/reg["txd"] if reg["txd"] else None
-        if not dff_path.is_file() or (txd_path is not None and not txd_path.is_file()):
-            raise SystemExit(f"Missing model assets for {mid}: {dff_path} / {txd_path}")
+        reg=registrations[mid]
+        dff_rel=reg["dff"]
+        dff_path=source/dff_rel if (source/dff_rel).is_file() else source/"models"/dff_rel
+        txd_rel=reg["txd"]
+        txd_path=(source/txd_rel if (source/txd_rel).is_file() else source/"models"/txd_rel) if txd_rel else None
+        if not dff_path.is_file():
+            raise SystemExit(f"Missing DFF for model {mid}: {dff_path}")
+        if txd_path is not None and not txd_path.is_file():
+            txd_path=None
         model=Dff.from_file(str(dff_path)); meshes=model.to_generic_meshes()
         if not meshes: raise SystemExit(f"No renderable mesh for model {mid} ({dff_path.name})")
         texture_names={str(mesh.texture_name).lower() for mesh in meshes if mesh.texture_name}
