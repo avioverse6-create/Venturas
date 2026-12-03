@@ -33,7 +33,7 @@ struct Vertex { float x,y,z,w,u,v; };
 struct Renderer {
  EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
  AAssetManager* assets=nullptr; int width=0,height=0;
- GLuint program=0,vao=0,vbo=0,worldVbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1,hudClipLoc=-1,hudClipCenterLoc=-1,hudClipRadiusLoc=-1;
+ GLuint program=0,vao=0,vbo=0,worldVbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1,hudClipLoc=-1,hudClipCenterLoc=-1,hudClipRadiusLoc=-1,hudClipAspectLoc=-1;
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud;
@@ -108,10 +108,10 @@ bool init(Renderer&r,ANativeWindow*window){
  if(r.context==EGL_NO_CONTEXT||r.surface==EGL_NO_SURFACE||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return false;
  eglQuerySurface(r.display,r.surface,EGL_WIDTH,&r.width);eglQuerySurface(r.display,r.surface,EGL_HEIGHT,&r.height);
  const char* vs="#version 300 es\nlayout(location=0)in vec4 p;layout(location=1)in vec2 uvIn;uniform int screenSpace;uniform vec3 cameraPosition;uniform vec3 cameraRight;uniform vec3 cameraUp;uniform vec3 cameraForward;uniform float viewAspect;out vec2 uv;out vec2 screenPos;void main(){screenPos=p.xy;if(screenSpace==1){gl_Position=p;}else{vec3 d=p.xyz-cameraPosition;float z=dot(d,cameraForward);float x=dot(d,cameraRight)/(0.7002*viewAspect);float y=dot(d,cameraUp)/0.7002;float clipZ=((180.0+0.15)/(180.0-0.15))*z-(2.0*180.0*0.15/(180.0-0.15));gl_Position=vec4(x,y,clipZ,z);}uv=uvIn;}";
- const char* fs="#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform int useSky;uniform vec4 tint;uniform vec3 skyRight;uniform vec3 skyUp;uniform vec3 skyForward;uniform float skyAspect;uniform int hudClipCircle;uniform vec2 hudClipCenter;uniform float hudClipRadius;in vec2 screenPos;out vec4 outColor;void main(){if(hudClipCircle==1&&distance(screenPos,hudClipCenter)>hudClipRadius)discard;if(useSky==1){vec2 ndc=uv*2.0-1.0;vec3 d=normalize(skyForward+skyRight*ndc.x*0.7002*skyAspect+skyUp*ndc.y*0.7002);float lon=atan(d.x,d.z);float lat=asin(clamp(d.y,-1.0,1.0));float skyV=clamp(0.5-lat/3.14159265,0.035,0.965);vec2 suv=vec2(lon/6.28318530718+0.5,skyV);outColor=texture(tex,suv);}else{outColor=useTex==1?texture(tex,uv)*tint:tint;}}";
+ const char* fs="#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform int useSky;uniform vec4 tint;uniform vec3 skyRight;uniform vec3 skyUp;uniform vec3 skyForward;uniform float skyAspect;uniform int hudClipCircle;uniform vec2 hudClipCenter;uniform float hudClipRadius;uniform float hudClipAspect;in vec2 screenPos;out vec4 outColor;void main(){if(hudClipCircle==1&&length(vec2((screenPos.x-hudClipCenter.x)*hudClipAspect,screenPos.y-hudClipCenter.y))>hudClipRadius)discard;if(useSky==1){vec2 ndc=uv*2.0-1.0;vec3 d=normalize(skyForward+skyRight*ndc.x*0.7002*skyAspect+skyUp*ndc.y*0.7002);float lon=atan(d.x,d.z);float lat=asin(clamp(d.y,-1.0,1.0));float skyV=clamp(0.5-lat/3.14159265,0.035,0.965);vec2 suv=vec2(lon/6.28318530718+0.5,skyV);outColor=texture(tex,suv);}else{outColor=useTex==1?texture(tex,uv)*tint:tint;}}";
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);r.program=glCreateProgram();glAttachShader(r.program,v);glAttachShader(r.program,f);glLinkProgram(r.program);glDeleteShader(v);glDeleteShader(f);
  GLint linked=0;glGetProgramiv(r.program,GL_LINK_STATUS,&linked);if(!linked){LOGE("program link failed");return false;}
- r.texLoc=glGetUniformLocation(r.program,"tex");r.useTexLoc=glGetUniformLocation(r.program,"useTex");r.colorLoc=glGetUniformLocation(r.program,"tint");r.useSkyLoc=glGetUniformLocation(r.program,"useSky");r.skyRightLoc=glGetUniformLocation(r.program,"skyRight");r.skyUpLoc=glGetUniformLocation(r.program,"skyUp");r.skyForwardLoc=glGetUniformLocation(r.program,"skyForward");r.skyAspectLoc=glGetUniformLocation(r.program,"skyAspect");r.screenSpaceLoc=glGetUniformLocation(r.program,"screenSpace");r.cameraPosLoc=glGetUniformLocation(r.program,"cameraPosition");r.cameraRightLoc=glGetUniformLocation(r.program,"cameraRight");r.cameraUpLoc=glGetUniformLocation(r.program,"cameraUp");r.cameraForwardLoc=glGetUniformLocation(r.program,"cameraForward");r.viewAspectLoc=glGetUniformLocation(r.program,"viewAspect");r.hudClipLoc=glGetUniformLocation(r.program,"hudClipCircle");r.hudClipCenterLoc=glGetUniformLocation(r.program,"hudClipCenter");r.hudClipRadiusLoc=glGetUniformLocation(r.program,"hudClipRadius");
+ r.texLoc=glGetUniformLocation(r.program,"tex");r.useTexLoc=glGetUniformLocation(r.program,"useTex");r.colorLoc=glGetUniformLocation(r.program,"tint");r.useSkyLoc=glGetUniformLocation(r.program,"useSky");r.skyRightLoc=glGetUniformLocation(r.program,"skyRight");r.skyUpLoc=glGetUniformLocation(r.program,"skyUp");r.skyForwardLoc=glGetUniformLocation(r.program,"skyForward");r.skyAspectLoc=glGetUniformLocation(r.program,"skyAspect");r.screenSpaceLoc=glGetUniformLocation(r.program,"screenSpace");r.cameraPosLoc=glGetUniformLocation(r.program,"cameraPosition");r.cameraRightLoc=glGetUniformLocation(r.program,"cameraRight");r.cameraUpLoc=glGetUniformLocation(r.program,"cameraUp");r.cameraForwardLoc=glGetUniformLocation(r.program,"cameraForward");r.viewAspectLoc=glGetUniformLocation(r.program,"viewAspect");r.hudClipLoc=glGetUniformLocation(r.program,"hudClipCircle");r.hudClipCenterLoc=glGetUniformLocation(r.program,"hudClipCenter");r.hudClipRadiusLoc=glGetUniformLocation(r.program,"hudClipRadius");r.hudClipAspectLoc=glGetUniformLocation(r.program,"hudClipAspect");
  glGenVertexArrays(1,&r.vao);glBindVertexArray(r.vao);glGenBuffers(1,&r.vbo);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);
  glEnableVertexAttribArray(0);glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
  glEnableVertexAttribArray(1);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(4*sizeof(float)));
@@ -414,14 +414,14 @@ void render(Renderer&r){
  float ammoX=0.905f;for(int k=0;k<ammoDigits;++k){int d=ammo%10;ammo/=10;ammoX-=0.016f;digit(hudv,d,ammoX,0.680f,0.013f,0.028f);}
  drawHud(hudv,1.0f,1.0f,1.0f,0.96f);
  // Round live minimap, using the SA-MP Mobile native circular radar mask.
- const float mapCx=-0.785f,mapCy=0.735f,mapRadius=0.165f,mapScale=mapRadius/58.0f;
- hudv.clear();addCircle(hudv,mapCx,mapCy,mapRadius,mapRadius,48);drawHud(hudv,0.035f,0.045f,0.055f,0.92f);
- glUniform1i(r.hudClipLoc,1);glUniform2f(r.hudClipCenterLoc,mapCx,mapCy);glUniform1f(r.hudClipRadiusLoc,mapRadius*0.965f);
- drawHudSprite(r.hudRadarTexture,mapCx-mapRadius,mapCy-mapRadius,mapCx+mapRadius,mapCy+mapRadius);
+ const float mapCx=-0.785f,mapCy=0.735f,mapRadius=0.165f,mapRadiusX=mapRadius/aspect,mapScaleX=mapRadiusX/58.0f,mapScaleY=mapRadius/58.0f;
+ hudv.clear();addCircle(hudv,mapCx,mapCy,mapRadiusX,mapRadius,48);drawHud(hudv,0.035f,0.045f,0.055f,0.92f);
+ glUniform1i(r.hudClipLoc,1);glUniform2f(r.hudClipCenterLoc,mapCx,mapCy);glUniform1f(r.hudClipRadiusLoc,mapRadius*0.965f);glUniform1f(r.hudClipAspectLoc,aspect);
+ drawHudSprite(r.hudRadarTexture,mapCx-mapRadiusX,mapCy-mapRadius,mapCx+mapRadiusX,mapCy+mapRadius);
  auto mapPoint=[&](float wx,float wz){
   const float dx=wx-r.player.position.x,dz=wz-r.player.position.z;
-  const float mx=(dx*std::cos(r.cameraYaw)-dz*std::sin(r.cameraYaw))*mapScale;
-  const float my=(dx*std::sin(r.cameraYaw)+dz*std::cos(r.cameraYaw))*mapScale;
+  const float mx=(dx*std::cos(r.cameraYaw)-dz*std::sin(r.cameraYaw))*mapScaleX;
+  const float my=(dx*std::sin(r.cameraYaw)+dz*std::cos(r.cameraYaw))*mapScaleY;
   return std::pair<float,float>{mapCx+mx,mapCy+my};
  };
  std::vector<Vertex> mapRoads,mapBuildings;
@@ -447,9 +447,9 @@ void render(Renderer&r){
  const float cy0=mapCy+std::sin(arrowA)*0.010f-std::cos(arrowA)*0.010f;
  hudv.push_back({ax0,ay0,0,1,0,0});hudv.push_back({bx0,by0,0,1,0,0});hudv.push_back({cx0,cy0,0,1,0,0});
  drawHud(hudv,1.0f,1.0f,1.0f,1.0f);glUniform1i(r.hudClipLoc,0);
- hudv.clear();addRing(hudv,mapCx,mapCy,mapRadius,mapRadius,0.91f,48);drawHud(hudv,0.08f,0.09f,0.10f,0.98f);
+ hudv.clear();addRing(hudv,mapCx,mapCy,mapRadiusX,mapRadius,0.91f,48);drawHud(hudv,0.08f,0.09f,0.10f,0.98f);
  // SA-MP Mobile on-foot analogue layout from TouchDefaultPhoneWidescreen.cfg.
- const float joyCx=-0.625f,joyCy=-0.554f,joyRx=0.1875f,joyRy=0.2232f;
+ const float joyCx=-0.70f,joyCy=-0.554f,joyRy=0.15f,joyRx=joyRy/aspect;
  hudv.clear();addCircle(hudv,joyCx,joyCy,joyRx,joyRy,40);drawHud(hudv,0.035f,0.045f,0.055f,r.joystick?0.48f:0.24f);
  hudv.clear();addRing(hudv,joyCx,joyCy,joyRx,joyRy,0.84f,40);drawHud(hudv,0.62f,0.66f,0.70f,r.joystick?0.58f:0.28f);
  const float thumbX=joyCx+r.joyX*joyRx*0.60f,thumbY=joyCy-r.joyY*joyRy*0.60f;
@@ -475,14 +475,14 @@ int32_t input(android_app*app,AInputEvent*e){
  auto findIndex=[&](int id){for(size_t i=0;i<AMotionEvent_getPointerCount(e);++i)if(AMotionEvent_getPointerId(e,i)==id)return static_cast<int>(i);return -1;};
  if(masked==AMOTION_EVENT_ACTION_DOWN||masked==AMOTION_EVENT_ACTION_POINTER_DOWN){
   float x=AMotionEvent_getX(e,ai),y=AMotionEvent_getY(e,ai);int id=AMotionEvent_getPointerId(e,ai);
-  if(x<r->width*0.42f&&y>r->height*0.48f&&r->joystickPointer<0){r->joystick=true;r->joystickPointer=id;r->joyOriginX=r->width*(120.0f/640.0f);r->joyOriginY=r->height*(348.0f/448.0f);}
+  if(x<r->width*0.42f&&y>r->height*0.48f&&r->joystickPointer<0){r->joystick=true;r->joystickPointer=id;r->joyOriginX=r->width*0.15f;r->joyOriginY=r->height*0.777f;}
   else if(r->cameraPointer<0){r->cameraDrag=true;r->cameraPointer=id;r->cameraLastX=x;r->cameraLastY=y;}
   if(x>r->width*0.84f&&y>r->height*0.68f)r->sprint=true;
   return 1;
  }
  if(masked==AMOTION_EVENT_ACTION_MOVE){
   int ji=findIndex(r->joystickPointer);
-  if(ji>=0){float x=AMotionEvent_getX(e,ji),y=AMotionEvent_getY(e,ji);float dx=(x-r->joyOriginX)/(r->width*(60.0f/640.0f)),dy=(y-r->joyOriginY)/(r->height*(50.0f/448.0f));float m=std::max(1.0f,std::sqrt(dx*dx+dy*dy));r->joyX=std::clamp(dx/m,-1.0f,1.0f);r->joyY=std::clamp(-dy/m,-1.0f,1.0f);}
+  if(ji>=0){float x=AMotionEvent_getX(e,ji),y=AMotionEvent_getY(e,ji);float dx=(x-r->joyOriginX)/(r->height*0.075f),dy=(y-r->joyOriginY)/(r->height*0.075f);float m=std::max(1.0f,std::sqrt(dx*dx+dy*dy));r->joyX=std::clamp(dx/m,-1.0f,1.0f);r->joyY=std::clamp(-dy/m,-1.0f,1.0f);}
   int ci=findIndex(r->cameraPointer);
   if(ci>=0){float x=AMotionEvent_getX(e,ci),y=AMotionEvent_getY(e,ci);r->cameraYaw-=(x-r->cameraLastX)*0.006f;r->cameraPitch=std::clamp(r->cameraPitch-(y-r->cameraLastY)*0.003f,-0.35f,0.75f);r->cameraLastX=x;r->cameraLastY=y;}
   return 1;
