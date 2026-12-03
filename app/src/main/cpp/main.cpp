@@ -26,7 +26,7 @@ V3 mul(V3 a,float s){return{a.x*s,a.y*s,a.z*s};}
 float dot(V3 a,V3 b){return a.x*b.x+a.y*b.y+a.z*b.z;}
 V3 cross(V3 a,V3 b){return{a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
 V3 norm(V3 a){float l=std::sqrt(std::max(0.000001f,dot(a,a)));return mul(a,1.0f/l);}
-struct Vertex { float x,y,z,u,v; };
+struct Vertex { float x,y,z,w,u,v; };
 struct Renderer {
  EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
  AAssetManager* assets=nullptr; int width=0,height=0;
@@ -65,14 +65,14 @@ bool init(Renderer&r,ANativeWindow*window){
  r.surface=eglCreateWindowSurface(r.display,cfg,window,nullptr);
  if(r.context==EGL_NO_CONTEXT||r.surface==EGL_NO_SURFACE||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return false;
  eglQuerySurface(r.display,r.surface,EGL_WIDTH,&r.width);eglQuerySurface(r.display,r.surface,EGL_HEIGHT,&r.height);
- const char* vs="#version 300 es\nlayout(location=0)in vec3 p;layout(location=1)in vec2 uvIn;out vec2 uv;void main(){gl_Position=vec4(p,1.0);uv=uvIn;}";
+ const char* vs="#version 300 es\nlayout(location=0)in vec4 p;layout(location=1)in vec2 uvIn;out vec2 uv;void main(){gl_Position=p;uv=uvIn;}";
  const char* fs="#version 300 es\nprecision mediump float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform vec4 tint;out vec4 outColor;void main(){outColor=useTex==1?texture(tex,uv)*tint:tint;}";
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);r.program=glCreateProgram();glAttachShader(r.program,v);glAttachShader(r.program,f);glLinkProgram(r.program);glDeleteShader(v);glDeleteShader(f);
  GLint linked=0;glGetProgramiv(r.program,GL_LINK_STATUS,&linked);if(!linked){LOGE("program link failed");return false;}
  r.texLoc=glGetUniformLocation(r.program,"tex");r.useTexLoc=glGetUniformLocation(r.program,"useTex");r.colorLoc=glGetUniformLocation(r.program,"tint");
  glGenVertexArrays(1,&r.vao);glBindVertexArray(r.vao);glGenBuffers(1,&r.vbo);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);
- glEnableVertexAttribArray(0);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
- glEnableVertexAttribArray(1);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(3*sizeof(float)));
+ glEnableVertexAttribArray(0);glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
+ glEnableVertexAttribArray(1);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(4*sizeof(float)));
  glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  r.city.generateMediumDistrict();
  int loaded=0;for(size_t i=0;i<r.textures.size();++i)if(loadTexture(r,i))++loaded;
@@ -83,11 +83,11 @@ int textureIndex(const std::string&slot){for(size_t i=0;i<kSampTextureCatalog.si
 struct ClipVertex { V3 p; float u,v; };
 float depthOf(V3 p,V3 cam,V3 f){return dot(sub(p,cam),f);}
 void emit(std::vector<Vertex>&out,V3 p,float u,float v,V3 cam,V3 right,V3 up,V3 forward,float aspect){
- V3 d=sub(p,cam);float z=std::max(0.15f,dot(d,forward));
- const float tanHalf=0.7002f;float x=dot(d,right)/(z*tanHalf*aspect),y=dot(d,up)/(z*tanHalf);
- const float nearZ=0.15f,farZ=180.0f;
- float depth=(farZ+nearZ)/(farZ-nearZ)-(2.0f*farZ*nearZ/((farZ-nearZ)*z));
- out.push_back({x,y,depth,u,v});
+ V3 d=sub(p,cam);float z=dot(d,forward);
+ const float tanHalf=0.7002f,nearZ=0.15f,farZ=180.0f;
+ float x=dot(d,right)/(tanHalf*aspect),y=dot(d,up)/tanHalf;
+ float clipZ=((farZ+nearZ)/(farZ-nearZ))*z-(2.0f*farZ*nearZ/(farZ-nearZ));
+ out.push_back({x,y,clipZ,z,u,v});
 }
 void clippedTriangle(std::vector<Vertex>&out,ClipVertex a,ClipVertex b,ClipVertex c,V3 cam,V3 rt,V3 up,V3 f,float aspect){
  std::vector<ClipVertex> poly{a,b,c};
@@ -128,8 +128,8 @@ void box(std::vector<Vertex>&o,float x,float y,float z,float sx,float sy,float s
 }
 void rect(std::vector<Vertex>&o,float x0,float y0,float x1,float y1,V3 colorDummy){
  (void)colorDummy;
- o.push_back({x0,y0,0,0,0});o.push_back({x1,y0,0,0,0});o.push_back({x1,y1,0,0,0});
- o.push_back({x0,y0,0,0,0});o.push_back({x1,y1,0,0,0});o.push_back({x0,y1,0,0,0});
+ o.push_back({x0,y0,0,1,0,0});o.push_back({x1,y0,0,1,0,0});o.push_back({x1,y1,0,1,0,0});
+ o.push_back({x0,y0,0,1,0,0});o.push_back({x1,y1,0,1,0,0});o.push_back({x0,y1,0,1,0,0});
 }
 void render(Renderer&r){
  if(r.display==EGL_NO_DISPLAY||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return;
@@ -193,7 +193,7 @@ void render(Renderer&r){
  // Joystick base and thumb pad.
  hudv.clear();float jx=-0.72f,jy=-0.66f;
  for(int k=0;k<24;++k){float a0=k*6.28318f/24,a1=(k+1)*6.28318f/24;
-  hudv.push_back({jx,jy,0,0,0});hudv.push_back({jx+std::cos(a0)*0.16f,jy+std::sin(a0)*0.16f,0,0,0});hudv.push_back({jx+std::cos(a1)*0.16f,jy+std::sin(a1)*0.16f,0,0,0});}
+  hudv.push_back({jx,jy,0,1,0,0});hudv.push_back({jx+std::cos(a0)*0.16f,jy+std::sin(a0)*0.16f,0,1,0,0});hudv.push_back({jx+std::cos(a1)*0.16f,jy+std::sin(a1)*0.16f,0,1,0,0});}
  drawHud(hudv,0.08f,0.10f,0.12f,0.55f);
  glEnable(GL_DEPTH_TEST);eglSwapBuffers(r.display,r.surface);
 }
