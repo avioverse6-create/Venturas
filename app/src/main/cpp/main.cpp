@@ -218,6 +218,17 @@ void mountainRange(std::vector<Vertex>&o,float cx,float cz,float length,float pe
  for(int z=0;z<nz;++z){skirt(point(0,z+1),point(0,z));skirt(point(nx,z),point(nx,z+1));}
 }
 
+void ellipsoid(std::vector<Vertex>&o,V3 c,float rx,float ry,float rz,int rings=8,int slices=12){
+ for(int iy=0;iy<rings;++iy){
+  const float p0=-1.5707963f+3.14159265f*iy/rings;
+  const float p1=-1.5707963f+3.14159265f*(iy+1)/rings;
+  for(int ix=0;ix<slices;++ix){
+   const float a0=6.2831853f*ix/slices,a1=6.2831853f*(ix+1)/slices;
+   auto point=[&](float p,float a){return V3{c.x+rx*std::cos(p)*std::cos(a),c.y+ry*std::sin(p),c.z+rz*std::cos(p)*std::sin(a)};};
+   quad(o,point(p0,a0),point(p0,a1),point(p1,a1),point(p1,a0));
+  }
+ }
+}
 void bindVertexBuffer(Renderer&r,GLuint buffer){
  glBindBuffer(GL_ARRAY_BUFFER,buffer);
  glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
@@ -285,12 +296,35 @@ void render(Renderer&r){
  V3 forward=norm(sub(target,cam)),right=norm(cross({0,1,0},forward)),up=norm(cross(forward,right));
  float aspect=static_cast<float>(r.width)/std::max(1,r.height);
  if(!r.worldBuilt)buildWorld(r);
- // Stylized third-person player: torso, head, legs and arms, with animation sway.
- float px=r.player.position.x,pz=r.player.position.z,walk=std::sin(static_cast<float>(r.lastTime)*9.0f)*0.12f;std::vector<Vertex> solid;
- box(solid,px,0.85f,pz,0.55f,1.0f,0.34f);
- box(solid,px,1.95f,pz,0.42f,0.42f,0.42f);
- box(solid,px-0.16f,0.0f+std::max(0.0f,walk),pz,0.17f,0.75f,0.2f);
- box(solid,px+0.16f,0.0f+std::max(0.0f,-walk),pz,0.17f,0.75f,0.2f);
+ // Third-person humanoid with articulated limbs and a procedural idle/walk/run cycle.
+ const float px=r.player.position.x,pz=r.player.position.z,yaw=r.player.yawRadians;
+ const float fwdX=std::sin(yaw),fwdZ=std::cos(yaw),rightX=std::cos(yaw),rightZ=-std::sin(yaw);
+ auto local=[&](float x,float y,float z){return V3{px+rightX*x+fwdX*z,y,pz+rightZ*x+fwdZ*z};};
+ const bool moving=r.player.animation!=PlayerAnimation::IdleLook;
+ const float phase=static_cast<float>(r.lastTime)*(r.player.animation==PlayerAnimation::Run?10.5f:7.0f);
+ const float swing=moving?std::sin(phase)*0.34f:std::sin(static_cast<float>(r.lastTime)*1.3f)*0.025f;
+ std::vector<Vertex> skin,shirt,pants,shoes,hair;
+ ellipsoid(shirt,local(0,1.08f,0),0.29f,0.40f,0.19f,9,14);
+ ellipsoid(shirt,local(0,1.38f,0),0.25f,0.16f,0.18f,8,12);
+ ellipsoid(skin,local(0,1.56f,0),0.105f,0.12f,0.105f,7,10);
+ ellipsoid(skin,local(0,1.77f,0),0.155f,0.19f,0.15f,10,14);
+ ellipsoid(hair,local(0,1.91f,-0.005f),0.158f,0.075f,0.155f,6,12);
+ // Arms swing opposite the legs; forearms and hands are separate articulated pieces.
+ for(float side:{-1.0f,1.0f}){
+  V3 shoulder=local(side*0.255f,1.34f,0.0f);
+  V3 elbow=local(side*0.31f,1.00f,side*swing*0.18f);
+  V3 wrist=local(side*0.30f,0.77f,side*swing*0.26f);
+  V3 hand=local(side*0.30f,0.70f,side*swing*0.28f);
+  branchMesh(shirt,shoulder,elbow,0.105f);branchMesh(skin,elbow,wrist,0.072f);
+  ellipsoid(skin,hand,0.075f,0.075f,0.065f,5,8);
+  const float legSwing=side*swing;
+  V3 hip=local(side*0.135f,0.76f,0.0f);
+  V3 knee=local(side*0.145f,0.39f,legSwing*0.38f);
+  V3 ankle=local(side*0.15f,0.10f,legSwing*0.72f);
+  branchMesh(pants,hip,knee,0.12f);branchMesh(pants,knee,ankle,0.085f);
+  ellipsoid(shoes,local(side*0.15f,0.065f,legSwing*0.72f+0.045f),0.105f,0.065f,0.17f,5,8);
+ }
+
  glViewport(0,0,r.width,r.height);glClearColor(0.32f,0.52f,0.72f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glUseProgram(r.program);glBindVertexArray(r.vao);bindVertexBuffer(r,r.vbo);glUniform1i(r.texLoc,0);glUniform1i(r.useTexLoc,0);glUniform1i(r.useSkyLoc,0);
  glUniform3f(r.cameraPosLoc,cam.x,cam.y,cam.z);glUniform3f(r.cameraRightLoc,right.x,right.y,right.z);glUniform3f(r.cameraUpLoc,up.x,up.y,up.z);glUniform3f(r.cameraForwardLoc,forward.x,forward.y,forward.z);glUniform1f(r.viewAspectLoc,aspect);
@@ -305,8 +339,17 @@ void render(Renderer&r){
  }
  glEnable(GL_DEPTH_TEST);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);glUniform1i(r.screenSpaceLoc,0);
  if(r.worldVbo){bindVertexBuffer(r,r.worldVbo);for(size_t i=0;i<r.worldCount.size();++i)if(r.worldCount[i]>0&&r.textureReady[i]){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glDrawArrays(GL_TRIANGLES,r.worldFirst[i],r.worldCount[i]);}}
- glUniform1i(r.useTexLoc,0);glUniform4f(r.colorLoc,0.15f,0.20f,0.25f,1);bindVertexBuffer(r,r.vbo);
- if(!solid.empty()){glBufferData(GL_ARRAY_BUFFER,solid.size()*sizeof(Vertex),solid.data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(solid.size()));}
+ glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
+ auto drawPlayerPart=[&](const std::vector<Vertex>&part,float cr,float cg,float cb){
+  if(part.empty())return;glUniform4f(r.colorLoc,cr,cg,cb,1.0f);
+  glBufferData(GL_ARRAY_BUFFER,part.size()*sizeof(Vertex),part.data(),GL_DYNAMIC_DRAW);
+  glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(part.size()));
+ };
+ drawPlayerPart(pants,0.10f,0.20f,0.42f);
+ drawPlayerPart(shirt,0.12f,0.28f,0.20f);
+ drawPlayerPart(skin,0.70f,0.48f,0.32f);
+ drawPlayerPart(hair,0.08f,0.055f,0.04f);
+ drawPlayerPart(shoes,0.035f,0.035f,0.04f);
  auto drawHudSprite=[&](GLuint texture,float x0,float y0,float x1,float y1){
   if(!texture)return;
   const std::vector<Vertex>v{{x0,y0,0,1,0,1},{x1,y0,0,1,1,1},{x1,y1,0,1,1,0},
