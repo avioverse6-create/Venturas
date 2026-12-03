@@ -557,7 +557,7 @@ void render(Renderer&r){
  // Close third-person camera, always anchored to the player and rotated by right-side touch.
  const float cy=std::cos(r.cameraYaw), sy=std::sin(r.cameraYaw);
  // Keep a small, smoothed camera lag so forward locomotion is visibly readable on screen.
- if(!r.cameraFollowReady){r.cameraFollow=r.player.position;r.cameraFollowReady=true;}
+ if(!r.cameraFollowReady){r.cameraFollow={r.player.position.x,r.player.position.y,r.player.position.z};r.cameraFollowReady=true;}
  const float followBlend=1.0f-std::exp(-4.5f*static_cast<float>(dt));
  r.cameraFollow.x+=(r.player.position.x-r.cameraFollow.x)*followBlend;
  r.cameraFollow.y+=(r.player.position.y-r.cameraFollow.y)*followBlend;
