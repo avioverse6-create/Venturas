@@ -303,3 +303,5 @@ jobs:
 # Re-run Cesar root-space matrix diagnostics.
 
 # Re-run root-space diagnostics after fixing candidate list.
+
+# Re-run cross-bone matrix consistency diagnostics.
