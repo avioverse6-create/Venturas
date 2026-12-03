@@ -1,0 +1,28 @@
+name: Audit SA texture integration
+on:
+  push:
+    paths:
+      - '.github/workflows/audit-samp-integration.yml'
+      - 'tools/audit_samp_integration.py'
+      - 'assets/samp-texture-manifest.csv'
+      - 'assets/samp-texture-validation.csv'
+      - 'assets/samp/raw/**'
+      - 'Source/Venturas/World/VenturasCityBlockout.cpp'
+      - 'tools/build_samp_archive_materials.py'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Verify manifest, validated assets, and city material references
+        run: python tools/audit_samp_integration.py
