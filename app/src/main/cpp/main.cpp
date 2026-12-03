@@ -782,7 +782,8 @@ int32_t input(android_app*app,AInputEvent*e){
  auto findIndex=[&](int id){for(size_t i=0;i<AMotionEvent_getPointerCount(e);++i)if(AMotionEvent_getPointerId(e,i)==id)return static_cast<int>(i);return -1;};
  if(masked==AMOTION_EVENT_ACTION_DOWN||masked==AMOTION_EVENT_ACTION_POINTER_DOWN){
   float x=AMotionEvent_getX(e,ai),y=AMotionEvent_getY(e,ai);int id=AMotionEvent_getPointerId(e,ai);
-  if(x>r->width*0.82f&&y<r->height*0.38f&&r->attackPointer<0){r->attack=true;r->attackPointer=id;}
+  if(x>r->width*0.80f&&y>r->height*0.76f&&r->jumpPointer<0){r->jump=true;r->jumpPointer=id;}
+  else if(x>r->width*0.82f&&y<r->height*0.38f&&r->attackPointer<0){r->attack=true;r->attackPointer=id;}
   else if(x<r->width*0.42f&&y>r->height*0.48f&&r->joystickPointer<0){
    r->joystick=true;r->joystickPointer=id;
    // Anchor the virtual stick to the actual finger-down point. A hard-coded
@@ -791,7 +792,6 @@ int32_t input(android_app*app,AInputEvent*e){
    r->joyOriginX=x;r->joyOriginY=y;r->joyX=0.0f;r->joyY=0.0f;
   }
   else if(r->cameraPointer<0){r->cameraDrag=true;r->cameraPointer=id;r->cameraLastX=x;r->cameraLastY=y;}
-  if(x>r->width*0.80f&&y>r->height*0.76f&&r->jumpPointer<0){r->jump=true;r->jumpPointer=id;}
   return 1;
  }
  if(masked==AMOTION_EVENT_ACTION_MOVE){
