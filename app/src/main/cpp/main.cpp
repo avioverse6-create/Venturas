@@ -605,8 +605,8 @@ void render(Renderer&r){
    for(const auto&instance:world.instances){
     const float dx=instance.rows[3]-cam.x,dy=instance.rows[7]-cam.y,dz=instance.rows[11]-cam.z;
     const float distance2=dx*dx+dy*dy+dz*dz;
-    if(distance2<450.0f*450.0f)withinLoadRadius=true;
-    if(distance2<350.0f*350.0f){visible.push_back(instance);++world.visibleCount;}
+    if(distance2<1400.0f*1400.0f)withinLoadRadius=true;
+    if(distance2<1200.0f*1200.0f){visible.push_back(instance);++world.visibleCount;}
    }
    if(withinLoadRadius&&!world.attempted&&loadBudget>0){world.attempted=true;loadWorldModel(r,entry.first,world);--loadBudget;}
    if(!withinLoadRadius&&world.loaded)unloadWorldModel(r,world);
