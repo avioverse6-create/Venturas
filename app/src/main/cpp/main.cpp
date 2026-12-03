@@ -403,16 +403,16 @@ void render(Renderer&r){
  float cashX=0.945f;for(int k=0;k<cashDigits;++k){int d=cash%10;cash/=10;cashX-=0.024f;digit(hudv,d,cashX,0.945f,0.018f,0.040f);}
  drawHud(hudv,0.12f,0.92f,0.28f,1.0f);
  // Ported SA-MP HUD bars: red health and white armour with black outline/fade.
- drawBar(0.555f,0.895f,0.365f,0.034f,r.hud.health,100.0f,1.0f,0.0f,0.0f);
- drawBar(0.555f,0.850f,0.365f,0.034f,r.hud.armour,100.0f,1.0f,1.0f,1.0f);
- drawBar(0.555f,0.805f,0.365f,0.026f,r.hud.sprint,100.0f,1.0f,0.82f,0.0f);
- drawBar(0.555f,0.770f,0.365f,0.026f,r.hud.breath,100.0f,0.0f,0.75f,1.0f);
- if(r.hud.inVehicle)drawBar(0.555f,0.735f,0.365f,0.026f,r.hud.vehicleHealth,1000.0f,0.0f,0.72f,0.12f);
+ drawBar(0.800f,0.895f,0.140f,0.034f,r.hud.health,100.0f,1.0f,0.0f,0.0f);
+ drawBar(0.800f,0.850f,0.140f,0.034f,r.hud.armour,100.0f,1.0f,1.0f,1.0f);
+ drawBar(0.800f,0.805f,0.140f,0.026f,r.hud.sprint,100.0f,1.0f,0.82f,0.0f);
+ drawBar(0.800f,0.770f,0.140f,0.026f,r.hud.breath,100.0f,0.0f,0.75f,1.0f);
+ if(r.hud.inVehicle)drawBar(0.800f,0.735f,0.140f,0.026f,r.hud.vehicleHealth,1000.0f,0.0f,0.72f,0.12f);
  // Fist / selected weapon and ammunition aligned under the status bars.
  const int weaponId=std::clamp(r.hud.weaponId,0,48);
- drawHudSprite(r.weaponTextures[weaponId]?r.weaponTextures[weaponId]:r.hudFistTexture,0.915f,0.700f,0.985f,0.805f);
+ drawHudSprite(r.weaponTextures[weaponId]?r.weaponTextures[weaponId]:r.hudFistTexture,0.690f,0.760f,0.770f,0.840f);
  hudv.clear();int ammo=std::max(0,r.hud.ammo),ammoDigits=0,ammoTmp=ammo;do{++ammoDigits;ammoTmp/=10;}while(ammoTmp>0&&ammoDigits<4);
- float ammoX=0.905f;for(int k=0;k<ammoDigits;++k){int d=ammo%10;ammo/=10;ammoX-=0.016f;digit(hudv,d,ammoX,0.680f,0.013f,0.028f);}
+ float ammoX=0.765f;for(int k=0;k<ammoDigits;++k){int d=ammo%10;ammo/=10;ammoX-=0.016f;digit(hudv,d,ammoX,0.730f,0.013f,0.024f);}
  drawHud(hudv,1.0f,1.0f,1.0f,0.96f);
  // Round live minimap, using the SA-MP Mobile native circular radar mask.
  const float mapCx=-0.785f,mapCy=0.735f,mapRadius=0.165f,mapRadiusX=mapRadius/aspect,mapScaleX=mapRadiusX/58.0f,mapScaleY=mapRadius/58.0f;
