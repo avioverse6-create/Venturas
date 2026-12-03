@@ -1,7 +1,6 @@
 # Run inside Unreal Editor after import_samp_archive_textures.py.
-# Creates one material per validated SA archive texture. Does not auto-assign
-# materials to world meshes because the project mesh/material-slot mapping
-# still needs to be checked in the Unreal level.
+# Creates one material per validated SA archive texture. City blockout components
+# consume these assets from /Game/Venturas/Materials/SAArchive.
 import csv
 import os
 import unreal
@@ -47,7 +46,16 @@ for row in rows:
         material, unreal.MaterialExpressionTextureCoordinate, -640, 40
     )
     slot = row.get("material_slot", "").strip().lower()
-    tiling = 3.0 if slot in ("building_wall", "building_concrete", "roof", "terrain_ground", "terrain_grass") else 1.5
+    if slot == "building_window_atlas":
+        tiling = 1.0
+    elif slot == "building_roof":
+        tiling = 2.0
+    elif slot in ("building_wall", "building_concrete", "roof", "terrain_ground", "terrain_grass"):
+        tiling = 3.0
+    elif slot == "road_surface":
+        tiling = 5.0
+    else:
+        tiling = 1.5
     uv.set_editor_property("u_tiling", tiling)
     uv.set_editor_property("v_tiling", tiling)
     sample = unreal.MaterialEditingLibrary.create_material_expression(
