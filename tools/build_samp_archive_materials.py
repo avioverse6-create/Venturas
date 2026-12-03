@@ -45,7 +45,7 @@ for row in rows:
     uv = unreal.MaterialEditingLibrary.create_material_expression(
         material, unreal.MaterialExpressionTextureCoordinate, -640, 40
     )
-    slot = row.get("material_slot", "").strip().lower()
+    slot = row["material_slot"].strip().lower()
     if slot == "building_window_atlas":
         tiling = 1.0
     elif slot in ("building_roof", "tree_foliage"):
