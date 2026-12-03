@@ -151,16 +151,17 @@ def main(root: Path, out: Path) -> None:
             # unused palette entries; keep those slots identity, but never mask
             # an invalid matrix that can deform an actual vertex.
             active_bones = set()
-            for influences, weights in zip(skin_plugin.bone_indices, skin_plugin.weights):
-                for slot, weight in zip(influences, weights):
-                    if weight > 1e-8:
-                        if slot < 0 or slot >= len(skin_plugin.used_bone_indices):
-                            raise SystemExit(
-                                f"Invalid active skin slot {slot} (palette size "
-                                f"{len(skin_plugin.used_bone_indices)}, num_bones "
-                                f"{skin_plugin.num_bones}) in mesh {mesh.name!r}"
-                            )
-                        active_bones.add(int(skin_plugin.used_bone_indices[slot]))
+            # GenericMesh contains only vertices retained by this material split;
+            # ignore unused source-geometry vertices with stale palette bytes.
+            for slot, weight in zip(mesh.bone_indices, mesh.bone_weights):
+                if weight > 1e-8:
+                    if slot < 0 or slot >= len(skin_plugin.used_bone_indices):
+                        raise SystemExit(
+                            f"Invalid active skin slot {slot} (palette size "
+                            f"{len(skin_plugin.used_bone_indices)}, num_bones "
+                            f"{skin_plugin.num_bones}) in mesh {mesh.name!r}"
+                        )
+                    active_bones.add(int(skin_plugin.used_bone_indices[slot]))
             for node_index in skin_plugin.used_bone_indices:
                 if node_index < 0 or node_index >= 64 or node_index >= len(skin_plugin.inverse_matrices):
                     raise SystemExit(f"Invalid inverse-bind palette in mesh {mesh.name!r}")
