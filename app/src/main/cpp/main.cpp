@@ -114,6 +114,10 @@ void render(Renderer&r){
  V3 cam{target.x+8.0f, target.y+10.0f,target.z+16.0f};V3 forward=norm(sub(target,cam)),right=norm(cross(forward,{0,1,0})),up=norm(cross(right,forward));
  float aspect=static_cast<float>(r.width)/std::max(1,r.height);
  std::array<std::vector<Vertex>,kSampTextureCatalog.size()> batches;std::vector<Vertex> solid;
+ // Full district ground uses the SA desert dirt blend texture beneath streets and lots.
+ const int groundIndex=textureIndex("des_dirt2blend");
+ if(groundIndex>=0&&r.textureReady[static_cast<size_t>(groundIndex)])
+  plane(batches[static_cast<size_t>(groundIndex)],42.0f,-0.08f,42.0f,150.0f,120.0f,cam,right,up,forward,aspect,18,14);
  for(const auto&e:r.city.elements()){
   int ti=textureIndex(e.materialSlot);if(ti<0||!r.textureReady[static_cast<size_t>(ti)])continue;
   auto&out=batches[static_cast<size_t>(ti)];float x=e.center.x,y=e.center.y,z=e.center.z,sx=e.size.x,sy=e.size.y,sz=e.size.z;
@@ -138,14 +142,29 @@ void render(Renderer&r){
  }
  glUniform1i(r.useTexLoc,0);glUniform4f(r.colorLoc,0.15f,0.20f,0.25f,1);
  if(!solid.empty()){glBufferData(GL_ARRAY_BUFFER,solid.size()*sizeof(Vertex),solid.data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(solid.size()));}
- // Touch HUD: health bar, armour bar, minimap panel and virtual joystick.
- glDisable(GL_DEPTH_TEST);std::vector<Vertex> hudv;
- rect(hudv,-0.96f,0.83f,-0.72f,0.89f,{});rect(hudv,-0.95f,0.84f,-0.95f+0.22f*(r.hud.health/100.0f),0.88f,{});
- rect(hudv,-0.96f,0.75f,-0.72f,0.79f,{});rect(hudv,-0.95f,0.76f,-0.95f+0.22f*(r.hud.armour/100.0f),0.78f,{});
- rect(hudv,0.72f,-0.88f,0.96f,-0.52f,{});
- float jx=-0.72f,jy=-0.66f;for(int k=0;k<24;++k){float a0=k*6.28318f/24,a1=(k+1)*6.28318f/24;
+ // Touch HUD: health/armour bars, minimap and virtual joystick.
+ glDisable(GL_DEPTH_TEST);
+ auto drawHud=[&](const std::vector<Vertex>&v,float cr,float cg,float cb,float ca){
+  if(v.empty())return;glUniform4f(r.colorLoc,cr,cg,cb,ca);
+  glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(Vertex),v.data(),GL_DYNAMIC_DRAW);
+  glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(v.size()));
+ };
+ std::vector<Vertex> hudv;
+ rect(hudv,-0.965f,0.825f,-0.715f,0.895f,{});drawHud(hudv,0.025f,0.035f,0.045f,0.82f);
+ hudv.clear();rect(hudv,-0.955f,0.84f,-0.955f+0.23f*(r.hud.health/100.0f),0.88f,{});drawHud(hudv,0.18f,0.82f,0.24f,0.96f);
+ hudv.clear();rect(hudv,-0.965f,0.745f,-0.715f,0.795f,{});drawHud(hudv,0.025f,0.035f,0.045f,0.82f);
+ hudv.clear();rect(hudv,-0.955f,0.758f,-0.955f+0.23f*(r.hud.armour/100.0f),0.782f,{});drawHud(hudv,0.20f,0.55f,0.95f,0.96f);
+ hudv.clear();rect(hudv,0.70f,-0.91f,0.97f,-0.49f,{});drawHud(hudv,0.025f,0.04f,0.05f,0.82f);
+ // Simplified minimap street grid and player marker.
+ hudv.clear();for(int k=0;k<5;++k){float x=0.72f+k*0.055f;rect(hudv,x,-0.89f,x+0.009f,-0.51f,{});}
+ for(int k=0;k<5;++k){float y=-0.86f+k*0.085f;rect(hudv,0.71f,y,0.96f,y+0.009f,{});}
+ drawHud(hudv,0.28f,0.34f,0.30f,0.95f);
+ hudv.clear();rect(hudv,0.825f,-0.715f,0.845f,-0.685f,{});drawHud(hudv,1.0f,0.82f,0.18f,1.0f);
+ // Joystick base and thumb pad.
+ hudv.clear();float jx=-0.72f,jy=-0.66f;
+ for(int k=0;k<24;++k){float a0=k*6.28318f/24,a1=(k+1)*6.28318f/24;
   hudv.push_back({jx,jy,0,0,0});hudv.push_back({jx+std::cos(a0)*0.16f,jy+std::sin(a0)*0.16f,0,0,0});hudv.push_back({jx+std::cos(a1)*0.16f,jy+std::sin(a1)*0.16f,0,0,0});}
- glUniform4f(r.colorLoc,0.08f,0.10f,0.12f,0.65f);glBufferData(GL_ARRAY_BUFFER,hudv.size()*sizeof(Vertex),hudv.data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(hudv.size()));
+ drawHud(hudv,0.08f,0.10f,0.12f,0.55f);
  glEnable(GL_DEPTH_TEST);eglSwapBuffers(r.display,r.surface);
 }
 void shutdown(Renderer&r){
