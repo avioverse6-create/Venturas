@@ -5,7 +5,7 @@ struct JoystickInput{float x{0},y{0};bool sprint{false};};
 enum class PlayerAnimation{IdleLook,Walk,Run};
 struct PlayerState{
  Vec3 position{6400.59f,19.97f,169.71f};float yawRadians{0};float health{100},armour{0},dollars{500};
- PlayerAnimation animation{PlayerAnimation::IdleLook};float idleSeconds{0};
+ PlayerAnimation animation{PlayerAnimation::IdleLook};float idleSeconds{0};float verticalVelocity{0};bool grounded{false};bool spawnResolved{false};
 };
 class PlayerController{
 public:
