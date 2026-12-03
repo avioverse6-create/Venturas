@@ -21,6 +21,12 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
+      - name: Fetch CC0 realistic daytime sky panorama
+        run: |
+          mkdir -p app/src/main/assets/sky
+          curl -fL --retry 3 "https://3d-api.freegameui.net/files/skyboxes/realistic-day-cumulus/214674990002/image.png?dl=1" -o app/src/main/assets/sky/realistic_day_cumulus.png
+          file app/src/main/assets/sky/realistic_day_cumulus.png
+          test "$(stat -c%s app/src/main/assets/sky/realistic_day_cumulus.png)" -gt 100000
       - name: Install Android SDK and NDK
         shell: bash
         run: |
