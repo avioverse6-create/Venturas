@@ -60,10 +60,16 @@ jobs:
           test -s app/src/main/assets/cj/source.txt
           grep -Fqx 'DFF: player.dff' app/src/main/assets/cj/source.txt
           grep -Eq '^Skinned geometries: [1-9]' app/src/main/assets/cj/source.txt
+          grep -Eq '^Exported skin-weight parts: [1-9]' app/src/main/assets/cj/source.txt
+          test -s app/src/main/assets/cj/skeleton.json
           python3 - <<'PY'
           from pathlib import Path
-          import struct
-          parts = sorted(Path("app/src/main/assets/cj").glob("part_*.bin"),
+          import json, struct
+          root = Path("app/src/main/assets/cj")
+          skeleton = json.loads((root / "skeleton.json").read_text())
+          if not skeleton.get("bone_count") or len(skeleton.get("bones", [])) != skeleton["bone_count"]:
+              raise SystemExit("CJ skeleton metadata is incomplete")
+          parts = sorted(root.glob("part_*.bin"),
                          key=lambda p: int(p.stem.split("_")[1]))
           if not parts:
               raise SystemExit("CJ converter produced no mesh parts")
@@ -76,7 +82,12 @@ jobs:
               count, = struct.unpack_from("<I", data)
               if count == 0 or len(data) != 4 + count * 24 or count % 3:
                   raise SystemExit(f"Invalid triangle vertex buffer: {part.name}")
-          print(f"Validated {len(parts)} CJ pedestrian mesh buffers")
+              skin_path = root / f"{part.stem}.skin.bin"
+              skin = skin_path.read_bytes()
+              skin_count, = struct.unpack_from("<I", skin)
+              if skin_count != count or len(skin) != 4 + count * 20:
+                  raise SystemExit(f"Invalid skin-weight buffer: {skin_path.name}")
+          print(f"Validated {len(parts)} CJ mesh buffers, skin weights and {skeleton['bone_count']} HAnim bones")
           PY
       - name: Install Android SDK and NDK
         shell: bash
