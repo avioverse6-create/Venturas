@@ -48,7 +48,7 @@ struct WorldModel {
 struct Renderer {
  EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
  AAssetManager* assets=nullptr; int width=0,height=0;
- GLuint program=0,vao=0,vbo=0,worldVbo=0,boneUbo=0,instanceVbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::vector<ModelPart> cjParts; std::vector<StaticObjectPart> mapObjectParts; std::map<int,WorldModel> vcsModels; std::map<std::string,CachedWorldTexture> worldTextureCache; std::vector<AnimationClip> cjAnimations; bool cjModelLoaded=false,cjSkinDataLoaded=false,cjAnimationsLoaded=false; uint32_t cjAnimationFps=30; double animationClock=0.0; PlayerAnimation lastCJAnimation=PlayerAnimation::IdleLook; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint modelScaleLoc=-1,modelOffsetLoc=-1,useInstancingLoc=-1; float cjModelScale=1.0f,cjOffsetX=0.0f,cjOffsetY=0.0f,cjOffsetZ=0.0f; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1,hudClipLoc=-1,hudClipCenterLoc=-1,hudClipRadiusLoc=-1,hudClipAspectLoc=-1,modelTransformLoc=-1,modelPositionLoc=-1,modelYawLoc=-1;
+ GLuint program=0,vao=0,vbo=0,worldVbo=0,groundVbo=0,boneUbo=0,instanceVbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::vector<ModelPart> cjParts; std::vector<StaticObjectPart> mapObjectParts; std::map<int,WorldModel> vcsModels; std::map<std::string,CachedWorldTexture> worldTextureCache; std::vector<AnimationClip> cjAnimations; bool cjModelLoaded=false,cjSkinDataLoaded=false,cjAnimationsLoaded=false; uint32_t cjAnimationFps=30; double animationClock=0.0; PlayerAnimation lastCJAnimation=PlayerAnimation::IdleLook; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint modelScaleLoc=-1,modelOffsetLoc=-1,useInstancingLoc=-1; float cjModelScale=1.0f,cjOffsetX=0.0f,cjOffsetY=0.0f,cjOffsetZ=0.0f; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1,hudClipLoc=-1,hudClipCenterLoc=-1,hudClipRadiusLoc=-1,hudClipAspectLoc=-1,modelTransformLoc=-1,modelPositionLoc=-1,modelYawLoc=-1;
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud; ANativeActivity* activity=nullptr; double footstepTimer=0.0;
@@ -199,7 +199,7 @@ bool uploadCJPalette(Renderer&r,const ModelPart&part,const AnimationClip*clip){
    float global[16],inverse[16],skin[16],runtimeSkin[16];
    for(int k=0;k<16;++k){const size_t index=static_cast<size_t>(bone)*16u+k;global[k]=clip->matrices[baseA+index]+(clip->matrices[baseB+index]-clip->matrices[baseA+index])*blend;inverse[k]=part.inverseBind[index];}
    multiplyColumnMajor(global,inverse,skin);
-   gtaSkinToRuntimeBasis(skin,runtimeSkin);
+   std::copy(skin,skin+16,runtimeSkin);
    for(float value:runtimeSkin)if(!std::isfinite(value)||std::fabs(value)>10000.0f){valid=false;break;}
    if(valid)std::copy(runtimeSkin,runtimeSkin+16,palette.begin()+bone*16);
   }
@@ -373,6 +373,15 @@ bool init(Renderer&r,ANativeWindow*window){
  glEnableVertexAttribArray(1);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(4*sizeof(float)));glEnableVertexAttribArray(2);glVertexAttribPointer(2,4,GL_FLOAT,GL_FALSE,20,nullptr);glEnableVertexAttribArray(3);glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,20,reinterpret_cast<void*>(4*sizeof(float)));
  glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  r.city.generateMediumDistrict();
+ // A visible, collision-backed fallback terrain patch covers the imported spawn area.
+ {
+  constexpr float cx=6400.59f,cz=169.71f,gy=19.92f,half=1200.0f;
+  const std::vector<Vertex> ground{{cx-half,gy,cz-half,1,0,0},{cx-half,gy,cz+half,1,0,1},
+   {cx+half,gy,cz+half,1,1,1},{cx-half,gy,cz-half,1,0,0},
+   {cx+half,gy,cz+half,1,1,1},{cx+half,gy,cz-half,1,1,0}};
+  glGenBuffers(1,&r.groundVbo);glBindBuffer(GL_ARRAY_BUFFER,r.groundVbo);
+  glBufferData(GL_ARRAY_BUFFER,ground.size()*sizeof(Vertex),ground.data(),GL_STATIC_DRAW);
+ }
  // Legacy SA world textures, blockout props and animation clips are not loaded.
  loadSkyTexture(r);loadVcs2ompWorld(r);loadCJParts(r);if(r.cjModelLoaded&&!loadCJTransform(r)){r.cjModelLoaded=false;LOGE("Character rendering disabled: normalization metadata is invalid");}if(r.cjModelLoaded)loadCJAnimations(r);loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
  for(int id=0;id<=18;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
@@ -575,6 +584,12 @@ void render(Renderer&r){
   glDepthMask(GL_TRUE);glEnable(GL_DEPTH_TEST);glUniform1i(r.useSkyLoc,0);glUniform1i(r.screenSpaceLoc,0);
  }
  glEnable(GL_DEPTH_TEST);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);glUniform1i(r.screenSpaceLoc,0);
+ if(r.groundVbo){
+  glUniform1i(r.modelTransformLoc,0);glUniform1i(r.useInstancingLoc,0);glUniform1i(r.useTexLoc,0);
+  glUniform4f(r.colorLoc,0.24f,0.30f,0.19f,1.0f);
+  bindVertexBuffer(r,r.groundVbo);glDrawArrays(GL_TRIANGLES,0,6);
+  bindVertexBuffer(r,r.vbo);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
+ }
  if(r.worldVbo){bindVertexBuffer(r,r.worldVbo);for(size_t i=0;i<r.worldCount.size();++i)if(r.worldCount[i]>0&&r.textureReady[i]){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glDrawArrays(GL_TRIANGLES,r.worldFirst[i],r.worldCount[i]);}}
  glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
  if(!r.vcsModels.empty()&&r.instanceVbo){
@@ -617,9 +632,9 @@ void render(Renderer&r){
   }
  }
  glUniform1i(r.useInstancingLoc,0);
- if(r.cjModelLoaded){
+ if(r.cjModelLoaded&&r.player.spawnResolved){
   glUniform1i(r.modelTransformLoc,1);
-  glUniform3f(r.modelPositionLoc,r.player.position.x,r.player.position.y+0.02f,r.player.position.z);
+  glUniform3f(r.modelPositionLoc,r.player.position.x,r.player.position.y,r.player.position.z);
   glUniform1f(r.modelYawLoc,r.player.yawRadians);glUniform1f(r.modelScaleLoc,r.cjModelScale);glUniform3f(r.modelOffsetLoc,r.cjOffsetX,r.cjOffsetY,r.cjOffsetZ);
   glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
   const AnimationClip*clip=r.cjAnimationsLoaded?chooseCJClip(r):nullptr;
