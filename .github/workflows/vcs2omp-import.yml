@@ -1,0 +1,100 @@
+name: VCS2OMP map import
+on:
+  workflow_dispatch:
+  push:
+    branches: [work/vcs2omp-import-pipeline]
+    paths:
+      - ".github/workflows/vcs2omp-import.yml"
+      - "tools/import_vcs2omp.py"
+      - "tools/convert_vcs2omp_world.py"
+concurrency:
+  group: vcs2omp-import-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  import-map:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch pinned VCS2OMP source
+        run: |
+          git clone --depth 1 --branch omp https://github.com/spicybung/VCS2OMP.git "$RUNNER_TEMP/VCS2OMP"
+          test "$(git -C "$RUNNER_TEMP/VCS2OMP" rev-parse HEAD)" = "09665d2596201d8f2ee8e45f80e04243a0093c4c"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Create manifests and convert world assets
+        run: |
+          mkdir -p "$RUNNER_TEMP/vcs2omp-manifests"
+          python tools/import_vcs2omp.py "$RUNNER_TEMP/VCS2OMP/filterscripts/VCS2OMP.pwn" \
+            --output "$RUNNER_TEMP/vcs2omp-manifests/placements.csv" \
+            --models-output "$RUNNER_TEMP/vcs2omp-manifests/models.csv" \
+            --fallbacks-output "$RUNNER_TEMP/vcs2omp-manifests/fallbacks.csv" \
+            --summary "$RUNNER_TEMP/vcs2omp-manifests/summary.json"
+          python -m venv "$RUNNER_TEMP/rwfury-env"
+          "$RUNNER_TEMP/rwfury-env/bin/pip" install --disable-pip-version-check "rwfury==0.6.1"
+          "$RUNNER_TEMP/rwfury-env/bin/python" tools/convert_vcs2omp_world.py \
+            "$RUNNER_TEMP/VCS2OMP" \
+            "$RUNNER_TEMP/vcs2omp-manifests/placements.csv" \
+            "$RUNNER_TEMP/vcs2omp-manifests/models.csv" \
+            "$RUNNER_TEMP/vcs2omp-manifests/fallbacks.csv" \
+            app/src/main/assets
+          cp "$RUNNER_TEMP/VCS2OMP/LICENSE" app/src/main/assets/world/VCS2OMP-LICENSE.txt
+          cp "$RUNNER_TEMP/VCS2OMP/README.md" app/src/main/assets/world/VCS2OMP-README.md
+      - name: Validate imported world package
+        run: |
+          python - <<'PY'
+          import json, math, struct
+          from pathlib import Path
+          root = Path("app/src/main/assets/world")
+          summary = json.loads((root / "summary.json").read_text())
+          checks = {
+              "placements": summary.get("placements", 0) >= 8000,
+              "converted_models": summary.get("converted_models", 0) >= 2400,
+              "mesh_parts": summary.get("mesh_parts", 0) > 0,
+              "texture_images": summary.get("texture_images", 0) > 0,
+              "collision_boxes": summary.get("collision_boxes", 0) >= 1000,
+          }
+          instances = list((root / "instances").glob("*.bin"))
+          manifests = list((root / "models").glob("*/manifest.bin"))
+          textures = list((root / "textures").glob("*.png"))
+          checks["instance_model_count"] = len(instances) == summary.get("converted_models")
+          checks["manifest_model_count"] = len(manifests) == summary.get("converted_models")
+          checks["texture_file_count"] = len(textures) == summary.get("texture_images")
+          for p in instances:
+              data = p.read_bytes()
+              if len(data) < 4:
+                  raise SystemExit(f"Truncated instance stream: {p}")
+              count, = struct.unpack_from("<I", data)
+              if count == 0 or len(data) != 4 + count * 48:
+                  raise SystemExit(f"Invalid instance stream: {p}")
+          collision = (root / "collisions.bin").read_bytes()
+          if len(collision) < 4:
+              raise SystemExit("Missing collision stream")
+          collision_count, = struct.unpack_from("<I", collision)
+          checks["collision_stream"] = len(collision) == 4 + collision_count * 24
+          for name in ("VCS2OMP-LICENSE.txt", "VCS2OMP-README.md"):
+              checks[name] = (root / name).is_file()
+          failed = [name for name, ok in checks.items() if not ok]
+          print(json.dumps({"summary": summary, "files": {
+              "model_manifests": len(manifests), "instance_streams": len(instances),
+              "textures": len(textures), "collision_records": collision_count
+          }, "checks": checks}, indent=2))
+          if failed:
+              raise SystemExit("World import validation failed: " + ", ".join(failed))
+          PY
+      - name: Package imported map and source manifests
+        run: |
+          mkdir -p "$RUNNER_TEMP/vcs2omp-import"
+          cp -a app/src/main/assets/world "$RUNNER_TEMP/vcs2omp-import/"
+          cp "$RUNNER_TEMP/vcs2omp-manifests/"*.csv "$RUNNER_TEMP/vcs2omp-import/"
+          cp "$RUNNER_TEMP/vcs2omp-manifests/summary.json" "$RUNNER_TEMP/vcs2omp-import/source-summary.json"
+          cd "$RUNNER_TEMP"
+          zip -qr VCS2OMP-imported-map.zip vcs2omp-import
+          sha256sum VCS2OMP-imported-map.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VCS2OMP-imported-map
+          path: ${{ runner.temp }}/VCS2OMP-imported-map.zip
+          if-no-files-found: error
+          retention-days: 14
