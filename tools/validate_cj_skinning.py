@@ -130,12 +130,17 @@ def main(path: Path):
             error = candidates["global*inverse"][-1]
             checked += 1
             if error > worst[0]:
-                worst = (error, (geom_index, node_index, frame_index, product))
+                worst = (error, (geom_index, node_index, frame_index, product, g, list(raw), inv))
 
     print(f"Checked {checked} active bone inverse-bind matrices across {len(model.geometries)} geometries")
     if worst[1] is not None:
-        geom_index, node_index, frame_index, product = worst[1]
+        geom_index, node_index, frame_index, product, global_bind, raw_bind, inverse_bind = worst[1]
         print(f"Worst bind-pose error: {worst[0]:.8g} (geometry={geom_index}, node={node_index}, frame={frame_index})")
+        print("Frame name: " + str(model.frames[frame_index].name))
+        print("Frame local row-major: " + " ".join(f"{v:.7g}" for v in local[frame_index]))
+        print("Global bind row-major: " + " ".join(f"{v:.7g}" for v in global_bind))
+        print("Raw inverse bind: " + " ".join(f"{float(v):.7g}" for v in raw_bind))
+        print("Parsed inverse bind row-major: " + " ".join(f"{v:.7g}" for v in inverse_bind))
         print("Worst product row-major: " + " ".join(f"{v:.7g}" for v in product))
     if checked:
         for name, errors in candidates.items():
