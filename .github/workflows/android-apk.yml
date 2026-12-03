@@ -101,7 +101,7 @@ jobs:
           curl -fL --connect-timeout 15 --max-time 90 --retry 4 --retry-all-errors --retry-delay 2 "https://gobkit.com/freebies/human001/FoodCourier.glb" -o "$RUNNER_TEMP/humanoid-source/FoodCourier.glb"
           test "$(stat -c%s "$RUNNER_TEMP/humanoid-source/FoodCourier.glb")" -gt 100000
           python3 -m venv "$RUNNER_TEMP/humanoid-env"
-          "$RUNNER_TEMP/humanoid-env/bin/pip" install "numpy==2.2.3"
+          "$RUNNER_TEMP/humanoid-env/bin/pip" install "numpy==2.3.5"
           timeout 180s "$RUNNER_TEMP/humanoid-env/bin/python" -u tools/convert_humanoid_glb.py "$RUNNER_TEMP/humanoid-source/FoodCourier.glb" app/src/main/assets/cj
           test -s app/src/main/assets/cj/part_0.bin
           test -s app/src/main/assets/cj/source.txt
