@@ -202,6 +202,21 @@ def main(path: Path):
             if error > worst[0]:
                 worst = (error, (geom_index, node_index, frame_index, product, g, list(raw), inv))
 
+    print("HAnim bone mapping:")
+    for bone in bones:
+        fi = model.get_hanim_frame_index(int(bone.node_id))
+        frame_name = model.frames[fi].name if fi is not None else "MISSING"
+        print(f"  node_index={bone.node_index} node_id={bone.node_id} frame={fi} name={frame_name!r}")
+    for gi, geom in enumerate(model.geometries):
+        if geom.skin is None: continue
+        active = sorted({int(slot) for ids,weights in zip(geom.skin.bone_indices,geom.skin.weights) for slot,w in zip(ids,weights) if float(w)>1e-8})
+        print(f"Geometry {gi} active palette slots:")
+        for slot in active:
+            node = int(geom.skin.used_bone_indices[slot]) if slot < len(geom.skin.used_bone_indices) else -1
+            bone = by_node.get(node)
+            fi = model.get_hanim_frame_index(int(bone.node_id)) if bone else None
+            name = model.frames[fi].name if fi is not None else "MISSING"
+            print(f"  slot={slot} -> node_index={node} -> frame={fi} name={name!r}")
     print(f"Checked {checked} active bone inverse-bind matrices across {len(model.geometries)} geometries")
     if worst[1] is not None:
         geom_index, node_index, frame_index, product, global_bind, raw_bind, inverse_bind = worst[1]
