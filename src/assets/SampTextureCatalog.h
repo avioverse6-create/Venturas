@@ -11,7 +11,7 @@ struct SampTextureAsset {
 
 // These are the 13 original GTA:SA/SA-MP texture PNGs already stored in
 // assets/samp/raw. The Android renderer loads each file and binds it by slot.
-inline constexpr std::array<SampTextureAsset, 15> kSampTextureCatalog{{
+inline constexpr std::array<SampTextureAsset, 16> kSampTextureCatalog{{
     {"des_dirt2blend", "des_dirt2blend.png", "terrain_blend"},
     {"des_dirt2track", "des_dirt2track.png", "road_surface"},
     {"des_dirtgrassmixbmp", "des_dirtgrassmixbmp.png", "grass_ground"},
@@ -27,6 +27,7 @@ inline constexpr std::array<SampTextureAsset, 15> kSampTextureCatalog{{
     {"vegaspalm01_128", "vegaspalm01_128.png", "palm_bark"},
     {"road1256", "road1256.png", "road_surface"},
     {"vegaspavement2_256", "vegaspavement2_256.png", "sidewalk_surface"},
+    {"des_rocky1", "des_rocky1.png", "mountain_rock"},
 }};
 
 constexpr const SampTextureAsset* findSampTexture(std::string_view name) {
