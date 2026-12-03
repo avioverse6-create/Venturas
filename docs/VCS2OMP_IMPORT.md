@@ -21,3 +21,5 @@ camera targets, with sensitivity normalized by viewport dimensions.
 This is an import foundation, not a completed world port. DFF/TXD decoding,
 object placement conversion, material linking, collision extraction, spatial
 chunking, and in-game validation remain outstanding.
+
+The placement inventory step is diagnostic and does not block the Android compile/package job.
