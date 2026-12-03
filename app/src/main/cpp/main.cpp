@@ -589,12 +589,14 @@ void render(Renderer&r){
  if(!r.player.spawnResolved)r.controller.update(r.player,{},static_cast<float>(dt),r.city.collision());
  if(r.jump&&!r.carToggleLatch){r.carMode=!r.carMode;r.carSpeed=0.0f;}r.carToggleLatch=r.jump;
  if(r.carMode&&r.player.spawnResolved){
+  r.cameraYawTarget=r.player.yawRadians;
   const float throttle=std::clamp(-r.joyY,-1.0f,1.0f);
   const float targetSpeed=throttle*15.0f;
   r.carSpeed+=(targetSpeed-r.carSpeed)*(1.0f-std::exp(-(std::fabs(throttle)>0.02f?2.8f:4.5f)*dt));
   r.player.yawRadians+=r.joyX*dt*1.45f*(0.25f+std::min(1.0f,std::fabs(r.carSpeed)/5.0f))*(r.carSpeed<0?-1.0f:1.0f);
-  r.player.position.x+=std::sin(r.player.yawRadians)*r.carSpeed*dt;
-  r.player.position.z-=std::cos(r.player.yawRadians)*r.carSpeed*dt;
+  const float dx=std::sin(r.player.yawRadians)*r.carSpeed*dt,dz=-std::cos(r.player.yawRadians)*r.carSpeed*dt;
+  const Vec3 moved=r.city.collision().moveWithCollision({r.player.position.x,r.player.position.y,r.player.position.z},{dx,0.0f,dz},0.92f,1.12f);
+  r.player.position.x=moved.x;r.player.position.z=moved.z;
   float roadY=0.0f;if(r.city.collision().groundHeightAt(r.player.position.x,r.player.position.z,r.player.position.y+0.7f,3.0f,0.8f,0.7f,roadY))r.player.position.y=roadY+0.06f;
  }else if(!r.carMode){r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());}
  // Advance the Venturas-authored locomotion clip and restart cleanly on state changes.
