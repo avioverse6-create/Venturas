@@ -2,7 +2,7 @@ name: Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, fix/cesar-bind-pose-validation]
+    branches: [main, fix/cesar-bind-pose-validation, feature/vcs2omp-world-foundation]
 jobs:
   build:
     runs-on: ubuntu-latest
