@@ -52,7 +52,7 @@ struct Renderer {
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud; ANativeActivity* activity=nullptr; double footstepTimer=0.0;
- bool joystick=false,cameraDrag=false,sprint=false,attack=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1,attackPointer=-1,sprintPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f,cameraYawTarget=0.0f,cameraPitchTarget=0.16f; double lastTime=0,previousFrameTime=0;
+ V3 cameraFollow{}; bool cameraFollowReady=false; bool joystick=false,cameraDrag=false,sprint=false,attack=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1,attackPointer=-1,sprintPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f,cameraYawTarget=0.0f,cameraPitchTarget=0.16f; double lastTime=0,previousFrameTime=0;
 };
 GLuint shader(GLenum type,const char* src){
  GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);
@@ -373,15 +373,7 @@ bool init(Renderer&r,ANativeWindow*window){
  glEnableVertexAttribArray(1);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(4*sizeof(float)));glEnableVertexAttribArray(2);glVertexAttribPointer(2,4,GL_FLOAT,GL_FALSE,20,nullptr);glEnableVertexAttribArray(3);glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,20,reinterpret_cast<void*>(4*sizeof(float)));
  glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  r.city.generateMediumDistrict();
- // A visible, collision-backed fallback terrain patch covers the imported spawn area.
- {
-  constexpr float cx=6400.59f,cz=169.71f,gy=19.92f,half=1200.0f;
-  const std::vector<Vertex> ground{{cx-half,gy,cz-half,1,0,0},{cx-half,gy,cz+half,1,0,1},
-   {cx+half,gy,cz+half,1,1,1},{cx-half,gy,cz-half,1,0,0},
-   {cx+half,gy,cz+half,1,1,1},{cx+half,gy,cz-half,1,1,0}};
-  glGenBuffers(1,&r.groundVbo);glBindBuffer(GL_ARRAY_BUFFER,r.groundVbo);
-  glBufferData(GL_ARRAY_BUFFER,ground.size()*sizeof(Vertex),ground.data(),GL_STATIC_DRAW);
- }
+ // No fallback terrain is rendered: retain only the invisible spawn collision support.
  // Legacy SA world textures, blockout props and animation clips are not loaded.
  loadSkyTexture(r);loadVcs2ompWorld(r);loadCJParts(r);if(r.cjModelLoaded&&!loadCJTransform(r)){r.cjModelLoaded=false;LOGE("Character rendering disabled: normalization metadata is invalid");}if(r.cjModelLoaded)loadCJAnimations(r);loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
  for(int id=0;id<=18;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
@@ -564,7 +556,13 @@ void render(Renderer&r){
  r.hud.sprint=r.sprintEnergy;
  // Close third-person camera, always anchored to the player and rotated by right-side touch.
  const float cy=std::cos(r.cameraYaw), sy=std::sin(r.cameraYaw);
- V3 target{r.player.position.x,r.player.position.y+1.20f,r.player.position.z};
+ // Keep a small, smoothed camera lag so forward locomotion is visibly readable on screen.
+ if(!r.cameraFollowReady){r.cameraFollow=r.player.position;r.cameraFollowReady=true;}
+ const float followBlend=1.0f-std::exp(-4.5f*static_cast<float>(dt));
+ r.cameraFollow.x+=(r.player.position.x-r.cameraFollow.x)*followBlend;
+ r.cameraFollow.y+=(r.player.position.y-r.cameraFollow.y)*followBlend;
+ r.cameraFollow.z+=(r.player.position.z-r.cameraFollow.z)*followBlend;
+ V3 target{r.cameraFollow.x,r.cameraFollow.y+1.20f,r.cameraFollow.z};
  constexpr float followDistance=2.65f;
  V3 cam{target.x-sy*followDistance, target.y+0.92f+r.cameraPitch*2.0f,target.z-cy*followDistance};
  V3 forward=norm(sub(target,cam)),right=norm(cross({0,1,0},forward)),up=norm(cross(forward,right));
@@ -584,12 +582,6 @@ void render(Renderer&r){
   glDepthMask(GL_TRUE);glEnable(GL_DEPTH_TEST);glUniform1i(r.useSkyLoc,0);glUniform1i(r.screenSpaceLoc,0);
  }
  glEnable(GL_DEPTH_TEST);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);glUniform1i(r.screenSpaceLoc,0);
- if(r.groundVbo){
-  glUniform1i(r.modelTransformLoc,0);glUniform1i(r.useInstancingLoc,0);glUniform1i(r.useTexLoc,0);
-  glUniform4f(r.colorLoc,0.24f,0.30f,0.19f,1.0f);
-  bindVertexBuffer(r,r.groundVbo);glDrawArrays(GL_TRIANGLES,0,6);
-  bindVertexBuffer(r,r.vbo);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
- }
  if(r.worldVbo){bindVertexBuffer(r,r.worldVbo);for(size_t i=0;i<r.worldCount.size();++i)if(r.worldCount[i]>0&&r.textureReady[i]){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glDrawArrays(GL_TRIANGLES,r.worldFirst[i],r.worldCount[i]);}}
  glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
  if(!r.vcsModels.empty()&&r.instanceVbo){
@@ -773,9 +765,9 @@ void render(Renderer&r){
 }
 void shutdown(Renderer&r){
  if(r.display!=EGL_NO_DISPLAY){eglMakeCurrent(r.display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
-  for(auto t:r.textures)if(t)glDeleteTextures(1,&t);for(auto&p:r.cjParts){if(p.texture)glDeleteTextures(1,&p.texture);if(p.vbo)glDeleteBuffers(1,&p.vbo);if(p.skinVbo)glDeleteBuffers(1,&p.skinVbo);}r.cjParts.clear();r.cjModelLoaded=false;for(auto&entry:r.vcsModels)unloadWorldModel(r,entry.second);r.vcsModels.clear();for(const auto&texture:r.worldTextureCache)if(texture.second.id)glDeleteTextures(1,&texture.second.id);r.worldTextureCache.clear();if(r.instanceVbo)glDeleteBuffers(1,&r.instanceVbo);r.instanceVbo=0;if(r.skyTexture)glDeleteTextures(1,&r.skyTexture);if(r.hudRadarTexture)glDeleteTextures(1,&r.hudRadarTexture);if(r.hudFistTexture)glDeleteTextures(1,&r.hudFistTexture);if(r.hudNorthTexture)glDeleteTextures(1,&r.hudNorthTexture);if(r.worldVbo)glDeleteBuffers(1,&r.worldVbo);if(r.groundVbo)glDeleteBuffers(1,&r.groundVbo);if(r.boneUbo)glDeleteBuffers(1,&r.boneUbo);if(r.vbo)glDeleteBuffers(1,&r.vbo);if(r.vao)glDeleteVertexArrays(1,&r.vao);if(r.program)glDeleteProgram(r.program);
+  for(auto t:r.textures)if(t)glDeleteTextures(1,&t);for(auto&p:r.cjParts){if(p.texture)glDeleteTextures(1,&p.texture);if(p.vbo)glDeleteBuffers(1,&p.vbo);if(p.skinVbo)glDeleteBuffers(1,&p.skinVbo);}r.cjParts.clear();r.cjModelLoaded=false;for(auto&entry:r.vcsModels)unloadWorldModel(r,entry.second);r.vcsModels.clear();for(const auto&texture:r.worldTextureCache)if(texture.second.id)glDeleteTextures(1,&texture.second.id);r.worldTextureCache.clear();if(r.instanceVbo)glDeleteBuffers(1,&r.instanceVbo);r.instanceVbo=0;if(r.skyTexture)glDeleteTextures(1,&r.skyTexture);if(r.hudRadarTexture)glDeleteTextures(1,&r.hudRadarTexture);if(r.hudFistTexture)glDeleteTextures(1,&r.hudFistTexture);if(r.hudNorthTexture)glDeleteTextures(1,&r.hudNorthTexture);if(r.worldVbo)glDeleteBuffers(1,&r.worldVbo);if(r.boneUbo)glDeleteBuffers(1,&r.boneUbo);if(r.vbo)glDeleteBuffers(1,&r.vbo);if(r.vao)glDeleteVertexArrays(1,&r.vao);if(r.program)glDeleteProgram(r.program);
   if(r.context!=EGL_NO_CONTEXT)eglDestroyContext(r.display,r.context);if(r.surface!=EGL_NO_SURFACE)eglDestroySurface(r.display,r.surface);eglTerminate(r.display);}
- r.display=EGL_NO_DISPLAY;r.surface=EGL_NO_SURFACE;r.context=EGL_NO_CONTEXT;r.worldBuilt=false;r.worldVbo=0;r.groundVbo=0;
+ r.display=EGL_NO_DISPLAY;r.surface=EGL_NO_SURFACE;r.context=EGL_NO_CONTEXT;r.worldBuilt=false;r.worldVbo=0;
 }
 void command(android_app*app,int32_t cmd){auto*r=static_cast<Renderer*>(app->userData);
  if(cmd==APP_CMD_INIT_WINDOW&&app->window){if(!init(*r,app->window))LOGE("OpenGL ES initialization failed");}
