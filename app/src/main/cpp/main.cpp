@@ -381,26 +381,26 @@ void render(Renderer&r){
   const float my=(dx*std::sin(r.cameraYaw)+dz*std::cos(r.cameraYaw))*mapScale;
   return std::pair<float,float>{mapCx+mx,mapCy+my};
  };
- auto mapQuad=[&](float x,float z,float sx,float sz,float cr,float cg,float cb){
+ std::vector<Vertex> mapRoads,mapBuildings;
+ auto mapQuad=[&](std::vector<Vertex>&out,float x,float z,float sx,float sz){
   const float cs=std::cos(r.cameraYaw),sn=std::sin(r.cameraYaw);
   const float hx=sx*.5f,hz=sz*.5f;
   const float wx[4]={-hx,hx,hx,-hx},wz[4]={-hz,-hz,hz,hz};
   Vertex vv[6];const int order[6]={0,1,2,0,2,3};
   for(int q=0;q<6;++q){int k=order[q];auto p=mapPoint(x+wx[k],z+wz[k]);
    vv[q]={p.first,p.second,0,1,0,0};}
-  hudv.insert(hudv.end(),vv,vv+6);
+  out.insert(out.end(),vv,vv+6);
  };
  // Roads are light grey strips; buildings are muted blocks, both taken from CityLayout.
  for(const auto&e:r.city.elements()){
   if(e.type!=CityElementType::Road&&e.type!=CityElementType::BuildingLot)continue;
   const float dx=e.center.x-r.player.position.x,dz=e.center.z-r.player.position.z;
   if(dx*dx+dz*dz>58.0f*58.0f)continue;
-  mapQuad(e.center.x,e.center.z,e.size.x,e.size.z,
-          e.type==CityElementType::Road?0.68f:0.18f,
-          e.type==CityElementType::Road?0.70f:0.22f,
-          e.type==CityElementType::Road?0.73f:0.25f);
+  if(e.type==CityElementType::Road)mapQuad(mapRoads,e.center.x,e.center.z,e.size.x,e.size.z);
+  else mapQuad(mapBuildings,e.center.x,e.center.z,e.size.x,e.size.z);
  }
- drawHud(hudv,0.63f,0.67f,0.64f,0.96f);
+ drawHud(mapBuildings,0.17f,0.21f,0.19f,0.96f);
+ drawHud(mapRoads,0.68f,0.70f,0.72f,0.96f);
  // Player arrow stays at the centre and points in the camera direction.
  hudv.clear();
  const float arrowA=r.cameraYaw;
