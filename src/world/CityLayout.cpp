@@ -3,14 +3,14 @@ namespace venturas {
 void CityLayout::generateMediumDistrict(){
  elements_.clear();constexpr float b=28.0f;constexpr int nx=4,nz=3;
  for(int x=0;x<=nx;++x){float px=x*b;
-  elements_.push_back({CityElementType::Road,{px,0,42},{8,.1f,112},"des_dirt2track"});
-  elements_.push_back({CityElementType::Sidewalk,{px-5,.08f,42},{2,.16f,112},"comptwall23"});
-  elements_.push_back({CityElementType::Sidewalk,{px+5,.08f,42},{2,.16f,112},"comptwall23"});
+  elements_.push_back({CityElementType::Road,{px,0,42},{8,.1f,112},"road1256"});
+  elements_.push_back({CityElementType::Sidewalk,{px-5,.08f,42},{2,.16f,112},"vegaspavement2_256"});
+  elements_.push_back({CityElementType::Sidewalk,{px+5,.08f,42},{2,.16f,112},"vegaspavement2_256"});
  }
  for(int z=0;z<=nz;++z){float pz=z*b;
-  elements_.push_back({CityElementType::Road,{42,.025f,pz},{120,.1f,8},"des_dirt2track"});
-  elements_.push_back({CityElementType::Sidewalk,{42,.105f,pz-5},{120,.16f,2},"comptwall23"});
-  elements_.push_back({CityElementType::Sidewalk,{42,.105f,pz+5},{120,.16f,2},"comptwall23"});
+  elements_.push_back({CityElementType::Road,{42,.025f,pz},{120,.1f,8},"road1256"});
+  elements_.push_back({CityElementType::Sidewalk,{42,.105f,pz-5},{120,.16f,2},"vegaspavement2_256"});
+  elements_.push_back({CityElementType::Sidewalk,{42,.105f,pz+5},{120,.16f,2},"vegaspavement2_256"});
  }
  constexpr const char* walls[]{"brickred","venbuildwh_law2","sw_wallbrick_06"};
  for(int x=0;x<nx;++x)for(int z=0;z<nz;++z){
