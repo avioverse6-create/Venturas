@@ -1,0 +1,7 @@
+texture_name,source_txd,width,height,mode,bytes,sha256,download_url
+des_dirt2blend,des_s.txd,256,256,RGB,112238,1a916f27c304a5430571c0af88dbf289e326b3fb6baedf767c1dff87c174fcb7,https://files.prineside.com/gtasa_samp_game_texture/png/des_s.des_dirt2blend.png
+des_dirt2track,des_s.txd,256,256,RGB,127747,c844827e0e663b5d1540e5dadb781270422344d1c0cd1b26f80b105f6324c389,https://files.prineside.com/gtasa_samp_game_texture/png/des_s.des_dirt2track.png
+des_dirtgrassmixbmp,des_s.txd,128,128,RGB,34472,03bf29de9b285d9d9c286366035b4469eaa392db01f06ed82bc5019d035876be,https://files.prineside.com/gtasa_samp_game_texture/png/des_s.des_dirtgrassmixbmp.png
+des_dirtgrassmixc,LODcunty.txd,64,64,RGB,7203,f8d5bfa4c04c43a06af5cd9e44bdef4b364c32a472da59685778654f46d931c8,https://files.prineside.com/gtasa_samp_game_texture/png/lodcunty.des_dirtgrassmixc.png
+brickred,bdupshouse_lae.txd,128,128,RGB,23596,f5cd3d86ffdcd914d01b2058898cd42c1abfdb45cf8f29fa7d878e0fb98da77e,https://files.prineside.com/gtasa_samp_game_texture/png/bdupshouse_lae.brickred.png
+comptwall23,bdupshouse_lae.txd,256,256,RGB,77085,0a9c72382091376ccf109816ff8fab5f29140a6a718a64d59a18a2178eccded3,https://files.prineside.com/gtasa_samp_game_texture/png/bdupshouse_lae.comptwall23.png
