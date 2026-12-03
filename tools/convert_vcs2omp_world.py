@@ -138,7 +138,7 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
         total_parts+=part; converted+=1
 
     # Remove foliage and street furniture placed inside the usable road lanes.
-    road_tags=("road","bridge","street","sidewalk","pavement","kerb","asphalt","dockroads")
+    road_tags=("road","bridge","sidewalk","pavement","kerb","asphalt","dockroads")
     prop_tags=("bush","tree","palm","streetlamp","lamppost","lampost","lamp","bollard","shrub")
     road_regions=[]
     for mid,rows in grouped.items():
