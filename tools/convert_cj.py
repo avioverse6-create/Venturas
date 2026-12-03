@@ -36,6 +36,27 @@ def main(root: Path, out: Path) -> None:
     textures = Txd.from_file(str(txd_path))
     texmap = {t.name.lower(): t for t in textures.textures}
     meshes = model.to_generic_meshes()
+    # GenericMesh bone_indices are compact palette slots. Expand them through
+    # each source geometry's used_bone_indices table to HAnim node_index values,
+    # which are the stable indices shared by DFF skeletons and IFP tracks.
+    mesh_geometry_indices = []
+    for atomic in model.atomics:
+        geom = model.geometries[atomic.geometry_index]
+        if geom.bin_mesh and geom.bin_mesh.splits:
+            count = sum(
+                1 for split in geom.bin_mesh.splits
+                if split.material_index < len(geom.materials) and split.indices
+            )
+        else:
+            count = sum(
+                1 for mat_idx in range(len(geom.materials))
+                if any(tri[3] == mat_idx for tri in geom.triangles)
+            )
+        mesh_geometry_indices.extend([atomic.geometry_index] * count)
+    if len(mesh_geometry_indices) != len(meshes):
+        raise SystemExit(
+            "Cannot associate exported material meshes with their source skin palettes"
+        )
     if not meshes:
         raise SystemExit(f"No renderable geometry in {dff_path}")
     skeleton = model.get_hanim_bones()
@@ -73,7 +94,8 @@ def main(root: Path, out: Path) -> None:
         stale.unlink()
     part_id = 0
     skin_part_count = 0
-    for mesh, points in transformed:
+    for mesh_index, (mesh, points) in enumerate(transformed):
+        source_geom = model.geometries[mesh_geometry_indices[mesh_index]]
         if not mesh.indices:
             continue
         if not mesh.has_skinning:
@@ -108,10 +130,16 @@ def main(root: Path, out: Path) -> None:
                 raise SystemExit(f"Incomplete skin weights in mesh {mesh.name!r}")
             skin = bytearray()
             for idx in mesh.indices:
-                bones = mesh.bone_indices[idx*4:idx*4+4]
+                palette_slots = mesh.bone_indices[idx*4:idx*4+4]
                 weights = mesh.bone_weights[idx*4:idx*4+4]
-                if len(bones) != 4 or len(weights) != 4 or any(b < 0 or b > 255 for b in bones):
-                    raise SystemExit(f"Invalid bone indices in mesh {mesh.name!r}")
+                if len(palette_slots) != 4 or len(weights) != 4:
+                    raise SystemExit(f"Incomplete bone indices in mesh {mesh.name!r}")
+                palette = source_geom.skin.used_bone_indices
+                if any(slot < 0 or slot >= len(palette) for slot in palette_slots):
+                    raise SystemExit(f"Bone palette slot out of range in mesh {mesh.name!r}")
+                bones = [int(palette[slot]) for slot in palette_slots]
+                if any(b < 0 or b >= len(skeleton) or b > 63 for b in bones):
+                    raise SystemExit(f"HAnim node index out of shader palette range in mesh {mesh.name!r}")
                 if any(not math.isfinite(w) or w < 0.0 for w in weights):
                     raise SystemExit(f"Invalid skin weights in mesh {mesh.name!r}")
                 total = sum(weights)
@@ -157,6 +185,7 @@ def main(root: Path, out: Path) -> None:
         f"RenderWare meshes: {part_id}\nOriginal model skeleton: {len(skeleton)} HAnim bones\n"
         f"Skinned geometries: {len(skinned_geometries)}\n"
         f"Exported skin-weight parts: {skin_part_count}\n"
+        f"Skin indices remapped from compact geometry palettes to HAnim node indices\n"
         f"Exported skeleton: skeleton.json ({len(skeleton)} bones)\n"
         f"Runtime: static bind pose; Android skeletal playback integration pending\n",
         encoding="utf-8")
