@@ -472,11 +472,14 @@ void render(Renderer&r){
   glUniform1f(r.modelYawLoc,r.cjRenderYaw);glUniform1f(r.modelScaleLoc,r.cjModelScale);glUniform3f(r.modelOffsetLoc,r.cjOffsetX,r.cjOffsetY,r.cjOffsetZ);
   glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
   const AnimationClip* activeClip=r.cjAnimationsLoaded?chooseCJClip(r):nullptr;
+  // Animation is all-or-nothing across the complete character. If any mesh
+  // palette fails validation, render every part in the proven bind pose.
+  bool animateCJ=activeClip!=nullptr&&!r.cjParts.empty();
+  if(animateCJ)for(const auto& part:r.cjParts)if(!part.skinVbo||!uploadCJPalette(r,part,activeClip)){animateCJ=false;break;}
   for(const auto& part : r.cjParts){
-   const bool animated=part.skinVbo&&uploadCJPalette(r,part,activeClip);
-   glUniform1i(glGetUniformLocation(r.program,"useSkinning"),animated?1:0);
+   glUniform1i(glGetUniformLocation(r.program,"useSkinning"),animateCJ?1:0);
    bindVertexBuffer(r,part.vbo);
-   if(animated){
+   if(animateCJ){
     glBindBuffer(GL_ARRAY_BUFFER,part.skinVbo);
     glEnableVertexAttribArray(2);glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,GL_FALSE,20,nullptr);
     glEnableVertexAttribArray(3);glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,20,reinterpret_cast<void*>(4));
