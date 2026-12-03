@@ -51,6 +51,7 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
     for folder in (model_root,texture_root,instance_root): folder.mkdir(parents=True,exist_ok=True)
     texture_ids=set(); converted=0; total_parts=0; total_vertices=0; untextured_models=[]; model_bounds={}
     txd_root=source/"models/vcs/TXD"
+    txd_cache={}
     for mid,rows in sorted(grouped.items()):
         reg=registrations[mid]
         dff_rel=reg["dff"]
@@ -70,7 +71,11 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
         elif texture_names:
             best_score=0
             for candidate in txd_root.glob("*.txd"):
-                candidate_txd=Txd.from_file(str(candidate))
+                if candidate not in txd_cache:
+                    try: txd_cache[candidate]=Txd.from_file(str(candidate))
+                    except Exception: txd_cache[candidate]=None
+                candidate_txd=txd_cache[candidate]
+                if candidate_txd is None: continue
                 score=len(texture_names & {t.name.lower() for t in candidate_txd.textures})
                 if score>best_score: txd_path,txd,best_score=candidate,candidate_txd,score
         texmap={t.name.lower():t for t in txd.textures} if txd is not None else {}
