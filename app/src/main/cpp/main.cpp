@@ -754,7 +754,9 @@ void render(Renderer&r){
  hudv.clear();addRing(hudv,thumbX,thumbY,joyRx*0.34f,joyRy*0.34f,0.82f,32);drawHud(hudv,0.12f,0.14f,0.16f,r.joystick?0.82f:0.38f);
  // SA-MP Mobile WIDGET_POSITION_SPRINT_AND_BASKETBALL_JUMP
  // Ported from TouchDefaultPhoneWidescreen.cfg (520,348; 120x100 in 640x448 space).
- const float jumpCx=0.625f,jumpCy=-0.5536f,jumpRx=0.1875f/aspect,jumpRy=0.2232f;
+ // Convert the exact SA-MP Mobile widget rectangle (520,348,120,100)
+ // from its 640x448 layout to NDC using the rectangle centre, not its origin.
+ const float jumpCx=0.8125f,jumpCy=-0.7768f,jumpRx=0.1875f/aspect,jumpRy=0.2232f;
  hudv.clear();addCircle(hudv,jumpCx,jumpCy,jumpRx,jumpRy,40);drawHud(hudv,0.035f,0.045f,0.055f,r.jump?0.72f:0.48f);
  hudv.clear();addRing(hudv,jumpCx,jumpCy,jumpRx,jumpRy,0.84f,40);drawHud(hudv,0.62f,0.66f,0.70f,r.jump?0.82f:0.54f);
  hudv.clear();addRect(hudv,jumpCx-jumpRx*0.12f,jumpCy-jumpRy*0.34f,jumpCx+jumpRx*0.12f,jumpCy+jumpRy*0.34f);
@@ -789,7 +791,7 @@ int32_t input(android_app*app,AInputEvent*e){
    r->joyOriginX=x;r->joyOriginY=y;r->joyX=0.0f;r->joyY=0.0f;
   }
   else if(r->cameraPointer<0){r->cameraDrag=true;r->cameraPointer=id;r->cameraLastX=x;r->cameraLastY=y;}
-  if(x>r->width*0.48f&&x<r->width*0.78f&&y>r->height*0.62f&&r->jumpPointer<0){r->jump=true;r->jumpPointer=id;}
+  if(x>r->width*0.80f&&y>r->height*0.76f&&r->jumpPointer<0){r->jump=true;r->jumpPointer=id;}
   return 1;
  }
  if(masked==AMOTION_EVENT_ACTION_MOVE){
