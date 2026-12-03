@@ -8,7 +8,9 @@ on:
       - 'assets/samp-texture-validation.csv'
       - 'assets/samp/raw/**'
       - 'Source/Venturas/World/VenturasCityBlockout.cpp'
+      - 'Source/Venturas/World/VenturasCityBlockout.h'
       - 'tools/build_samp_archive_materials.py'
+      - 'tools/apply_samp_archive_to_city.py'
   workflow_dispatch:
 permissions:
   contents: read
