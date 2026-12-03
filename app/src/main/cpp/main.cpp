@@ -312,9 +312,9 @@ void render(Renderer&r){
  // Arms swing opposite the legs; forearms and hands are separate articulated pieces.
  for(float side:{-1.0f,1.0f}){
   V3 shoulder=local(side*0.255f,1.34f,0.0f);
-  V3 elbow=local(side*0.31f,1.00f,side*swing*0.18f);
-  V3 wrist=local(side*0.30f,0.77f,side*swing*0.26f);
-  V3 hand=local(side*0.30f,0.70f,side*swing*0.28f);
+  V3 elbow=local(side*0.31f,1.00f,-side*swing*0.18f);
+  V3 wrist=local(side*0.30f,0.77f,-side*swing*0.26f);
+  V3 hand=local(side*0.30f,0.70f,-side*swing*0.28f);
   branchMesh(shirt,shoulder,elbow,0.105f);branchMesh(skin,elbow,wrist,0.072f);
   ellipsoid(skin,hand,0.075f,0.075f,0.065f,5,8);
   const float legSwing=side*swing;
