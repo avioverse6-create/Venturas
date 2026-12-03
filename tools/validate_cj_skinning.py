@@ -112,6 +112,7 @@ def main(path: Path):
         "transpose(inverse)*global", "rootInv*global*inverse",
         "global*inverse*rootInv", "rootInv*global*inverse*rootGlobal",
     )}
+    product_sets = {name: [] for name in candidates}
     failures = []
     for geom_index, geom in enumerate(model.geometries):
         skin = geom.skin
@@ -157,6 +158,7 @@ def main(path: Path):
             }
             for name, product in options.items():
                 candidates[name].append(max(abs(a - b) for a, b in zip(product, IDENTITY)))
+                product_sets[name].append(product)
             product = options["global*inverse"]
             error = candidates["global*inverse"][-1]
             checked += 1
@@ -176,7 +178,13 @@ def main(path: Path):
     if checked:
         for name, errors in candidates.items():
             ordered = sorted(errors)
-            print(f"Candidate {name}: max={max(errors):.8g}, median={ordered[len(ordered)//2]:.8g}")
+            spread = max(
+                max(abs(a-b) for a,b in zip(matrix, product_sets[name][0]))
+                for matrix in product_sets[name]
+            )
+            print(f"Candidate {name}: identity-max={max(errors):.8g}, identity-median={ordered[len(ordered)//2]:.8g}, cross-bone-spread={spread:.8g}")
+            if name in ("global*inverse", "inverse*global", "rootInv*global*inverse"):
+                print("Candidate " + name + " first product: " + " ".join(f"{v:.7g}" for v in product_sets[name][0]))
     if checked == 0:
         raise SystemExit("FAIL: no active skin influences were validated")
     print("Diagnostic only: candidate matrix conventions compared; no convention is accepted until it passes across all active bones.")
