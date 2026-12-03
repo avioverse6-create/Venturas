@@ -157,9 +157,35 @@ def main():
             print("[FETCH] {} -> {}".format(name, image_url))
             found += 1
             if args.download:
-                data = fetch(image_url, referer=texture_page)
-                if not data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10))):
-                    raise ValueError("response is not a PNG (texture page returned another format)")
+                # GamerX's visible Download PNG link omits the .txd suffix.
+                # Probe the literal link first, then the filename form in case
+                # the endpoint and page renderer use different TXD keys.
+                parsed_image = urlparse(image_url)
+                image_params = dict(parse_qsl(parsed_image.query, keep_blank_values=True))
+                txd_key = image_params.get("txd", "")
+                download_candidates = [image_url]
+                if txd_key and not txd_key.lower().endswith(".txd"):
+                    alt_params = dict(image_params)
+                    alt_params["txd"] = txd_key + ".txd"
+                    download_candidates.append(urlunparse(parsed_image._replace(
+                        query=urlencode([("tex", image_params.get("tex", name)),
+                                         ("txd", alt_params["txd"])])
+                    )))
+                data = None
+                errors = []
+                for candidate_url in download_candidates:
+                    try:
+                        candidate_data = fetch(candidate_url, referer=texture_page)
+                        if not candidate_data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10))):
+                            raise ValueError("response is not a PNG")
+                        data = candidate_data
+                        if candidate_url != image_url:
+                            print("[RETRY-SUCCESS] {}".format(candidate_url))
+                        break
+                    except Exception as candidate_error:
+                        errors.append(str(candidate_error))
+                if data is None:
+                    raise RuntimeError("all GamerX PNG URL forms failed: " + " | ".join(errors))
                 with open(target, "wb") as out:
                     out.write(data)
                 saved += 1
