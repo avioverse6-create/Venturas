@@ -46,6 +46,11 @@ jobs:
               raise SystemExit("VCS2OMP instance/model manifest count mismatch")
           if not (root / "models").is_dir() or not (root / "textures").is_dir():
               raise SystemExit("VCS2OMP model or texture output is missing")
+          if summary.get("collision_boxes", 0) < 1000:
+              raise SystemExit(f"VCS2OMP collision extraction unexpectedly low: {summary.get('collision_boxes', 0)}")
+          for required in ("VCS2OMP-LICENSE.txt", "VCS2OMP-README.md", "collisions.bin"):
+              if not (root / required).is_file():
+                  raise SystemExit(f"VCS2OMP package missing {required}")
           print(f"Imported {summary['placements']} placements, {summary['converted_models']} models, "
                 f"{summary['mesh_parts']} mesh parts and {summary['texture_images']} shared textures")
           PY
