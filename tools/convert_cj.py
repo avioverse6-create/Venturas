@@ -23,13 +23,15 @@ def main(root: Path, out: Path) -> None:
     txds = [p for p in root.rglob("*") if p.is_file() and p.suffix.lower() == ".txd"]
     if not dffs or not txds:
         raise SystemExit(f"Expected a DFF and TXD in {root}; found {len(dffs)} DFF and {len(txds)} TXD files")
-    # This archive has player.dff (normal pedestrian) and csplay.dff (cutscene).
-    # Always select the normal pedestrian model for the controllable character.
-    dff_path = next((p for p in dffs if p.stem.lower() == "player"), None)
+    # Select Cesar's original pedestrian DFF. Keep player/CJ fallbacks for
+    # local converter use, but prefer Cesar whenever that asset is present.
+    dff_path = next((p for p in dffs if p.stem.lower() == "cesar"), None)
+    if dff_path is None:
+        dff_path = next((p for p in dffs if p.stem.lower() == "player"), None)
     if dff_path is None:
         dff_path = next((p for p in dffs if "cj" in p.stem.lower()), None)
     if dff_path is None:
-        raise SystemExit("Archive has no player.dff or explicitly named CJ DFF; refusing to import a cutscene model by accident")
+        raise SystemExit("Archive has no cesar.dff, player.dff or explicitly named CJ DFF; refusing to import an arbitrary/cutscene model")
     txd_path = next((p for p in txds if p.stem.lower() == dff_path.stem.lower()), None)
     if txd_path is None:
         raise SystemExit(f"No matching TXD found for {dff_path.name}")
