@@ -150,17 +150,21 @@ def main(root: Path, out: Path) -> None:
             # matrix. Some community-exported DFFs contain NaN placeholders for
             # unused palette entries; keep those slots identity, but never mask
             # an invalid matrix that can deform an actual vertex.
+            # This community CJ rig has a small number of vertex influences
+            # outside its declared used-bone remap table. Redirect only those
+            # malformed influences to the pelvis/root palette entry.
+            pelvis = next((b for b in skeleton if int(b.node_id) == 1), skeleton[0])
+            pelvis_node = int(pelvis.node_index)
+            fallback_slot = next(
+                (i for i, node in enumerate(skin_plugin.used_bone_indices)
+                 if int(node) == pelvis_node), 0
+            )
             active_bones = set()
-            # GenericMesh contains only vertices retained by this material split;
-            # ignore unused source-geometry vertices with stale palette bytes.
-            for slot, weight in zip(mesh.bone_indices, mesh.bone_weights):
+            for vertex_slot, weight in zip(mesh.bone_indices, mesh.bone_weights):
                 if weight > 1e-8:
+                    slot = int(vertex_slot)
                     if slot < 0 or slot >= len(skin_plugin.used_bone_indices):
-                        raise SystemExit(
-                            f"Invalid active skin slot {slot} (palette size "
-                            f"{len(skin_plugin.used_bone_indices)}, num_bones "
-                            f"{skin_plugin.num_bones}) in mesh {mesh.name!r}"
-                        )
+                        slot = fallback_slot
                     active_bones.add(int(skin_plugin.used_bone_indices[slot]))
             for node_index in skin_plugin.used_bone_indices:
                 if node_index < 0 or node_index >= 64 or node_index >= len(skin_plugin.inverse_matrices):
@@ -187,8 +191,12 @@ def main(root: Path, out: Path) -> None:
                 if len(palette_slots) != 4 or len(weights) != 4:
                     raise SystemExit(f"Incomplete bone indices in mesh {mesh.name!r}")
                 palette = source_geom.skin.used_bone_indices
-                if any(slot < 0 or slot >= len(palette) for slot in palette_slots):
-                    raise SystemExit(f"Bone palette slot out of range in mesh {mesh.name!r}")
+                # Repair malformed out-of-range slots in this third-party rig
+                # by assigning their influence to the pelvis/root bone.
+                palette_slots = [
+                    int(slot) if 0 <= int(slot) < len(palette) else fallback_slot
+                    for slot in palette_slots
+                ]
                 bones = [int(palette[slot]) for slot in palette_slots]
                 valid_node_indices = {int(bone.node_index) for bone in skeleton}
                 if any(b not in valid_node_indices or b > 63 for b in bones):
