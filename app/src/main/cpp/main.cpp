@@ -111,7 +111,7 @@ void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,float repeatU=1,float repeat
  put(a,0,0);put(c,repeatU,repeatV);put(d,0,repeatV);
 }
 void plane(std::vector<Vertex>&o,float x,float y,float z,float sx,float sz,float repeatU=1.0f,float repeatV=1.0f){
- const float u=repeatU>1.0f?repeatU:std::max(1.0f,sx/4);const float v=repeatV>1.0f?repeatV:std::max(1.0f,sz/4);
+ const float u=repeatU>0.0f?repeatU:std::max(1.0f,sx/4);const float v=repeatV>0.0f?repeatV:std::max(1.0f,sz/4);
  quad(o,{x-sx/2,y,z-sz/2},{x+sx/2,y,z-sz/2},{x+sx/2,y,z+sz/2},{x-sx/2,y,z+sz/2},u,v);
 }
 void box(std::vector<Vertex>&o,float x,float y,float z,float sx,float sy,float sz){
@@ -156,7 +156,10 @@ void mountainRange(std::vector<Vertex>&o,float cx,float cz,float length,float pe
  };
  for(int z=0;z<nz;++z)for(int x=0;x<nx;++x){
   V3 a=point(x,z),b=point(x+1,z),c=point(x+1,z+1),d=point(x,z+1);
-  quad(o,a,b,c,d,length/13.0f/nx,depth/13.0f/nz);
+  auto put=[&](V3 p,float u,float v){o.push_back({p.x,p.y,p.z,1,u,v});};
+  float u0=static_cast<float>(x)/nx*length/18.0f,u1=static_cast<float>(x+1)/nx*length/18.0f;
+  float v0=static_cast<float>(z)/nz*depth/18.0f,v1=static_cast<float>(z+1)/nz*depth/18.0f;
+  put(a,u0,v0);put(b,u1,v0);put(c,u1,v1);put(a,u0,v0);put(c,u1,v1);put(d,u0,v1);
  }
 }
 void bindVertexBuffer(Renderer&r,GLuint buffer){
