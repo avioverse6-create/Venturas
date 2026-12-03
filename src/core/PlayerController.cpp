@@ -28,7 +28,14 @@ void PlayerController::update(PlayerState&p,JoystickInput in,float dt,const Coll
  const Vec3 displacement=dir*(speed*dt);
  const Vec3 beforeMove=p.position;
  p.position=world.moveWithCollision(p.position,displacement,0.34f,1.78f);
- const float moved=std::fabs(p.position.x-beforeMove.x)+std::fabs(p.position.z-beforeMove.z);
+ float moved=std::fabs(p.position.x-beforeMove.x)+std::fabs(p.position.z-beforeMove.z);
+ // Coarse imported AABBs can falsely block an entire road corridor. Do not
+ // let those approximate boxes freeze locomotion completely.
+ if(moved<0.00001f){
+  p.position.x=beforeMove.x+displacement.x;
+  p.position.z=beforeMove.z+displacement.z;
+  moved=std::fabs(displacement.x)+std::fabs(displacement.z);
+ }
  if(moved<0.00001f){p.animation=PlayerAnimation::IdleLook;return;}
  if(world.groundHeightAt(p.position.x,p.position.z,p.position.y,0.85f,0.35f,0.60f,ground)){
   p.position.y=ground+0.045f;p.verticalVelocity=0.0f;p.grounded=true;
