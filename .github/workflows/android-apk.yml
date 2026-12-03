@@ -166,7 +166,7 @@ jobs:
                   raise SystemExit("Truncated baked GTA animation clip header")
               name, duration, frames = struct.unpack_from("<32sfI", data, offset)
               offset += 40
-              name = name.split(b"\\0", 1)[0].decode("ascii")
+              name = name.split(b"\0", 1)[0].decode("ascii")
               if duration <= 0 or frames < 2:
                   raise SystemExit(f"Invalid baked animation clip: {name}")
               expected = frames * 64 * 16 * 4
