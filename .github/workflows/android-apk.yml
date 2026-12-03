@@ -258,11 +258,16 @@ jobs:
                   raise SystemExit("APK missing SA-MP PNGs: " + ", ".join(missing))
               if not libs:
                   raise SystemExit("APK missing native libventuras.so")
+              for obj in ("house", "tower"):
+                  parts = [p for p in names if p.startswith(f"assets/objects/{obj}/part_") and p.endswith(".bin")]
+                  if not parts or f"assets/objects/{obj}/source.txt" not in names or f"assets/objects/{obj}/transform.bin" not in names:
+                      raise SystemExit(f"APK missing imported original SA object: {obj}")
+
               cj_meshes = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bin") and p.rsplit("/", 1)[-1][5:-4].isdigit()]
               if not cj_meshes:
-                  raise SystemExit("APK missing converted original CJ RenderWare meshes")
+                  raise SystemExit("APK missing converted original Cesar RenderWare meshes")
               if "assets/cj/source.txt" not in names or "assets/cj/skeleton.json" not in names:
-                  raise SystemExit("APK missing CJ model attribution or HAnim skeleton")
+                  raise SystemExit("APK missing Cesar model attribution or HAnim skeleton")
               if "assets/animations/ped.json" not in names or "assets/animations/ped.bin" not in names:
                   raise SystemExit("APK missing converted and baked original GTA SA pedestrian animations")
               skin_parts = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".skin.bin")]
