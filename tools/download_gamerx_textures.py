@@ -36,8 +36,15 @@ class LinkParser(HTMLParser):
         if tag == "img" and a.get("src"):
             self.links.append((a["src"], a.get("alt", "")))
 
-def fetch(url):
-    req = Request(url, headers={"User-Agent": USER_AGENT})
+def fetch(url, referer=None):
+    headers = {
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+        "Accept": "image/avif,image/webp,image/apng,image/svg+xml,image/*,*/*;q=0.8",
+        "Accept-Language": "en-US,en;q=0.9",
+    }
+    if referer:
+        headers["Referer"] = referer
+    req = Request(url, headers=headers)
     with urlopen(req, timeout=30) as response:
         if response.status != 200:
             raise RuntimeError("HTTP {} for {}".format(response.status, url))
@@ -97,7 +104,7 @@ def main():
             print("[FETCH] {} -> {}".format(name, image_url))
             found += 1
             if args.download:
-                data = fetch(image_url)
+                data = fetch(image_url, referer=page)
                 if not data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10))):
                     raise ValueError("response is not a PNG (texture page returned another format)")
                 with open(target, "wb") as out:
