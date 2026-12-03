@@ -196,7 +196,7 @@ void mountainRange(std::vector<Vertex>&o,float cx,float cz,float length,float pe
                      std::sin(u*173.0f-v*83.0f+seed*3)*1.0f+
                      std::cos(u*39.0f+v*119.0f+seed*7)*1.4f);
   const float terraces=std::sin(u*17.0f+seed)*1.8f+std::cos(v*13.0f+seed)*1.1f;
-  const float y=-.12f+std::max(0.0f,envelope*(ridge+crags+terraces));
+  const float y=-.24f+std::max(0.0f,envelope*(ridge+crags+terraces));
   return V3{cx+along,y,cz+across};
  };
  for(int z=0;z<nz;++z)for(int x=0;x<nx;++x){
@@ -299,29 +299,58 @@ void render(Renderer&r){
   glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(Vertex),v.data(),GL_DYNAMIC_DRAW);
   glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(v.size()));glUniform1i(r.useTexLoc,0);
  };
- // Touch HUD: health/armour bars, minimap and virtual joystick.
+ // GTA:SA-style HUD layout: radar bottom-left, weapon icon and status stack top-right.
  glDisable(GL_DEPTH_TEST);glUniform1i(r.screenSpaceLoc,1);
  auto drawHud=[&](const std::vector<Vertex>&v,float cr,float cg,float cb,float ca){
   if(v.empty())return;glUniform4f(r.colorLoc,cr,cg,cb,ca);
   glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(Vertex),v.data(),GL_DYNAMIC_DRAW);
   glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(v.size()));
  };
+ auto addRect=[&](std::vector<Vertex>&v,float x0,float y0,float x1,float y1){rect(v,x0,y0,x1,y1,{});};
+ // Seven-segment digits let the HUD show live cash without a platform-dependent font.
+ auto digit=[&](std::vector<Vertex>&v,int n,float x,float y,float w,float h){
+  static const unsigned char mask[10]={0x3f,0x06,0x5b,0x4f,0x66,0x6d,0x7d,0x07,0x7f,0x6f};
+  const float t=w*.17f,mid=y+h*.5f;
+  const float seg[7][4]={{x+t,y+h-t,x+w-t,y+h},{x+w-t,mid+t*.15f,x+w, y+h-t},
+   {x+w-t,y+t,x+w,mid-t*.15f},{x+t,y,x+w-t,y+t},
+   {x, y+t,x+t,mid-t*.15f},{x,y+h-t,x+t,mid+t*.15f},
+   {x+t,mid-t*.5f,x+w-t,mid+t*.5f}};
+  for(int k=0;k<7;++k)if(mask[n%10]&(1<<k))addRect(v,seg[k][0],seg[k][1],seg[k][2],seg[k][3]);
+ };
  std::vector<Vertex> hudv;
- rect(hudv,-0.965f,0.825f,-0.715f,0.895f,{});drawHud(hudv,0.025f,0.035f,0.045f,0.82f);
- hudv.clear();rect(hudv,-0.955f,0.84f,-0.955f+0.23f*(r.hud.health/100.0f),0.88f,{});drawHud(hudv,0.18f,0.82f,0.24f,0.96f);
- hudv.clear();rect(hudv,-0.965f,0.745f,-0.715f,0.795f,{});drawHud(hudv,0.025f,0.035f,0.045f,0.82f);
- hudv.clear();rect(hudv,-0.955f,0.758f,-0.955f+0.23f*(r.hud.armour/100.0f),0.782f,{});drawHud(hudv,0.20f,0.55f,0.95f,0.96f);
- hudv.clear();drawHudSprite(r.hudRadarTexture,0.70f,-0.91f,0.97f,-0.49f);
- // Simplified minimap street grid and player marker.
- hudv.clear();for(int k=0;k<5;++k){float x=0.72f+k*0.055f;rect(hudv,x,-0.89f,x+0.009f,-0.51f,{});}
- for(int k=0;k<5;++k){float y=-0.86f+k*0.085f;rect(hudv,0.71f,y,0.96f,y+0.009f,{});}
- drawHud(hudv,0.28f,0.34f,0.30f,0.95f);drawHudSprite(r.hudNorthTexture,0.815f,-0.535f,0.855f,-0.495f);
- hudv.clear();rect(hudv,0.825f,-0.715f,0.845f,-0.685f,{});drawHud(hudv,1.0f,0.82f,0.18f,1.0f);
- // Joystick base and thumb pad.
- hudv.clear();float jx=-0.72f,jy=-0.66f;
- for(int k=0;k<24;++k){float a0=k*6.28318f/24,a1=(k+1)*6.28318f/24;
-  hudv.push_back({jx,jy,0,1,0,0});hudv.push_back({jx+std::cos(a0)*0.16f,jy+std::sin(a0)*0.16f,0,1,0,0});hudv.push_back({jx+std::cos(a1)*0.16f,jy+std::sin(a1)*0.16f,0,1,0,0});}
- drawHud(hudv,0.08f,0.10f,0.12f,0.55f);
+ // Top-right cash and classic green health / blue armour strips.
+ addRect(hudv,0.665f,0.825f,0.975f,0.925f);
+ addRect(hudv,0.675f,0.835f,0.965f,0.915f);
+ drawHud(hudv,0.015f,0.018f,0.022f,0.70f);
+ hudv.clear();
+ int cash=std::max(0,r.hud.dollars),digits=0;int tmp=cash;do{++digits;tmp/=10;}while(tmp>0&&digits<8);
+ float dx=0.948f;
+ for(int k=0;k<digits;++k){int d=cash%10;cash/=10;dx-=0.026f;digit(hudv,d,dx,0.852f,0.020f,0.050f);}
+ addRect(hudv,0.675f,0.790f,0.965f,0.817f);addRect(hudv,0.680f,0.795f,0.960f,0.812f);
+ addRect(hudv,0.680f,0.795f,0.680f+0.280f*(r.hud.health/100.0f),0.812f);
+ addRect(hudv,0.675f,0.755f,0.965f,0.782f);addRect(hudv,0.680f,0.760f,0.960f,0.777f);
+ addRect(hudv,0.680f,0.760f,0.680f+0.280f*(r.hud.armour/100.0f),0.777f);
+ // Five wanted-level positions; currently neutral, ready for wanted-state wiring.
+ for(int k=0;k<5;++k){float sx=0.695f+k*.050f,sy=0.725f;
+  for(int q=0;q<10;++q){float a0=q*0.6283185f,a1=(q+1)*0.6283185f;
+   hudv.push_back({sx,sy,0,1,0,0});hudv.push_back({sx+std::cos(a0)*.014f,sy+std::sin(a0)*.014f,0,1,0,0});hudv.push_back({sx+std::cos(a1)*.014f,sy+std::sin(a1)*.014f,0,1,0,0});
+  }
+ }
+ drawHud(hudv,0.92f,0.78f,0.24f,0.95f);
+ // Original GTA SA fist icon is used for the unarmed weapon slot.
+ drawHudSprite(r.hudFistTexture,0.625f,0.815f,0.690f,0.925f);
+ // Radar disc, north marker and the district's street grid.
+ drawHudSprite(r.hudRadarTexture,-0.985f,-0.985f,-0.665f,-0.485f);
+ hudv.clear();
+ for(int k=0;k<5;++k){float x=-0.955f+k*0.060f;addRect(hudv,x,-0.955f,x+0.006f,-0.515f);}
+ for(int k=0;k<5;++k){float y=-0.925f+k*0.095f;addRect(hudv,-0.980f,y,-0.670f,y+0.006f);}
+ drawHud(hudv,0.25f,0.31f,0.27f,0.90f);
+ drawHudSprite(r.hudNorthTexture,-0.835f,-0.535f,-0.805f,-0.505f);
+ // Semi-transparent touch joystick on the right, leaving the classic radar unobstructed.
+ hudv.clear();float jx=0.73f,jy=-0.70f;
+ for(int k=0;k<32;++k){float a0=k*6.28318f/32,a1=(k+1)*6.28318f/32;
+  hudv.push_back({jx,jy,0,1,0,0});hudv.push_back({jx+std::cos(a0)*0.14f,jy+std::sin(a0)*0.14f,0,1,0,0});hudv.push_back({jx+std::cos(a1)*0.14f,jy+std::sin(a1)*0.14f,0,1,0,0});}
+ drawHud(hudv,0.08f,0.10f,0.12f,0.48f);
  glEnable(GL_DEPTH_TEST);eglSwapBuffers(r.display,r.surface);
 }
 void shutdown(Renderer&r){
