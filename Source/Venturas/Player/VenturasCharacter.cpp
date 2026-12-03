@@ -6,6 +6,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Materials/MaterialInterface.h"
+#include "Materials/Material.h"
 
 AVenturasCharacter::AVenturasCharacter()
 {
