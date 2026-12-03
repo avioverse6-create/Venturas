@@ -197,7 +197,9 @@ def main(source,out):
                 skin_blob+=struct.pack("<4B4f",*ids,*weights)
             adjusted=[ib@inv_mesh for ib in inv_bind]
             bind_blob=bytearray()
-            for m in adjusted:bind_blob+=struct.pack("<16f",*m.reshape(-1,order="C"))
+            for bone in range(64):
+                m=adjusted[bone] if bone<len(adjusted) else IDENTITY
+                bind_blob+=struct.pack("<16f",*m.reshape(-1,order="C"))
             part_id=len(all_parts)
             if part_id>=32:raise SystemExit("Humanoid has more than 32 mesh primitives")
             (out/f"part_{part_id}.bin").write_bytes(struct.pack("<I",len(indices))+vertices)
