@@ -1,6 +1,9 @@
 #include "VenturasCityBlockout.h"
 #include "Components/SceneComponent.h"
 #include "Components/HierarchicalInstancedStaticMeshComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "UObject/ConstructorHelpers.h"
 #include "Materials/MaterialInterface.h"
 
@@ -20,33 +23,67 @@ AVenturasCityBlockout::AVenturasCityBlockout()
         C->SetCollisionResponseToAllChannels(ECR_Block);
         return C;
     };
+
     Roads = MakeHISM(TEXT("RoadInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
     Sidewalks = MakeHISM(TEXT("SidewalkInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
-    Buildings = MakeHISM(TEXT("BuildingInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
+    Buildings = MakeHISM(TEXT("BrickBuildingInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
+    BuildingStone = MakeHISM(TEXT("StoneBuildingInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
+    BuildingStucco = MakeHISM(TEXT("StuccoBuildingInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
+    BuildingRoofs = MakeHISM(TEXT("HouseRoofInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
+    BuildingWindows = MakeHISM(TEXT("HouseWindowInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
     TreeTrunks = MakeHISM(TEXT("TreeTrunkInstances"), TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
     TreeCrowns = MakeHISM(TEXT("TreeCrownInstances"), TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     GrassPatches = MakeHISM(TEXT("GrassInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
+
     Roads->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Sidewalks->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     Buildings->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    BuildingStone->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    BuildingStucco->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    BuildingRoofs->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    BuildingWindows->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     TreeTrunks->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     TreeCrowns->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     GrassPatches->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
-    // Final materials are generated only from verified GamerX PNGs. Missing assets
-    // are intentionally left unassigned; no engine or third-party texture fallback.
-    auto ApplyGamerX = [](UHierarchicalInstancedStaticMeshComponent* Component,
-                          const TCHAR* MaterialPath) {
+    // All assigned materials are generated from individually verified SA archive PNGs.
+    auto ApplySAArchive = [](UHierarchicalInstancedStaticMeshComponent* Component,
+                             const TCHAR* MaterialPath) {
         if (!Component) return;
-        UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, MaterialPath);
-        if (Material) Component->SetMaterial(0, Material);
+        if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, MaterialPath))
+            Component->SetMaterial(0, Material);
     };
-    ApplyGamerX(Buildings, TEXT("/Game/Venturas/Materials/GamerX/M_GX_brickred.M_GX_brickred"));
-    ApplyGamerX(Sidewalks, TEXT("/Game/Venturas/Materials/GamerX/M_GX_concretenewb256.M_GX_concretenewb256"));
-    ApplyGamerX(GrassPatches, TEXT("/Game/Venturas/Materials/GamerX/M_GX_des_dirtgrassmixbmp.M_GX_des_dirtgrassmixbmp"));
-    ApplyGamerX(TreeTrunks, TEXT("/Game/Venturas/Materials/GamerX/M_GX_kbtree3_test.M_GX_kbtree3_test"));
-    ApplyGamerX(TreeCrowns, TEXT("/Game/Venturas/Materials/GamerX/M_GX_vegaspalm01_128.M_GX_vegaspalm01_128"));
+    ApplySAArchive(Roads, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirt2track.M_SA_des_dirt2track"));
+    ApplySAArchive(Sidewalks, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_comptwall23.M_SA_comptwall23"));
+    ApplySAArchive(Buildings, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_brickred.M_SA_brickred"));
+    ApplySAArchive(BuildingStone, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_sw_wallbrick_06.M_SA_sw_wallbrick_06"));
+    ApplySAArchive(BuildingStucco, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_venbuildwh_law2.M_SA_venbuildwh_law2"));
+    ApplySAArchive(BuildingRoofs, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_genroof02_128.M_SA_genroof02_128"));
+    ApplySAArchive(BuildingWindows, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_badhousewallb01_256.M_SA_badhousewallb01_256"));
+    ApplySAArchive(GrassPatches, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirtgrassmixbmp.M_SA_des_dirtgrassmixbmp"));
+
+    // Warm low-angle sun, subdued sky fill and amber horizon haze: evening scene preset.
+    EveningSun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("EveningSun"));
+    EveningSun->SetupAttachment(SceneRoot);
+    EveningSun->SetMobility(EComponentMobility::Movable);
+    EveningSun->SetRelativeRotation(FRotator(-8.0f, -35.0f, 0.0f));
+    EveningSun->SetLightColor(FLinearColor(1.0f, 0.57f, 0.34f));
+    EveningSun->SetIntensity(8.0f);
+
+    EveningSky = CreateDefaultSubobject<USkyLightComponent>(TEXT("EveningSky"));
+    EveningSky->SetupAttachment(SceneRoot);
+    EveningSky->SetMobility(EComponentMobility::Movable);
+    EveningSky->SetIntensity(0.38f);
+
+    EveningFog = CreateDefaultSubobject<UExponentialHeightFogComponent>(TEXT("EveningHaze"));
+    EveningFog->SetupAttachment(SceneRoot);
+    EveningFog->SetFogDensity(0.012f);
+    EveningFog->SetFogHeightFalloff(0.18f);
+    EveningFog->SetFogMaxOpacity(0.32f);
+    EveningFog->SetStartDistance(500.0f);
+    EveningFog->SetFogInscatteringColor(FLinearColor(0.62f, 0.31f, 0.20f));
 }
+
 void AVenturasCityBlockout::AddBox(UHierarchicalInstancedStaticMeshComponent* C,
                                    FVector Center, FVector Size, bool bCollision)
 {
@@ -54,51 +91,80 @@ void AVenturasCityBlockout::AddBox(UHierarchicalInstancedStaticMeshComponent* C,
     C->AddInstance(FTransform(FRotator::ZeroRotator, Center, Size / 100.0f));
     C->SetCollisionEnabled(bCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 }
+
+void AVenturasCityBlockout::AddBuilding(FVector Center, FVector Size, int32 FacadeStyle)
+{
+    UHierarchicalInstancedStaticMeshComponent* Facade =
+        FacadeStyle == 1 ? BuildingStone : (FacadeStyle == 2 ? BuildingStucco : Buildings);
+    AddBox(Facade, Center, Size, true);
+
+    // Flat roof cap receives its own roof-tile material.
+    AddBox(BuildingRoofs,
+           Center + FVector(0.0f, 0.0f, Size.Z * 0.5f + 9.0f),
+           FVector(Size.X + 28.0f, Size.Y + 28.0f, 18.0f), false);
+
+    // Two small street-facing window panels use the extracted house-window atlas.
+    const float WindowZ = Center.Z + Size.Z * 0.12f;
+    const float WindowX = Size.X * 0.22f;
+    const float FrontY = Center.Y - Size.Y * 0.5f - 8.0f;
+    AddBox(BuildingWindows, FVector(Center.X - WindowX, FrontY, WindowZ),
+           FVector(230.0f, 12.0f, 150.0f), false);
+    AddBox(BuildingWindows, FVector(Center.X + WindowX, FrontY, WindowZ),
+           FVector(230.0f, 12.0f, 150.0f), false);
+}
+
 void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
-    Roads->ClearInstances(); Sidewalks->ClearInstances(); Buildings->ClearInstances();
-    TreeTrunks->ClearInstances(); TreeCrowns->ClearInstances(); GrassPatches->ClearInstances();
+    Roads->ClearInstances();
+    Sidewalks->ClearInstances();
+    Buildings->ClearInstances();
+    BuildingStone->ClearInstances();
+    BuildingStucco->ClearInstances();
+    BuildingRoofs->ClearInstances();
+    BuildingWindows->ClearInstances();
+    TreeTrunks->ClearInstances();
+    TreeCrowns->ClearInstances();
+    GrassPatches->ClearInstances();
 
     // Unreal uses X/Y for the ground plane and Z for height.
     constexpr float Block = 2800.0f;
     constexpr int NX = 4, NY = 3;
     const float DistrictWidth = NX * Block;
     const float DistrictDepth = NY * Block;
+
     for (int X = 0; X <= NX; ++X) {
         const float PX = X * Block;
-        AddBox(Roads, FVector(PX, DistrictDepth * .5f, -9), FVector(820, DistrictDepth + 900, 18), false);
-        AddBox(Sidewalks, FVector(PX - 520, DistrictDepth * .5f, 12), FVector(220, DistrictDepth + 900, 24), true);
-        AddBox(Sidewalks, FVector(PX + 520, DistrictDepth * .5f, 12), FVector(220, DistrictDepth + 900, 24), true);
+        AddBox(Roads, FVector(PX, DistrictDepth * 0.5f, -9), FVector(820, DistrictDepth + 900, 18), false);
+        AddBox(Sidewalks, FVector(PX - 520, DistrictDepth * 0.5f, 12), FVector(220, DistrictDepth + 900, 24), true);
+        AddBox(Sidewalks, FVector(PX + 520, DistrictDepth * 0.5f, 12), FVector(220, DistrictDepth + 900, 24), true);
     }
     for (int Y = 0; Y <= NY; ++Y) {
         const float PY = Y * Block;
-        AddBox(Roads, FVector(DistrictWidth * .5f, PY, -9), FVector(DistrictWidth + 900, 820, 18), false);
-        AddBox(Sidewalks, FVector(DistrictWidth * .5f, PY - 520, 12), FVector(DistrictWidth + 900, 220, 24), true);
-        AddBox(Sidewalks, FVector(DistrictWidth * .5f, PY + 520, 12), FVector(DistrictWidth + 900, 220, 24), true);
+        AddBox(Roads, FVector(DistrictWidth * 0.5f, PY, -9), FVector(DistrictWidth + 900, 820, 18), false);
+        AddBox(Sidewalks, FVector(DistrictWidth * 0.5f, PY - 520, 12), FVector(DistrictWidth + 900, 220, 24), true);
+        AddBox(Sidewalks, FVector(DistrictWidth * 0.5f, PY + 520, 12), FVector(DistrictWidth + 900, 220, 24), true);
     }
-    for (int X = 0; X < NX; ++X) for (int Y = 0; Y < NY; ++Y) {
-        const FVector C(X * Block + Block * .5f, Y * Block + Block * .5f, 0);
-        const int Pattern = (X * 7 + Y * 11) % 4;
 
-        // A small plaza/yard occupies the center of every block. Building footprints
-        // vary per block so the district does not read as a repeated grid of cubes.
+    for (int X = 0; X < NX; ++X) for (int Y = 0; Y < NY; ++Y) {
+        const FVector C(X * Block + Block * 0.5f, Y * Block + Block * 0.5f, 0.0f);
+        const int Pattern = (X * 7 + Y * 11) % 4;
         AddBox(GrassPatches, C + FVector(0, 0, 7), FVector(920, 1120, 14), false);
+
         if (Pattern == 0) {
-            AddBox(Buildings, C + FVector(-620, -280, 390), FVector(900, 1180, 780), true);
-            AddBox(Buildings, C + FVector(520, 360, 610), FVector(760, 920, 1220), true);
-            AddBox(Buildings, C + FVector(40, 850, 260), FVector(1120, 420, 520), true);
+            AddBuilding(C + FVector(-620, -280, 390), FVector(900, 1180, 780), 0);
+            AddBuilding(C + FVector(520, 360, 610), FVector(760, 920, 1220), 1);
+            AddBuilding(C + FVector(40, 850, 260), FVector(1120, 420, 520), 2);
         } else if (Pattern == 1) {
-            AddBox(Buildings, C + FVector(-300, 120, 720), FVector(1780, 1480, 1440), true);
-            AddBox(Buildings, C + FVector(780, -760, 260), FVector(520, 520, 520), true);
+            AddBuilding(C + FVector(-300, 120, 720), FVector(1780, 1480, 1440), 2);
+            AddBuilding(C + FVector(780, -760, 260), FVector(520, 520, 520), 0);
         } else if (Pattern == 2) {
-            AddBox(Buildings, C + FVector(-650, 420, 330), FVector(820, 980, 660), true);
-            AddBox(Buildings, C + FVector(520, -360, 470), FVector(920, 760, 940), true);
+            AddBuilding(C + FVector(-650, 420, 330), FVector(820, 980, 660), 1);
+            AddBuilding(C + FVector(520, -360, 470), FVector(920, 760, 940), 0);
         } else {
-            AddBox(Buildings, C + FVector(0, -180, 520), FVector(1380, 1560, 1040), true);
+            AddBuilding(C + FVector(0, -180, 520), FVector(1380, 1560, 1040), 2);
         }
 
-        // Two trees and a narrow planted strip give each block a readable edge.
         AddBox(GrassPatches, C + FVector(-1050, 0, 6), FVector(180, 1780, 12), false);
         for (int Tree = 0; Tree < 2; ++Tree) {
             const float TX = Tree == 0 ? 1050.0f : -1050.0f;
