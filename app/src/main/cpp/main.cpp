@@ -31,7 +31,7 @@ struct Vertex { float x,y,z,w,u,v; };
 struct Renderer {
  EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
  AAssetManager* assets=nullptr; int width=0,height=0;
- GLuint program=0,vao=0,vbo=0,worldVbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1;
+ GLuint program=0,vao=0,vbo=0,worldVbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1;
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud;
@@ -117,6 +117,8 @@ bool init(Renderer&r,ANativeWindow*window){
  r.city.generateMediumDistrict();
  int loaded=0;for(size_t i=0;i<r.textures.size();++i)if(loadTexture(r,i))++loaded;
  loadSkyTexture(r);loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
+ for(int id=0;id<=18;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
+ for(int id=22;id<=48;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
  LOGE("SA-MP texture count loaded: %d/13",loaded);
  return true;
 }
@@ -336,14 +338,19 @@ void render(Renderer&r){
  drawHud(hudv,0.18f,0.48f,0.88f,0.96f);
  // Five inactive wanted stars until wanted-level gameplay is wired.
  hudv.clear();
- for(int k=0;k<5;++k){float sx=0.695f+k*.050f,sy=0.725f;
+ for(int k=0;k<5;++k){if(k>=std::clamp(r.hud.wantedLevel,0,5))continue;float sx=0.695f+k*.050f,sy=0.725f;
   for(int q=0;q<10;++q){float a0=q*0.6283185f,a1=(q+1)*0.6283185f;
    hudv.push_back({sx,sy,0,1,0,0});hudv.push_back({sx+std::cos(a0)*.014f,sy+std::sin(a0)*.014f,0,1,0,0});hudv.push_back({sx+std::cos(a1)*.014f,sy+std::sin(a1)*.014f,0,1,0,0});
   }
  }
  drawHud(hudv,0.32f,0.34f,0.38f,0.95f);
  // Original GTA SA fist icon is used for the unarmed weapon slot.
- drawHudSprite(r.hudFistTexture,0.625f,0.815f,0.690f,0.925f);
+ const int weaponId=std::clamp(r.hud.weaponId,0,48);
+ drawHudSprite(r.weaponTextures[weaponId]?r.weaponTextures[weaponId]:r.hudFistTexture,0.625f,0.815f,0.690f,0.925f);
+ // Ammo counter under the weapon icon.
+ hudv.clear();int ammo=std::max(0,r.hud.ammo);int ammoDigits=0,ammoTmp=ammo;do{++ammoDigits;ammoTmp/=10;}while(ammoTmp>0&&ammoDigits<4);
+ float ax=0.683f;for(int k=0;k<ammoDigits;++k){int d=ammo%10;ammo/=10;ax-=0.018f;digit(hudv,d,ax,0.785f,0.014f,0.034f);}
+ drawHud(hudv,1.0f,1.0f,1.0f,0.95f);
  // Radar disc, north marker and the district's street grid.
  drawHudSprite(r.hudRadarTexture,-0.985f,-0.985f,-0.665f,-0.485f);
  hudv.clear();
