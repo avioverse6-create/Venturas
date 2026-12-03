@@ -48,9 +48,9 @@ for row in rows:
     slot = row.get("material_slot", "").strip().lower()
     if slot == "building_window_atlas":
         tiling = 1.0
-    elif slot == "building_roof":
-        tiling = 2.0
-    elif slot in ("building_wall", "building_concrete", "roof", "terrain_ground", "terrain_grass"):
+    elif slot in ("building_roof", "tree_foliage"):
+        tiling = 1.0
+    elif slot in ("building_wall", "building_concrete", "roof", "terrain_ground", "terrain_grass", "tree_bark"):
         tiling = 3.0
     elif slot == "road_surface":
         tiling = 5.0
@@ -67,7 +67,18 @@ for row in rows:
     unreal.MaterialEditingLibrary.connect_material_property(
         sample, "RGB", unreal.MaterialProperty.MP_BASE_COLOR
     )
-    material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+
+    if slot == "tree_foliage":
+        # Preserve the source TXD alpha channel for cutout leaves.
+        material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_MASKED)
+        material.set_editor_property("two_sided", True)
+        material.set_editor_property("opacity_mask_clip_value", 0.32)
+        unreal.MaterialEditingLibrary.connect_material_property(
+            sample, "A", unreal.MaterialProperty.MP_OPACITY_MASK
+        )
+    else:
+        material.set_editor_property("blend_mode", unreal.BlendMode.BLEND_OPAQUE)
+        material.set_editor_property("two_sided", slot == "tree_bark")
     unreal.MaterialEditingLibrary.recompile_material(material)
     unreal.EditorAssetLibrary.save_loaded_asset(material)
     created.append((name, slot, material_path))
