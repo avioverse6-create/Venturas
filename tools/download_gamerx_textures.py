@@ -16,7 +16,7 @@ import re
 import sys
 import time
 from html.parser import HTMLParser
-from urllib.parse import urljoin, urlparse, unquote, urlencode
+from urllib.parse import urljoin, urlparse, unquote, urlencode, parse_qsl, urlunparse
 from urllib.request import Request, urlopen
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -62,6 +62,13 @@ def discover_pngs(page_url, texture_name):
     matches = []
     for href, hint in parser.links:
         absolute = urljoin(page_url, href)
+        parsed = urlparse(absolute)
+        # Match GamerX's Download PNG URL parameter order exactly.
+        if parsed.path.endswith("/texture.png"):
+            params = dict(parse_qsl(parsed.query, keep_blank_values=True))
+            if "tex" in params and "txd" in params:
+                query = urlencode([("tex", params["tex"]), ("txd", params["txd"])])
+                absolute = urlunparse(parsed._replace(query=query))
         parsed = urlparse(absolute)
         filename = unquote(os.path.basename(parsed.path))
         if not filename.lower().endswith(".png"):
