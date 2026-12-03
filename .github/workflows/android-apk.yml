@@ -7,6 +7,20 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Inventory VCS2OMP object placements (metadata only)
+        run: |
+          curl -fL --retry 3 "https://raw.githubusercontent.com/spicybung/VCS2OMP/omp/filterscripts/VCS2OMP.pwn" -o "$RUNNER_TEMP/VCS2OMP.pwn"
+          python3 tools/import_vcs2omp.py "$RUNNER_TEMP/VCS2OMP.pwn" --output "$RUNNER_TEMP/vcs2omp-placement-inventory.csv"
+          python3 - <<'PY'
+          import csv, os
+          path = os.path.join(os.environ["RUNNER_TEMP"], "vcs2omp-placement-inventory.csv")
+          with open(path, newline="") as stream:
+              rows = list(csv.DictReader(stream))
+          if len(rows) < 1000:
+              raise SystemExit(f"Unexpectedly small VCS2OMP placement inventory: {len(rows)}")
+          models = {row["model_id"] for row in rows}
+          print(f"Validated {len(rows)} object placements across {len(models)} model IDs")
+          PY
       - name: Configure Git for SHA-256 repository
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
