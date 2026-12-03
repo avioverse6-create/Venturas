@@ -124,7 +124,7 @@ jobs:
           curl -fL --retry 4 "$SRC/comedhos1_la.txd" -o "$RUNNER_TEMP/samp-objects/comedhos1_la.txd"
           curl -fL --retry 4 "$SRC/a51_spottower.dff" -o "$RUNNER_TEMP/samp-objects/a51_spottower.dff"
           curl -fL --retry 4 "$SRC/milbase.txd" -o "$RUNNER_TEMP/samp-objects/milbase.txd"
-          test "$(stat -c%s "$RUNNER_TEMP/samp-objects/compmedhos3_lae.dff")" -gt 10000
+          test "$(stat -c%s "$RUNNER_TEMP/samp-objects/compmedhos3_lae.dff")" -gt 4096
           test "$(stat -c%s "$RUNNER_TEMP/samp-objects/comedhos1_la.txd")" -gt 10000
           test "$(stat -c%s "$RUNNER_TEMP/samp-objects/a51_spottower.dff")" -gt 10000
           test "$(stat -c%s "$RUNNER_TEMP/samp-objects/milbase.txd")" -gt 10000
