@@ -68,6 +68,12 @@ jobs:
           from pathlib import Path
           import json, struct
           root = Path("app/src/main/assets/cj")
+          transform = root / "model_transform.bin"
+          if not transform.is_file() or transform.stat().st_size != 16:
+              raise SystemExit("Missing post-skin CJ normalization metadata")
+          scale, cx, low, cz = struct.unpack("<4f", transform.read_bytes())
+          if not (0.0 < scale < 100.0) or not all(__import__("math").isfinite(v) for v in (scale,cx,low,cz)):
+              raise SystemExit("Invalid post-skin CJ normalization metadata")
           skeleton = json.loads((root / "skeleton.json").read_text())
           if not skeleton.get("bone_count") or len(skeleton.get("bones", [])) != skeleton["bone_count"]:
               raise SystemExit("CJ skeleton metadata is incomplete")
