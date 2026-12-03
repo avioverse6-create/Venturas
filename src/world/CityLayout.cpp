@@ -86,9 +86,9 @@ void CityLayout::generateMediumDistrict(){
  }
  // Distant irregular mountain ranges around the playable district. Geometry is
  // generated as a height field by the renderer, not as billboard circles.
- elements_.push_back({CityElementType::Mountain,{-92,0,42},{170,48,100},"des_dirt2blend"});
- elements_.push_back({CityElementType::Mountain,{190,0,42},{170,58,112},"des_dirt2blend"});
- elements_.push_back({CityElementType::Mountain,{42,0,-94},{180,54,104},"des_dirt2blend"});
- elements_.push_back({CityElementType::Mountain,{42,0,178},{190,62,112},"des_dirt2blend"});
+ elements_.push_back({CityElementType::Mountain,{-92,0,42},{170,48,100},"des_rocky1"});
+ elements_.push_back({CityElementType::Mountain,{190,0,42},{170,58,112},"des_rocky1"});
+ elements_.push_back({CityElementType::Mountain,{42,0,-94},{180,54,104},"des_rocky1"});
+ elements_.push_back({CityElementType::Mountain,{42,0,178},{190,62,112},"des_rocky1"});
 }
 }
