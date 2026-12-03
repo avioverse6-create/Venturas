@@ -336,11 +336,10 @@ bool loadVcs2ompWorld(Renderer&r){
  if(readAsset(r.assets,"world/collisions.bin",collisionData)&&collisionData.size()>=4){
   uint32_t count=0;std::memcpy(&count,collisionData.data(),4);
   if(count<=100000&&collisionData.size()==4ull+static_cast<uint64_t>(count)*6ull*sizeof(float)){
-   const float*values=reinterpret_cast<const float*>(collisionData.data()+4);
    for(uint32_t i=0;i<count;++i){
-    const float*x=values+i*6;
-    if(!std::all_of(x,x+6,[](float v){return std::isfinite(v);}))continue;
-    r.city.addCollisionObstacle({{x[0],x[1],x[2]},{x[3],x[4],x[5]}});
+    float box[6]{};std::memcpy(box,collisionData.data()+4+static_cast<size_t>(i)*sizeof(box),sizeof(box));
+    if(!std::all_of(box,box+6,[](float v){return std::isfinite(v);}))continue;
+    r.city.addCollisionObstacle({{box[0],box[1],box[2]},{box[3],box[4],box[5]}});
    }
    LOGE("Loaded %u VCS2OMP collision bounds",count);
   }else LOGE("Invalid VCS2OMP collision stream");
