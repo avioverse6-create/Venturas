@@ -34,6 +34,12 @@ private:
     UPROPERTY()
     class UHierarchicalInstancedStaticMeshComponent* GrassPatches;
     UPROPERTY()
+    class UHierarchicalInstancedStaticMeshComponent* GroundBlend;
+    UPROPERTY()
+    class UHierarchicalInstancedStaticMeshComponent* GroundGrassAlt;
+    UPROPERTY()
+    class UHierarchicalInstancedStaticMeshComponent* PalmTrunks;
+    UPROPERTY()
     class UDirectionalLightComponent* EveningSun;
     UPROPERTY()
     class USkyLightComponent* EveningSky;
