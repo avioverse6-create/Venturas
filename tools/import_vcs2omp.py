@@ -66,7 +66,7 @@ def iter_calls(source: str, names):
 
 def number(value: str) -> float:
     value=value.strip()
-    if not re.fullmatch(r"[+-]?(?:\\d+(?:\\.\\d*)?|\\.\\d+)(?:[eE][+-]?\\d+)?",value):
+    if not re.fullmatch(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?",value):
         raise ValueError(value)
     return float(value)
 
