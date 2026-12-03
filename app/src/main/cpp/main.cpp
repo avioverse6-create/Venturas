@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cstdio>
 #include <utility>
+#include <cstring>
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "Venturas", __VA_ARGS__)
 namespace {
@@ -30,11 +31,12 @@ float dot(V3 a,V3 b){return a.x*b.x+a.y*b.y+a.z*b.z;}
 V3 cross(V3 a,V3 b){return{a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
 V3 norm(V3 a){float l=std::sqrt(std::max(0.000001f,dot(a,a)));return mul(a,1.0f/l);}
 struct Vertex { float x,y,z,w,u,v; };
-struct ModelPart { GLuint vbo=0,texture=0,skinVbo=0; GLsizei count=0; };
+struct ModelPart { GLuint vbo=0,texture=0,skinVbo=0; GLsizei count=0; std::array<float,64*16> inverseBind{}; };
+struct AnimationClip { std::string name; float duration=0; uint32_t frameCount=0; std::vector<float> matrices; };
 struct Renderer {
  EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
  AAssetManager* assets=nullptr; int width=0,height=0;
- GLuint program=0,vao=0,vbo=0,worldVbo=0,boneUbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::vector<ModelPart> cjParts; bool cjModelLoaded=false,cjSkinDataLoaded=false; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1,hudClipLoc=-1,hudClipCenterLoc=-1,hudClipRadiusLoc=-1,hudClipAspectLoc=-1,modelTransformLoc=-1,modelPositionLoc=-1,modelYawLoc=-1;
+ GLuint program=0,vao=0,vbo=0,worldVbo=0,boneUbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::vector<ModelPart> cjParts; std::vector<AnimationClip> cjAnimations; bool cjModelLoaded=false,cjSkinDataLoaded=false,cjAnimationsLoaded=false; double animationClock=0.0; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1,hudClipLoc=-1,hudClipCenterLoc=-1,hudClipRadiusLoc=-1,hudClipAspectLoc=-1,modelTransformLoc=-1,modelPositionLoc=-1,modelYawLoc=-1;
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud; ANativeActivity* activity=nullptr; double footstepTimer=0.0;
@@ -100,6 +102,55 @@ bool loadHudSprite(Renderer&r,const char*path,GLuint&texture){
  glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
  stbi_image_free(pixels);LOGE("Loaded original GTA HUD sprite %s (%dx%d)",path,w,h);return true;
 }
+bool readAsset(AAssetManager* manager,const char* path,std::vector<unsigned char>& out){
+ AAsset*a=AAssetManager_open(manager,path,AASSET_MODE_BUFFER);if(!a)return false;
+ const off_t len=AAsset_getLength(a);if(len<=0){AAsset_close(a);return false;}
+ out.resize(static_cast<size_t>(len));const int got=AAsset_read(a,out.data(),out.size());AAsset_close(a);
+ return got==static_cast<int>(out.size());
+}
+bool loadCJAnimations(Renderer&r){
+ std::vector<unsigned char> data;if(!readAsset(r.assets,"animations/ped.bin",data)||data.size()<12){LOGE("Missing baked GTA SA pedestrian animation data");return false;}
+ const unsigned char*p=data.data();if(std::memcmp(p,"VAN1",4)!=0)return false;p+=4;
+ auto u32=[&](){uint32_t v;std::memcpy(&v,p,4);p+=4;return v;};
+ auto f32=[&](){float v;std::memcpy(&v,p,4);p+=4;return v;};
+ const uint32_t fps=u32(),clipCount=u32();if(fps==0||fps>120||clipCount==0||clipCount>16)return false;
+ constexpr size_t frameBytes=64u*16u*sizeof(float);
+ for(uint32_t ci=0;ci<clipCount;++ci){
+  if(static_cast<size_t>(data.data()+data.size()-p)<40)return false;
+  char name[33]{};std::memcpy(name,p,32);p+=32;AnimationClip clip;clip.name=name;clip.duration=f32();clip.frameCount=u32();
+  if(!std::isfinite(clip.duration)||clip.duration<=0||clip.frameCount<2||clip.frameCount>10000)return false;
+  const size_t bytes=static_cast<size_t>(clip.frameCount)*frameBytes;
+  if(bytes>static_cast<size_t>(data.data()+data.size()-p))return false;
+  clip.matrices.resize(static_cast<size_t>(clip.frameCount)*64u*16u);
+  std::memcpy(clip.matrices.data(),p,bytes);p+=bytes;r.cjAnimations.push_back(std::move(clip));
+ }
+ r.cjAnimationsLoaded=!r.cjAnimations.empty();LOGE("Loaded %zu baked GTA SA animation clips at %u FPS",r.cjAnimations.size(),fps);return r.cjAnimationsLoaded;
+}
+void multiplyColumnMajor(const float*a,const float*b,float*out){
+ for(int col=0;col<4;++col)for(int row=0;row<4;++row){float v=0;for(int k=0;k<4;++k)v+=a[k*4+row]*b[col*4+k];out[col*4+row]=v;}
+}
+const AnimationClip* chooseCJClip(const Renderer&r){
+ const char* wanted=r.player.animation==PlayerAnimation::Run?"RUN_player":(r.player.animation==PlayerAnimation::Walk?"WALK_player":"IDLE_STANCE");
+ for(const auto&clip:r.cjAnimations)if(clip.name==wanted)return &clip;
+ return r.cjAnimations.empty()?nullptr:&r.cjAnimations.front();
+}
+void uploadCJPalette(Renderer&r,const ModelPart&part,const AnimationClip*clip){
+ std::array<float,64*16> palette{};
+ if(!clip||clip->frameCount<2){for(int i=0;i<64;++i){palette[i*16]=palette[i*16+5]=palette[i*16+10]=palette[i*16+15]=1.0f;}}
+ else{
+  const float t=std::fmod(static_cast<float>(r.animationClock),clip->duration);
+  const float frame=t*30.0f;const uint32_t a=std::min(static_cast<uint32_t>(frame),clip->frameCount-1);
+  const uint32_t b=(a+1)%clip->frameCount;const float blend=frame-std::floor(frame);
+  const size_t baseA=static_cast<size_t>(a)*64u*16u,baseB=static_cast<size_t>(b)*64u*16u;
+  for(int bone=0;bone<64;++bone){
+   float global[16],inverse[16],skin[16];
+   for(int k=0;k<16;++k){const size_t index=static_cast<size_t>(bone)*16u+k;global[k]=clip->matrices[baseA+index]+(clip->matrices[baseB+index]-clip->matrices[baseA+index])*blend;inverse[k]=part.inverseBind[index];}
+   multiplyColumnMajor(global,inverse,skin);
+   std::copy(skin,skin+16,palette.begin()+bone*16);
+  }
+ }
+ glBindBuffer(GL_UNIFORM_BUFFER,r.boneUbo);glBufferSubData(GL_UNIFORM_BUFFER,0,sizeof(palette),palette.data());glBindBufferBase(GL_UNIFORM_BUFFER,0,r.boneUbo);
+}
 bool loadCJParts(Renderer&r){
  bool complete=true;
  for(int i=0;i<32;++i){
@@ -114,6 +165,10 @@ bool loadCJParts(Renderer&r){
   if(ta){off_t tl=AAsset_getLength(ta);std::vector<unsigned char>tb(static_cast<size_t>(tl));int tg=AAsset_read(ta,tb.data(),tb.size());AAsset_close(ta);int w=0,h=0,n=0;unsigned char*p=tg>0?stbi_load_from_memory(tb.data(),tg,&w,&h,&n,4):nullptr;
    if(p){glGenTextures(1,&part.texture);glBindTexture(GL_TEXTURE_2D,part.texture);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,p);glGenerateMipmap(GL_TEXTURE_2D);stbi_image_free(p);}
   }
+  char bp[72];std::snprintf(bp,sizeof(bp),"cj/part_%d.bind.bin",i);
+  std::vector<unsigned char> bindBytes;if(!readAsset(r.assets,bp,bindBytes)||bindBytes.size()!=64u*16u*sizeof(float)){if(part.texture)glDeleteTextures(1,&part.texture);glDeleteBuffers(1,&part.vbo);complete=false;LOGE("Missing/invalid CJ inverse bind matrices: %s",bp);break;}
+  const float*rawBind=reinterpret_cast<const float*>(bindBytes.data());
+  for(int bone=0;bone<64;++bone)for(int row=0;row<4;++row)for(int col=0;col<4;++col)part.inverseBind[bone*16+col*4+row]=rawBind[bone*16+row*4+col];
   char sp[72];std::snprintf(sp,sizeof(sp),"cj/part_%d.skin.bin",i);
   AAsset*sa=AAssetManager_open(r.assets,sp,AASSET_MODE_BUFFER);
   if(!sa){if(part.texture)glDeleteTextures(1,&part.texture);glDeleteBuffers(1,&part.vbo);LOGE("Missing CJ skin weights: %s",sp);complete=false;break;}
@@ -146,7 +201,7 @@ bool init(Renderer&r,ANativeWindow*window){
  glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  r.city.generateMediumDistrict();
  int loaded=0;for(size_t i=0;i<r.textures.size();++i)if(loadTexture(r,i))++loaded;
- loadSkyTexture(r);loadCJParts(r);loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
+ loadSkyTexture(r);loadCJParts(r);loadCJAnimations(r);loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
  for(int id=0;id<=18;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
  for(int id=22;id<=48;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
  LOGE("SA-MP texture count loaded: %d/13",loaded);
@@ -317,6 +372,7 @@ void render(Renderer&r){
  const float moveC=std::cos(r.cameraYaw),moveS=std::sin(r.cameraYaw);
  JoystickInput move{r.joyX*moveC+r.joyY*moveS,-r.joyX*moveS+r.joyY*moveC,r.sprint};
  r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());
+ r.animationClock+=dt;
  const bool playerMoving=r.player.animation!=PlayerAnimation::IdleLook;
  if(playerMoving){r.footstepTimer+=dt;if(r.footstepTimer>=0.43){r.footstepTimer=0.0;if(r.activity&&r.activity->vm){JavaVM*vm=r.activity->vm;JNIEnv*env=nullptr;bool attached=false;jint state=vm->GetEnv(reinterpret_cast<void**>(&env),JNI_VERSION_1_6);if(state==JNI_EDETACHED&&vm->AttachCurrentThread(&env,nullptr)==JNI_OK)attached=true;if(env){jclass cls=env->GetObjectClass(r.activity->clazz);if(cls){jmethodID method=env->GetMethodID(cls,"playFootstep","(Z)V");if(method)env->CallVoidMethod(r.activity->clazz,method,JNI_FALSE);env->DeleteLocalRef(cls);}if(env->ExceptionCheck())env->ExceptionClear();}if(attached)vm->DetachCurrentThread();}}}else r.footstepTimer=0.0;
  r.hud.health=std::clamp(r.player.health,0.0f,100.0f);
@@ -352,7 +408,7 @@ void render(Renderer&r){
   glUniform3f(r.modelPositionLoc,r.player.position.x,0.02f,r.player.position.z);
   glUniform1f(r.modelYawLoc,r.player.yawRadians);
   glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
-  glUniform1i(glGetUniformLocation(r.program,"useSkinning"),1);for(const auto& part : r.cjParts){bindVertexBuffer(r,part.vbo);glBindBuffer(GL_ARRAY_BUFFER,part.skinVbo);glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,GL_FALSE,20,nullptr);glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,20,reinterpret_cast<void*>(4));glUniform1i(r.useTexLoc,part.texture?1:0);if(part.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.texture);}glDrawArrays(GL_TRIANGLES,0,part.count);}glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);
+  const AnimationClip* activeClip=r.cjAnimationsLoaded?chooseCJClip(r):nullptr;uploadCJPalette(r,r.cjParts.front(),nullptr);glUniform1i(glGetUniformLocation(r.program,"useSkinning"),1);for(const auto& part : r.cjParts){if(activeClip)uploadCJPalette(r,part,activeClip);bindVertexBuffer(r,part.vbo);glBindBuffer(GL_ARRAY_BUFFER,part.skinVbo);glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,GL_FALSE,20,nullptr);glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,20,reinterpret_cast<void*>(4));glUniform1i(r.useTexLoc,part.texture?1:0);if(part.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.texture);}glDrawArrays(GL_TRIANGLES,0,part.count);}glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);
   glUniform1i(r.modelTransformLoc,0);glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
  }
  // No substitute humanoid is rendered when the imported GTA model is unavailable.
