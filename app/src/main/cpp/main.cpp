@@ -348,6 +348,14 @@ void render(Renderer&r){
  glEnable(GL_DEPTH_TEST);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);glUniform1i(r.screenSpaceLoc,0);
  if(r.worldVbo){bindVertexBuffer(r,r.worldVbo);for(size_t i=0;i<r.worldCount.size();++i)if(r.worldCount[i]>0&&r.textureReady[i]){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glDrawArrays(GL_TRIANGLES,r.worldFirst[i],r.worldCount[i]);}}
  glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
+ if(r.cjModelLoaded){
+  glUniform1i(r.modelTransformLoc,1);
+  glUniform3f(r.modelPositionLoc,r.player.position.x,0.02f,r.player.position.z);
+  glUniform1f(r.modelYawLoc,r.player.yawRadians);
+  glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
+  for(const auto& part : r.cjParts){bindVertexBuffer(r,part.vbo);glUniform1i(r.useTexLoc,part.texture?1:0);if(part.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.texture);}glDrawArrays(GL_TRIANGLES,0,part.count);}
+  glUniform1i(r.modelTransformLoc,0);glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
+ }else{
  auto drawPlayerPart=[&](const std::vector<Vertex>&part,float cr,float cg,float cb){
   if(part.empty())return;glUniform4f(r.colorLoc,cr,cg,cb,1.0f);
   glBufferData(GL_ARRAY_BUFFER,part.size()*sizeof(Vertex),part.data(),GL_DYNAMIC_DRAW);
