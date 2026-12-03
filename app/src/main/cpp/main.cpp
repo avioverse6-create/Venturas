@@ -326,17 +326,22 @@ void render(Renderer&r){
  int cash=std::max(0,r.hud.dollars),digits=0;int tmp=cash;do{++digits;tmp/=10;}while(tmp>0&&digits<8);
  float dx=0.948f;
  for(int k=0;k<digits;++k){int d=cash%10;cash/=10;dx-=0.026f;digit(hudv,d,dx,0.852f,0.020f,0.050f);}
- addRect(hudv,0.675f,0.790f,0.965f,0.817f);addRect(hudv,0.680f,0.795f,0.960f,0.812f);
+ drawHud(hudv,0.35f,1.0f,0.42f,1.0f);
+ // Health and armour have the original GTA status colours.
+ hudv.clear();addRect(hudv,0.675f,0.790f,0.965f,0.817f);addRect(hudv,0.680f,0.795f,0.960f,0.812f);
  addRect(hudv,0.680f,0.795f,0.680f+0.280f*(r.hud.health/100.0f),0.812f);
- addRect(hudv,0.675f,0.755f,0.965f,0.782f);addRect(hudv,0.680f,0.760f,0.960f,0.777f);
+ drawHud(hudv,0.12f,0.82f,0.20f,0.96f);
+ hudv.clear();addRect(hudv,0.675f,0.755f,0.965f,0.782f);addRect(hudv,0.680f,0.760f,0.960f,0.777f);
  addRect(hudv,0.680f,0.760f,0.680f+0.280f*(r.hud.armour/100.0f),0.777f);
- // Five wanted-level positions; currently neutral, ready for wanted-state wiring.
+ drawHud(hudv,0.18f,0.48f,0.88f,0.96f);
+ // Five inactive wanted stars until wanted-level gameplay is wired.
+ hudv.clear();
  for(int k=0;k<5;++k){float sx=0.695f+k*.050f,sy=0.725f;
   for(int q=0;q<10;++q){float a0=q*0.6283185f,a1=(q+1)*0.6283185f;
    hudv.push_back({sx,sy,0,1,0,0});hudv.push_back({sx+std::cos(a0)*.014f,sy+std::sin(a0)*.014f,0,1,0,0});hudv.push_back({sx+std::cos(a1)*.014f,sy+std::sin(a1)*.014f,0,1,0,0});
   }
  }
- drawHud(hudv,0.92f,0.78f,0.24f,0.95f);
+ drawHud(hudv,0.32f,0.34f,0.38f,0.95f);
  // Original GTA SA fist icon is used for the unarmed weapon slot.
  drawHudSprite(r.hudFistTexture,0.625f,0.815f,0.690f,0.925f);
  // Radar disc, north marker and the district's street grid.
