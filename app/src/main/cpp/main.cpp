@@ -264,6 +264,9 @@ void render(Renderer&r){
  const float moveC=std::cos(r.cameraYaw),moveS=std::sin(r.cameraYaw);
  JoystickInput move{r.joyX*moveC+r.joyY*moveS,-r.joyX*moveS+r.joyY*moveC,r.sprint};
  r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());
+ r.hud.health=std::clamp(r.player.health,0.0f,100.0f);
+ r.hud.armour=std::clamp(r.player.armour,0.0f,100.0f);
+ r.hud.dollars=r.player.dollars;
  // Close third-person camera, always anchored to the player and rotated by right-side touch.
  const float cy=std::cos(r.cameraYaw), sy=std::sin(r.cameraYaw);
  V3 target{r.player.position.x,1.25f,r.player.position.z};
@@ -337,6 +340,20 @@ void render(Renderer&r){
  hudv.clear();addRect(hudv,0.675f,0.755f,0.965f,0.782f);addRect(hudv,0.680f,0.760f,0.960f,0.777f);
  addRect(hudv,0.680f,0.760f,0.680f+0.280f*(r.hud.armour/100.0f),0.777f);
  drawHud(hudv,0.18f,0.48f,0.88f,0.96f);
+ // SA-MP-style secondary status meters: sprint and underwater breath.
+ hudv.clear();
+ addRect(hudv,-0.965f,-0.455f,-0.685f,-0.432f);addRect(hudv,-0.960f,-0.450f,-0.690f,-0.437f);
+ addRect(hudv,-0.960f,-0.450f,-0.960f+0.270f*(std::clamp(r.hud.sprint,0.0f,100.0f)/100.0f),-0.437f);
+ drawHud(hudv,0.86f,0.78f,0.24f,0.95f);
+ hudv.clear();
+ addRect(hudv,-0.965f,-0.485f,-0.685f,-0.462f);addRect(hudv,-0.960f,-0.480f,-0.690f,-0.467f);
+ addRect(hudv,-0.960f,-0.480f,-0.960f+0.270f*(std::clamp(r.hud.breath,0.0f,100.0f)/100.0f),-0.467f);
+ drawHud(hudv,0.20f,0.68f,0.92f,0.95f);
+ if(r.hud.inVehicle){
+  hudv.clear();addRect(hudv,0.665f,0.705f,0.965f,0.732f);addRect(hudv,0.670f,0.710f,0.960f,0.727f);
+  addRect(hudv,0.670f,0.710f,0.670f+0.290f*(std::clamp(r.hud.vehicleHealth,0.0f,1000.0f)/1000.0f),0.727f);
+  drawHud(hudv,0.92f,0.72f,0.16f,0.96f);
+ }
  // Five inactive wanted stars until wanted-level gameplay is wired.
  hudv.clear();
  for(int k=0;k<5;++k){if(k>=std::clamp(r.hud.wantedLevel,0,5))continue;float sx=0.695f+k*.050f,sy=0.725f;
