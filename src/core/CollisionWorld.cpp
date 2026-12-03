@@ -1,13 +1,36 @@
 #include "CollisionWorld.h"
 #include <algorithm>
+#include <cmath>
 namespace venturas {
-void CollisionWorld::addObstacle(Aabb b){obstacles_.push_back(b);}
+void CollisionWorld::addObstacle(Aabb b){
+ if(b.min.x>b.max.x)std::swap(b.min.x,b.max.x);
+ if(b.min.y>b.max.y)std::swap(b.min.y,b.max.y);
+ if(b.min.z>b.max.z)std::swap(b.min.z,b.max.z);
+ const std::size_t index=obstacles_.size();obstacles_.push_back(b);queryMarks_.push_back(0);
+ const int minX=static_cast<int>(std::floor(b.min.x/kCellSize)),maxX=static_cast<int>(std::floor(b.max.x/kCellSize));
+ const int minZ=static_cast<int>(std::floor(b.min.z/kCellSize)),maxZ=static_cast<int>(std::floor(b.max.z/kCellSize));
+ const int64_t cellCount=static_cast<int64_t>(maxX-minX+1)*(maxZ-minZ+1);
+ if(cellCount>256){largeObstacles_.push_back(index);return;}
+ for(int x=minX;x<=maxX;++x)for(int z=minZ;z<=maxZ;++z)cells_[cellKey(x,z)].push_back(index);
+}
 bool CollisionWorld::overlaps(const Vec3&p,float r)const{
- for(const auto&b:obstacles_){
-  float x=std::clamp(p.x,b.min.x,b.max.x),z=std::clamp(p.z,b.min.z,b.max.z);
-  float dx=p.x-x,dz=p.z-z;
-  if(dx*dx+dz*dz<r*r&&p.y>=b.min.y-r&&p.y<=b.max.y+r)return true;
- }return false;
+ if(++queryGeneration_==0){std::fill(queryMarks_.begin(),queryMarks_.end(),0);queryGeneration_=1;}
+ auto test=[&](std::size_t index){
+  if(queryMarks_[index]==queryGeneration_)return false;
+  queryMarks_[index]=queryGeneration_;
+  const auto&b=obstacles_[index];
+  const float x=std::clamp(p.x,b.min.x,b.max.x),z=std::clamp(p.z,b.min.z,b.max.z);
+  const float dx=p.x-x,dz=p.z-z;
+  return dx*dx+dz*dz<r*r&&p.y>=b.min.y-r&&p.y<=b.max.y+r;
+ };
+ for(std::size_t index:largeObstacles_)if(test(index))return true;
+ const int minX=static_cast<int>(std::floor((p.x-r)/kCellSize)),maxX=static_cast<int>(std::floor((p.x+r)/kCellSize));
+ const int minZ=static_cast<int>(std::floor((p.z-r)/kCellSize)),maxZ=static_cast<int>(std::floor((p.z+r)/kCellSize));
+ for(int x=minX;x<=maxX;++x)for(int z=minZ;z<=maxZ;++z){
+  auto found=cells_.find(cellKey(x,z));if(found==cells_.end())continue;
+  for(std::size_t index:found->second)if(test(index))return true;
+ }
+ return false;
 }
 Vec3 CollisionWorld::moveWithCollision(Vec3 p,Vec3 d,float r)const{
  Vec3 q=p;q.x+=d.x;if(overlaps(q,r))q.x=p.x;
