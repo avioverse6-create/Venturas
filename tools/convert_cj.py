@@ -156,7 +156,9 @@ def main(root: Path, out: Path) -> None:
         f"Source archive: Default Cutscene and Ped CJ Model\nSource page: https://www.gtainside.com/sanandreas/skins/188366-default-cutscene-and-ped-cj-model/\nDFF: {dff_path.name}\nTXD: {txd_path.name}\n"
         f"RenderWare meshes: {part_id}\nOriginal model skeleton: {len(skeleton)} HAnim bones\n"
         f"Skinned geometries: {len(skinned_geometries)}\n"
-        f"Runtime: static bind pose; skeletal animation integration pending\n",
+        f"Exported skin-weight parts: {skin_part_count}\n"
+        f"Exported skeleton: skeleton.json ({len(skeleton)} bones)\n"
+        f"Runtime: static bind pose; Android skeletal playback integration pending\n",
         encoding="utf-8")
     print(f"Converted normal pedestrian {dff_path.name}: {part_id} mesh parts, "
           f"{len(skeleton)} HAnim bones, {len(skinned_geometries)} skinned geometries "
