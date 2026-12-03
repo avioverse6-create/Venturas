@@ -22,6 +22,16 @@ int main(){
  assert(stackedRoads.nearestGroundPoint({5,20.0f,5},250.0f,selectedGround));
  assert(std::fabs(selectedGround.y-19.5f)<0.001f);
 
+ // A spawn marker can be outside the imported map's 250 m local search
+ // radius. It must still resolve to a road instead of leaving the player
+ // airborne and suppressing the character renderer.
+ CollisionWorld distantRoad;
+ distantRoad.addGroundSurface({{1000,0,1000},{1020,0.2f,1020}});
+ Vec3 fallbackGround{};
+ assert(distantRoad.nearestGroundPoint({0,169.7f,0},250.0f,fallbackGround));
+ assert(fallbackGround.x>=1000.0f&&fallbackGround.x<=1020.0f);
+ assert(fallbackGround.y==0.2f);
+
  // Imported road AABBs can be several metres thick. The runtime must use
  // their upper face as the walkable plane instead of rejecting the surface.
  CollisionWorld ground;
