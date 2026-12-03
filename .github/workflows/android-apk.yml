@@ -2,7 +2,7 @@ name: Android APK
 on:
   workflow_dispatch:
   push:
-    branches: [main, fix/cesar-bind-pose-validation]
+    branches: [main, fix/cesar-bind-pose-validation, feature/vcs2omp-world-foundation]
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -10,6 +10,20 @@ jobs:
       - name: Configure Git for SHA-256 repository
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
+      - name: Inventory VCS2OMP object placements (metadata only)
+        run: |
+          curl -fL --retry 3 "https://raw.githubusercontent.com/spicybung/VCS2OMP/omp/filterscripts/VCS2OMP.pwn" -o "$RUNNER_TEMP/VCS2OMP.pwn"
+          python3 tools/import_vcs2omp.py "$RUNNER_TEMP/VCS2OMP.pwn" --output "$RUNNER_TEMP/vcs2omp-placement-inventory.csv"
+          python3 - <<'PY'
+          import csv, os
+          path = os.path.join(os.environ["RUNNER_TEMP"], "vcs2omp-placement-inventory.csv")
+          with open(path, newline="") as stream:
+              rows = list(csv.DictReader(stream))
+          if len(rows) < 250:
+              raise SystemExit(f"Unexpectedly small VCS2OMP placement inventory: {len(rows)}")
+          models = {row["model_id"] for row in rows}
+          print(f"Validated {len(rows)} object placements across {len(models)} model IDs")
+          PY
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -117,98 +131,7 @@ jobs:
                       raise SystemExit(f"Skin weights are not normalized: {skin_path.name}")
           print(f"Validated {len(parts)} CJ mesh buffers, skin weights and {skeleton['bone_count']} HAnim bones")
           PY
-      - name: Import original GTA SA house and Area 51 lookout tower DFF TXD
-        run: |
-          SRC="https://raw.githubusercontent.com/UnitedMel/SA-Definitive-Map-Content-Additions/418e5796d11c1fc41ce6ae94ffc7786c187b2f72/.cdimages/gta3_img"
-          mkdir -p "$RUNNER_TEMP/samp-objects" app/src/main/assets/objects/house app/src/main/assets/objects/tower
-          curl -fL --retry 4 "$SRC/compmedhos3_lae.dff" -o "$RUNNER_TEMP/samp-objects/compmedhos3_lae.dff"
-          curl -fL --retry 4 "$SRC/comedhos1_la.txd" -o "$RUNNER_TEMP/samp-objects/comedhos1_la.txd"
-          curl -fL --retry 4 "$SRC/a51_spottower.dff" -o "$RUNNER_TEMP/samp-objects/a51_spottower.dff"
-          curl -fL --retry 4 "$SRC/milbase.txd" -o "$RUNNER_TEMP/samp-objects/milbase.txd"
-          test "$(stat -c%s "$RUNNER_TEMP/samp-objects/compmedhos3_lae.dff")" -gt 4096
-          test "$(stat -c%s "$RUNNER_TEMP/samp-objects/comedhos1_la.txd")" -gt 10000
-          test "$(stat -c%s "$RUNNER_TEMP/samp-objects/a51_spottower.dff")" -gt 10000
-          test "$(stat -c%s "$RUNNER_TEMP/samp-objects/milbase.txd")" -gt 10000
-          "$RUNNER_TEMP/rwfury-env/bin/python" tools/convert_samp_objects.py "$RUNNER_TEMP/samp-objects" app/src/main/assets/objects/house house
-          "$RUNNER_TEMP/rwfury-env/bin/python" tools/convert_samp_objects.py "$RUNNER_TEMP/samp-objects" app/src/main/assets/objects/tower tower
-          test -s app/src/main/assets/objects/house/part_0.bin
-          test -s app/src/main/assets/objects/tower/part_0.bin
-          test -s app/src/main/assets/objects/house/source.txt
-          test -s app/src/main/assets/objects/tower/source.txt
-      - name: Import original GTA SA pedestrian animations for Cesar skeleton
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y p7zip-full
-          mkdir -p "$RUNNER_TEMP/ifp-source" app/src/main/assets/animations
-          curl -fL --retry 4 -A "Mozilla/5.0 VenturasAssetImporter/1.0" -e "https://www.gtainside.com/" "https://files.gtainside.com/201712/1514474048_anims.rar" -o "$RUNNER_TEMP/sa-anims.rar"
-          7z x "$RUNNER_TEMP/sa-anims.rar" -o"$RUNNER_TEMP/ifp-source" -y
-          IFP_FILE="$(find "$RUNNER_TEMP/ifp-source" -type f -iname 'ped.ifp' -print -quit)"
-          test -n "$IFP_FILE"
-          python3 -m venv "$RUNNER_TEMP/ifp-env"
-          "$RUNNER_TEMP/ifp-env/bin/pip" install "rwfury==0.6.1"
-          "$RUNNER_TEMP/ifp-env/bin/python" tools/convert_ifp.py "$IFP_FILE" app/src/main/assets/animations/ped.json
-          test -s app/src/main/assets/animations/ped.json
-          grep -q '"format":"VenturasIFP2"' app/src/main/assets/animations/ped.json
-          python3 - <<'PY'
-          import json
-          from pathlib import Path
-          root = Path("app/src/main/assets")
-          rig = json.loads((root / "cj/skeleton.json").read_text())
-          anim = json.loads((root / "animations/ped.json").read_text())
-          tags = {int(b["node_id"]) for b in rig["bones"]}
-          clips = {a["name"].casefold(): a for a in anim["animations"]}
-          for required in ("idle_stance", "walk_player", "run_player"):
-              matches = [a for name, a in clips.items()
-                         if name == required or (required == "idle_stance" and "idle" in name and "stance" in name)]
-              if not matches:
-                  raise SystemExit(f"Missing required clip: {required}")
-              # The source IFP includes optional facial controllers not
-              # present in this CJ ped skeleton. Validate and bake only matching
-              # HAnim tracks; core pelvis/spine and leg requirements remain strict.
-              clip_tags = {
-                  int(track["bone_tag"]) for track in matches[0]["tracks"]
-                  if int(track["bone_tag"]) in tags
-              }
-              if not {1, 2}.issubset(clip_tags):
-                  raise SystemExit(
-                      f"{matches[0]['name']} is missing pelvis/spine animation tracks"
-                  )
-              if required != "idle_stance" and not clip_tags.intersection({41, 42, 51, 52}):
-                  raise SystemExit(
-                      f"{matches[0]['name']} has no animated leg tracks"
-                  )
-          print("Validated idle, walk and run tracks against the imported Cesar HAnim skeleton")
-          PY
-          python3 tools/bake_animations.py app/src/main/assets/cj/skeleton.json app/src/main/assets/animations/ped.json app/src/main/assets/animations/ped.bin
-          test -s app/src/main/assets/animations/ped.bin
-          python3 - <<'PY'
-          import struct
-          from pathlib import Path
-          data = Path("app/src/main/assets/animations/ped.bin").read_bytes()
-          if len(data) < 12:
-              raise SystemExit("Baked GTA animation file is truncated")
-          magic, fps, count = struct.unpack_from("<4sII", data)
-          if magic != b"VAN1" or fps != 60 or count != 3:
-              raise SystemExit("Baked GTA animation header/clips are invalid")
-          offset = 12
-          names = set()
-          for _ in range(count):
-              if len(data) - offset < 40:
-                  raise SystemExit("Truncated baked GTA animation clip header")
-              name, duration, frames = struct.unpack_from("<32sfI", data, offset)
-              offset += 40
-              name = name.split(b"\0", 1)[0].decode("ascii")
-              if duration <= 0 or frames < 2:
-                  raise SystemExit(f"Invalid baked animation clip: {name}")
-              expected = frames * 64 * 16 * 4
-              if len(data) - offset < expected:
-                  raise SystemExit(f"Truncated baked animation matrices: {name}")
-              names.add(name.casefold())
-              offset += expected
-          if names != {"idle_stance", "walk_player", "run_player"} or offset != len(data):
-              raise SystemExit(f"Unexpected baked GTA clips or trailing data: {names}")
-          print("Validated runtime-ready idle, walk and run skeletal matrices")
-          PY
+      # Legacy world props and animation packs are intentionally not imported.
       - name: Install Android SDK and NDK
         shell: bash
         run: |
@@ -239,59 +162,34 @@ jobs:
           done
           echo "Gradle build failed after 4 attempts"
           exit 1
-      - name: Verify APK contains all SA-MP textures and native game library
+      - name: Verify APK contains bind-pose player and native game library
         run: |
           python3 - <<'PY'
           import zipfile
           apk = "app/build/outputs/apk/debug/app-debug.apk"
-          expected = [
-              "badhousewallb01_256.png", "brickred.png", "comptwall23.png",
-              "des_dirt2blend.png", "des_dirt2track.png", "des_dirtgrassmixbmp.png",
-              "des_dirtgrassmixc.png", "genroof02_128.png", "newtreeleaves128.png",
-              "sm_bark_light.png", "sw_wallbrick_06.png", "vegaspalm01_128.png",
-              "venbuildwh_law2.png", "road1256.png", "vegaspavement2_256.png", "des_rocky1.png",
-          ]
           with zipfile.ZipFile(apk) as z:
               names = set(z.namelist())
-              missing = [name for name in expected if not any(p.endswith("/" + name) or p == "assets/" + name for p in names)]
               libs = [p for p in names if p.endswith("/libventuras.so")]
-              if missing:
-                  raise SystemExit("APK missing SA-MP PNGs: " + ", ".join(missing))
               if not libs:
                   raise SystemExit("APK missing native libventuras.so")
-              for obj in ("house", "tower"):
-                  parts = [p for p in names if p.startswith(f"assets/objects/{obj}/part_") and p.endswith(".bin")]
-                  if not parts or f"assets/objects/{obj}/source.txt" not in names or f"assets/objects/{obj}/transform.bin" not in names:
-                      raise SystemExit(f"APK missing imported original SA object: {obj}")
-
-              cj_meshes = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bin") and p.rsplit("/", 1)[-1][5:-4].isdigit()]
-              if not cj_meshes:
-                  raise SystemExit("APK missing converted original Cesar RenderWare meshes")
+              meshes = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bin") and p.rsplit("/", 1)[-1][5:-4].isdigit()]
+              if not meshes:
+                  raise SystemExit("APK missing converted Cesar mesh parts")
               if "assets/cj/source.txt" not in names or "assets/cj/skeleton.json" not in names:
-                  raise SystemExit("APK missing Cesar model attribution or HAnim skeleton")
-              if "assets/animations/ped.json" not in names or "assets/animations/ped.bin" not in names:
-                  raise SystemExit("APK missing converted and baked original GTA SA pedestrian animations")
-              skin_parts = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".skin.bin")]
-              if len(skin_parts) != len(cj_meshes):
-                  raise SystemExit("APK missing per-vertex Cesar skin weights")
-              bind_parts = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bind.bin")]
-              if len(bind_parts) != len(cj_meshes):
-                  raise SystemExit("APK missing per-mesh Cesar inverse-bind matrices")
-              sky = [p for p in names if p.endswith("sky/realistic_day_cumulus.png")]
-              if not sky:
+                  raise SystemExit("APK missing player source attribution or skeleton metadata")
+              skin = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".skin.bin")]
+              bind = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bind.bin")]
+              if len(skin) != len(meshes) or len(bind) != len(meshes):
+                  raise SystemExit("APK missing bind-pose skin or inverse-bind data")
+              if "assets/sky/realistic_day_cumulus.png" not in names:
                   raise SystemExit("APK missing CC0 sky panorama")
-              with z.open(sky[0]) as image:
-                  if image.read(8) != b"\x89PNG\r\n\x1a\n":
-                      raise SystemExit("Sky panorama is not a PNG")
-              hud = [p for p in names if p.endswith("hud/radardisc.png") or p.endswith("hud/fist.png") or p.endswith("hud/radar_north.png")]
+              hud = [p for p in names if p.endswith(("hud/radardisc.png", "hud/fist.png", "hud/radar_north.png"))]
               if len(hud) != 3:
-                  raise SystemExit("APK missing original GTA SA HUD sprites")
+                  raise SystemExit("APK missing HUD sprites")
               weapon_icons = [p for p in names if p.startswith("assets/hud/weapons/") and p.endswith(".png")]
-              if len(weapon_icons) != 46:
-                  raise SystemExit(f"Expected 46 SA-MP weapon icons, got {len(weapon_icons)}")
-              if "assets/hud/AKACROSS-GPL-3.0.txt" not in names:
-                  raise SystemExit("Missing GPL-3.0 license for ported HUD resources")
-              print("Verified 16/16 SA textures, original HUD sprites, 45 SA-MP weapon icons, GPL license, CC0 sky panorama and native library:", libs)
+              if len(weapon_icons) != 46 or "assets/hud/AKACROSS-GPL-3.0.txt" not in names:
+                  raise SystemExit("APK missing weapon icons or their GPL license")
+              print(f"Verified bind-pose player ({len(meshes)} mesh parts), HUD, CC0 sky and native library: {libs}")
           PY
       - uses: actions/upload-artifact@v4
         with:
