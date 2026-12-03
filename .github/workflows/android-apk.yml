@@ -103,6 +103,27 @@ jobs:
           "$RUNNER_TEMP/ifp-env/bin/python" tools/convert_ifp.py "$IFP_FILE" app/src/main/assets/animations/ped.json
           test -s app/src/main/assets/animations/ped.json
           grep -q '"format":"VenturasIFP2"' app/src/main/assets/animations/ped.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("app/src/main/assets")
+          rig = json.loads((root / "cj/skeleton.json").read_text())
+          anim = json.loads((root / "animations/ped.json").read_text())
+          tags = {int(b["node_id"]) for b in rig["bones"]}
+          clips = {a["name"].casefold(): a for a in anim["animations"]}
+          for required in ("idle_stance", "walk_player", "run_player"):
+              matches = [a for name, a in clips.items()
+                         if name == required or (required == "idle_stance" and "idle" in name and "stance" in name)]
+              if not matches:
+                  raise SystemExit(f"Missing required clip: {required}")
+              for track in matches[0]["tracks"]:
+                  if int(track["bone_tag"]) not in tags:
+                      raise SystemExit(
+                          f"IFP track {track['bone_name']} has no matching CJ HAnim node "
+                          f"{track['bone_tag']}"
+                      )
+          print("Validated idle, walk and run tracks against the imported CJ HAnim skeleton")
+          PY
       - name: Install Android SDK and NDK
         shell: bash
         run: |
