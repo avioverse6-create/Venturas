@@ -34,6 +34,9 @@ AVenturasCityBlockout::AVenturasCityBlockout()
     TreeTrunks = MakeHISM(TEXT("TreeTrunkInstances"), TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
     TreeCrowns = MakeHISM(TEXT("TreeCrownInstances"), TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     GrassPatches = MakeHISM(TEXT("GrassInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
+    GroundBlend = MakeHISM(TEXT("BlendedSoilInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
+    GroundGrassAlt = MakeHISM(TEXT("AlternateGrassInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
+    PalmTrunks = MakeHISM(TEXT("PalmTrunkInstances"), TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
 
     Roads->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Sidewalks->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
@@ -45,6 +48,9 @@ AVenturasCityBlockout::AVenturasCityBlockout()
     TreeTrunks->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
     TreeCrowns->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     GrassPatches->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    GroundBlend->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    GroundGrassAlt->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+    PalmTrunks->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
 
     auto ApplySAArchive = [](UHierarchicalInstancedStaticMeshComponent* Component,
                              const TCHAR* MaterialPath) {
@@ -62,6 +68,9 @@ AVenturasCityBlockout::AVenturasCityBlockout()
     ApplySAArchive(GrassPatches, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirtgrassmixbmp.M_SA_des_dirtgrassmixbmp"));
     ApplySAArchive(TreeTrunks, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_sm_bark_light.M_SA_sm_bark_light"));
     ApplySAArchive(TreeCrowns, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_newtreeleaves128.M_SA_newtreeleaves128"));
+    ApplySAArchive(GroundBlend, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirt2blend.M_SA_des_dirt2blend"));
+    ApplySAArchive(GroundGrassAlt, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirtgrassmixc.M_SA_des_dirtgrassmixc"));
+    ApplySAArchive(PalmTrunks, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_vegaspalm01_128.M_SA_vegaspalm01_128"));
 
     // Warm low-angle sun, subdued sky fill and amber horizon haze: evening scene preset.
     EveningSun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("EveningSun"));
@@ -142,6 +151,9 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
     TreeTrunks->ClearInstances();
     TreeCrowns->ClearInstances();
     GrassPatches->ClearInstances();
+    GroundBlend->ClearInstances();
+    GroundGrassAlt->ClearInstances();
+    PalmTrunks->ClearInstances();
 
     constexpr float Block = 2800.0f;
     constexpr int NX = 4, NY = 3;
@@ -165,6 +177,9 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
         const FVector C(X * Block + Block * 0.5f, Y * Block + Block * 0.5f, 0.0f);
         const int Pattern = (X * 7 + Y * 11) % 4;
         AddBox(GrassPatches, C + FVector(0, 0, 7), FVector(920, 1120, 14), false);
+        // Layered SA terrain variants break up the repeated grass lots and expose all imported ground textures.
+        AddBox(GroundBlend, C + FVector(760, 930, 5), FVector(560, 420, 10), false);
+        AddBox(GroundGrassAlt, C + FVector(-720, -900, 5), FVector(520, 380, 10), false);
 
         if (Pattern == 0) {
             AddBuilding(C + FVector(-620, -280, 390), FVector(900, 1180, 780), 0);
@@ -184,12 +199,20 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
         for (int Tree = 0; Tree < 2; ++Tree) {
             const float TX = Tree == 0 ? 1050.0f : -1050.0f;
             const float TY = Tree == 0 ? -780.0f : 780.0f;
-            AddBox(TreeTrunks, C + FVector(TX, TY, 175), FVector(95, 95, 350), true);
+            if (Tree == 0) {
+                AddBox(PalmTrunks, C + FVector(TX, TY, 205), FVector(62, 62, 410), true);
+            } else {
+                AddBox(TreeTrunks, C + FVector(TX, TY, 175), FVector(95, 95, 350), true);
+            }
             // Cluster several alpha-cutout leaf volumes to avoid a single smooth sphere silhouette.
             AddBox(TreeCrowns, C + FVector(TX, TY, 545), FVector(390, 390, 440), false);
             AddBox(TreeCrowns, C + FVector(TX - 185, TY, 500), FVector(290, 300, 330), false);
             AddBox(TreeCrowns, C + FVector(TX + 175, TY + 35, 510), FVector(300, 290, 340), false);
             AddBox(TreeCrowns, C + FVector(TX, TY - 155, 585), FVector(300, 300, 350), false);
+            // A taller, wider crown gives the palm-textured trunk a distinct skyline silhouette.
+            if (Tree == 0) {
+                AddBox(TreeCrowns, C + FVector(TX, TY, 790), FVector(520, 520, 230), false);
+            }
         }
     }
 }
