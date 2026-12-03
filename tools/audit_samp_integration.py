@@ -19,7 +19,7 @@ def read_csv(path):
     with open(path, newline="", encoding="utf-8-sig") as handle:
         return list(csv.DictReader(handle))
 
-def main():
+def main():  # Re-audited after the verified Vegas road and sidewalk PNGs were imported.
     errors = []
     manifest = read_csv(MANIFEST)
     validated = read_csv(VALIDATION)
