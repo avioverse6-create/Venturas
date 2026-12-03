@@ -344,7 +344,7 @@ void bindVertexBuffer(Renderer&r,GLuint buffer){
 // Upload the district once in absolute world coordinates; the GPU applies the camera transform each frame.
 void buildWorld(Renderer&r){
  std::array<std::vector<Vertex>,kSampTextureCatalog.size()> batches;
- const int groundIndex=textureIndex("des_dirtgrassmixbmp");
+ const int groundIndex=textureIndex("des_dirt2blend");
  if(groundIndex>=0)plane(batches[static_cast<size_t>(groundIndex)],56.0f,-0.14f,42.0f,900.0f,900.0f,120,120);
  for(const auto&e:r.city.elements()){
   int ti=textureIndex(e.materialSlot);if(ti<0)continue;
