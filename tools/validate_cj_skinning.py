@@ -178,6 +178,9 @@ def main(path: Path):
                 continue
             g = global_m[frame_index]
             inv = rw_inverse_matrix(raw)
+            atomic_frame = int(model.atomics[0].frame_index)
+            atomic_global = global_m[atomic_frame]
+            atomic_inverse = inverse(atomic_global)
             options = {
                 "global*inverse": mul(g, inv),
                 "inverse*global": mul(inv, g),
@@ -188,6 +191,13 @@ def main(path: Path):
                 "rootInv*global*inverse": mul(mul(root_inverse, g), inv),
                 "global*inverse*rootInv": mul(mul(g, inv), root_inverse),
                 "rootInv*global*inverse*rootGlobal": mul(mul(mul(root_inverse, g), inv), root_global),
+                "atomic*global*inverse": mul(mul(atomic_global, g), inv),
+                "inverseAtomic*global*inverse": mul(mul(atomic_inverse, g), inv),
+                "global*inverse*atomicInverse": mul(mul(g, inv), atomic_inverse),
+                "atomic*global*inverse*atomicInverse": mul(mul(mul(atomic_global, g), inv), atomic_inverse),
+                "atomicInverse*global*inverse*atomic": mul(mul(mul(atomic_inverse, g), inv), atomic_global),
+                "atomic*inverse*global": mul(mul(atomic_global, inv), g),
+                "global*atomicInverse*inverse": mul(mul(g, atomic_inverse), inv),
             }
             for name, product in options.items():
                 candidates[name].append(max(abs(a - b) for a, b in zip(product, IDENTITY)))
