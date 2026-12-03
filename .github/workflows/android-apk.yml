@@ -29,6 +29,14 @@ jobs:
           curl -fL --retry 3 "https://3d-api.freegameui.net/files/skyboxes/realistic-day-cumulus/214674990002/image.png?dl=1" -o app/src/main/assets/sky/realistic_day_cumulus.png
           file app/src/main/assets/sky/realistic_day_cumulus.png
           test "$(stat -c%s app/src/main/assets/sky/realistic_day_cumulus.png)" -gt 100000
+      - name: Fetch original GTA SA HUD sprites
+        run: |
+          mkdir -p app/src/main/assets/hud
+          curl -fL --retry 3 "https://files.prineside.com/gtasa_samp_game_texture/png/hud.radardisc.png" -o app/src/main/assets/hud/radardisc.png
+          curl -fL --retry 3 "https://files.prineside.com/gtasa_samp_game_texture/png/hud.fist.png" -o app/src/main/assets/hud/fist.png
+          file app/src/main/assets/hud/*.png
+          test "$(stat -c%s app/src/main/assets/hud/radardisc.png)" -gt 100
+          test "$(stat -c%s app/src/main/assets/hud/fist.png)" -gt 100
       - name: Install Android SDK and NDK
         shell: bash
         run: |
@@ -55,7 +63,7 @@ jobs:
               "des_dirt2blend.png", "des_dirt2track.png", "des_dirtgrassmixbmp.png",
               "des_dirtgrassmixc.png", "genroof02_128.png", "newtreeleaves128.png",
               "sm_bark_light.png", "sw_wallbrick_06.png", "vegaspalm01_128.png",
-              "venbuildwh_law2.png", "road1256.png", "vegaspavement2_256.png",
+              "venbuildwh_law2.png", "road1256.png", "vegaspavement2_256.png", "des_rocky1.png",
           ]
           with zipfile.ZipFile(apk) as z:
               names = set(z.namelist())
@@ -71,7 +79,10 @@ jobs:
               with z.open(sky[0]) as image:
                   if image.read(8) != b"\x89PNG\r\n\x1a\n":
                       raise SystemExit("Sky panorama is not a PNG")
-              print("Verified 15/15 SA-MP textures, CC0 sky panorama and native library:", libs)
+              hud = [p for p in names if p.endswith("hud/radardisc.png") or p.endswith("hud/fist.png")]
+              if len(hud) != 2:
+                  raise SystemExit("APK missing original GTA SA HUD sprites")
+              print("Verified 16/16 SA-MP textures, original HUD sprites, CC0 sky panorama and native library:", libs)
           PY
       - uses: actions/upload-artifact@v4
         with:
