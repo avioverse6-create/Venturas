@@ -15,6 +15,7 @@
 #include <cmath>
 #include <algorithm>
 #include <cstdint>
+#include <chrono>
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "Venturas", __VA_ARGS__)
 namespace {
@@ -30,11 +31,11 @@ struct Vertex { float x,y,z,w,u,v; };
 struct Renderer {
  EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
  AAssetManager* assets=nullptr; int width=0,height=0;
- GLuint program=0,vao=0,vbo=0; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1;
+ GLuint program=0,vao=0,vbo=0,skyTexture=0; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1;
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud;
- bool joystick=false,cameraDrag=false,sprint=false; int joystickPointer=-1,cameraPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f; double lastTime=0;
+ bool joystick=false,cameraDrag=false,sprint=false; int joystickPointer=-1,cameraPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f; double lastTime=0,previousFrameTime=0;
 };
 GLuint shader(GLenum type,const char* src){
  GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);
@@ -57,6 +58,23 @@ bool loadTexture(Renderer&r,size_t i){
  glGenerateMipmap(GL_TEXTURE_2D);stbi_image_free(pixels);r.textureReady[i]=true;
  LOGE("Loaded SA texture %s (%dx%d)",file,w,h);return true;
 }
+bool loadSkyTexture(Renderer&r){
+ AAsset* a=AAssetManager_open(r.assets,"sky/realistic_day_cumulus.png",AASSET_MODE_BUFFER);
+ if(!a){LOGE("Missing CC0 sky panorama");return false;}
+ const off_t len=AAsset_getLength(a);std::vector<unsigned char> bytes(static_cast<size_t>(len));
+ const int got=AAsset_read(a,bytes.data(),bytes.size());AAsset_close(a);
+ if(got<=0){LOGE("Cannot read sky panorama");return false;}
+ int w=0,h=0,n=0;unsigned char* pixels=stbi_load_from_memory(bytes.data(),got,&w,&h,&n,4);
+ if(!pixels||w<2||h<2){if(pixels)stbi_image_free(pixels);LOGE("Sky panorama decode failed");return false;}
+ glGenTextures(1,&r.skyTexture);glBindTexture(GL_TEXTURE_2D,r.skyTexture);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+ glGenerateMipmap(GL_TEXTURE_2D);stbi_image_free(pixels);
+ LOGE("Loaded CC0 sky panorama (%dx%d)",w,h);return true;
+}
 bool init(Renderer&r,ANativeWindow*window){
  r.display=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(r.display==EGL_NO_DISPLAY||!eglInitialize(r.display,nullptr,nullptr))return false;
  const EGLint attrs[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_ES3_BIT,EGL_SURFACE_TYPE,EGL_WINDOW_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_DEPTH_SIZE,24,EGL_NONE};
@@ -66,16 +84,17 @@ bool init(Renderer&r,ANativeWindow*window){
  if(r.context==EGL_NO_CONTEXT||r.surface==EGL_NO_SURFACE||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return false;
  eglQuerySurface(r.display,r.surface,EGL_WIDTH,&r.width);eglQuerySurface(r.display,r.surface,EGL_HEIGHT,&r.height);
  const char* vs="#version 300 es\nlayout(location=0)in vec4 p;layout(location=1)in vec2 uvIn;out vec2 uv;void main(){gl_Position=p;uv=uvIn;}";
- const char* fs="#version 300 es\nprecision mediump float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform vec4 tint;out vec4 outColor;void main(){outColor=useTex==1?texture(tex,uv)*tint:tint;}";
+ const char* fs="#version 300 es\nprecision mediump float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform int useSky;uniform vec4 tint;uniform vec3 skyRight;uniform vec3 skyUp;uniform vec3 skyForward;uniform float skyAspect;out vec4 outColor;void main(){if(useSky==1){vec2 ndc=uv*2.0-1.0;vec3 d=normalize(skyForward+skyRight*ndc.x*0.7002*skyAspect+skyUp*ndc.y*0.7002);float lon=atan(d.x,d.z);float lat=asin(clamp(d.y,-1.0,1.0));vec2 suv=vec2(lon/6.28318530718+0.5,lat/3.14159265359+0.5);outColor=texture(tex,suv);}else{outColor=useTex==1?texture(tex,uv)*tint:tint;}}";
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);r.program=glCreateProgram();glAttachShader(r.program,v);glAttachShader(r.program,f);glLinkProgram(r.program);glDeleteShader(v);glDeleteShader(f);
  GLint linked=0;glGetProgramiv(r.program,GL_LINK_STATUS,&linked);if(!linked){LOGE("program link failed");return false;}
- r.texLoc=glGetUniformLocation(r.program,"tex");r.useTexLoc=glGetUniformLocation(r.program,"useTex");r.colorLoc=glGetUniformLocation(r.program,"tint");
+ r.texLoc=glGetUniformLocation(r.program,"tex");r.useTexLoc=glGetUniformLocation(r.program,"useTex");r.colorLoc=glGetUniformLocation(r.program,"tint");r.useSkyLoc=glGetUniformLocation(r.program,"useSky");r.skyRightLoc=glGetUniformLocation(r.program,"skyRight");r.skyUpLoc=glGetUniformLocation(r.program,"skyUp");r.skyForwardLoc=glGetUniformLocation(r.program,"skyForward");r.skyAspectLoc=glGetUniformLocation(r.program,"skyAspect");
  glGenVertexArrays(1,&r.vao);glBindVertexArray(r.vao);glGenBuffers(1,&r.vbo);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);
  glEnableVertexAttribArray(0);glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
  glEnableVertexAttribArray(1);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(4*sizeof(float)));
  glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  r.city.generateMediumDistrict();
  int loaded=0;for(size_t i=0;i<r.textures.size();++i)if(loadTexture(r,i))++loaded;
+ loadSkyTexture(r);
  LOGE("SA-MP texture count loaded: %d/13",loaded);
  return true;
 }
@@ -140,7 +159,9 @@ void rect(std::vector<Vertex>&o,float x0,float y0,float x1,float y1,V3 colorDumm
 }
 void render(Renderer&r){
  if(r.display==EGL_NO_DISPLAY||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return;
- const float dt=r.lastTime>0?std::min(0.05,0.016):0.016;r.lastTime+=dt;
+ const double now=std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
+ const float dt=r.previousFrameTime>0.0?static_cast<float>(std::clamp(now-r.previousFrameTime,0.0,0.05)):0.016f;
+ r.previousFrameTime=now;r.lastTime=now;
  const float moveC=std::cos(r.cameraYaw),moveS=std::sin(r.cameraYaw);
  JoystickInput move{r.joyX*moveC+r.joyY*moveS,-r.joyX*moveS+r.joyY*moveC,r.sprint};
  r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());
@@ -173,8 +194,17 @@ void render(Renderer&r){
  box(solid,px,1.95f,pz,0.42f,0.42f,0.42f,cam,right,up,forward,aspect);
  box(solid,px-0.16f,0.0f+std::max(0.0f,walk),pz,0.17f,0.75f,0.2f,cam,right,up,forward,aspect);
  box(solid,px+0.16f,0.0f+std::max(0.0f,-walk),pz,0.17f,0.75f,0.2f,cam,right,up,forward,aspect);
- glViewport(0,0,r.width,r.height);glClearColor(0.43f,0.66f,0.84f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
- glUseProgram(r.program);glBindVertexArray(r.vao);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);glUniform1i(r.texLoc,0);glUniform1i(r.useTexLoc,0);
+ glViewport(0,0,r.width,r.height);glClearColor(0.32f,0.52f,0.72f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glUseProgram(r.program);glBindVertexArray(r.vao);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);glUniform1i(r.texLoc,0);glUniform1i(r.useTexLoc,0);glUniform1i(r.useSkyLoc,0);
+ // Real equirectangular sky panorama; camera rotation changes view, translation does not move the sky.
+ if(r.skyTexture){
+  const std::vector<Vertex> sky{{-1,-1,0,1,0,0},{1,-1,0,1,1,0},{1,1,0,1,1,1},{-1,-1,0,1,0,0},{1,1,0,1,1,1},{-1,1,0,1,0,1}};
+  glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);glUniform1i(r.useSkyLoc,1);
+  glUniform3f(r.skyRightLoc,right.x,right.y,right.z);glUniform3f(r.skyUpLoc,up.x,up.y,up.z);glUniform3f(r.skyForwardLoc,forward.x,forward.y,forward.z);glUniform1f(r.skyAspectLoc,aspect);
+  glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.skyTexture);
+  glBufferData(GL_ARRAY_BUFFER,sky.size()*sizeof(Vertex),sky.data(),GL_STATIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(sky.size()));
+  glDepthMask(GL_TRUE);glEnable(GL_DEPTH_TEST);glUniform1i(r.useSkyLoc,0);
+ }
  // No screen-space fake sun/cloud sprites: sky is kept clear until the licensed panoramic sky asset is bound.\n glEnable(GL_DEPTH_TEST);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
  for(size_t i=0;i<batches.size();++i)if(!batches[i].empty()){
   glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glBufferData(GL_ARRAY_BUFFER,batches[i].size()*sizeof(Vertex),batches[i].data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(batches[i].size()));
@@ -208,7 +238,7 @@ void render(Renderer&r){
 }
 void shutdown(Renderer&r){
  if(r.display!=EGL_NO_DISPLAY){eglMakeCurrent(r.display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
-  for(auto t:r.textures)if(t)glDeleteTextures(1,&t);if(r.vbo)glDeleteBuffers(1,&r.vbo);if(r.vao)glDeleteVertexArrays(1,&r.vao);if(r.program)glDeleteProgram(r.program);
+  for(auto t:r.textures)if(t)glDeleteTextures(1,&t);if(r.skyTexture)glDeleteTextures(1,&r.skyTexture);if(r.vbo)glDeleteBuffers(1,&r.vbo);if(r.vao)glDeleteVertexArrays(1,&r.vao);if(r.program)glDeleteProgram(r.program);
   if(r.context!=EGL_NO_CONTEXT)eglDestroyContext(r.display,r.context);if(r.surface!=EGL_NO_SURFACE)eglDestroySurface(r.display,r.surface);eglTerminate(r.display);}
  r.display=EGL_NO_DISPLAY;r.surface=EGL_NO_SURFACE;r.context=EGL_NO_CONTEXT;
 }
