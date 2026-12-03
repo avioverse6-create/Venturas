@@ -17,8 +17,9 @@ def png(path: Path, width: int, height: int, rgba: bytes) -> None:
     path.write_bytes(b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">2I5B", width, height, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw, 9)) + chunk(b"IEND", b""))
 
 def main(root: Path, out: Path) -> None:
-    dffs = sorted(root.rglob("*.dff"), key=lambda p: (("cj" not in p.stem.lower()), len(p.name)))
-    txds = sorted(root.rglob("*.txd"))
+    # pathlib glob patterns are case-sensitive on the Linux build runner.
+    dffs = sorted((p for p in root.rglob("*") if p.is_file() and p.suffix.lower() == ".dff"), key=lambda p: (("cj" not in p.stem.lower()), len(p.name)))
+    txds = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() == ".txd")
     if not dffs or not txds:
         raise SystemExit(f"Expected a DFF and TXD in {root}; found {len(dffs)} DFF and {len(txds)} TXD files")
     dff_path = dffs[0]
@@ -50,6 +51,9 @@ def main(root: Path, out: Path) -> None:
     cx = sum(p[0] for _,pts in transformed for p in pts)/sum(len(pts) for _,pts in transformed)
     cz = sum(p[2] for _,pts in transformed for p in pts)/sum(len(pts) for _,pts in transformed)
     out.mkdir(parents=True, exist_ok=True)
+    # Remove stale output so the runtime cannot mix model versions.
+    for stale in out.glob("part_*.*"):
+        stale.unlink()
     part_id = 0
     for mesh, points in transformed:
         if not mesh.indices:
@@ -64,11 +68,16 @@ def main(root: Path, out: Path) -> None:
             verts += struct.pack("<6f", (x-cx)*scale, (y-low)*scale, (z-cz)*scale, 1.0, u, 1.0-v)
         if not verts:
             continue
+        if part_id >= 32:
+            raise SystemExit(f"CJ DFF has more than 32 renderable parts; refusing a truncated model ({dff_path})")
         name = (mesh.texture_name or "").lower()
         tex = texmap.get(name)
         if tex is not None:
             mipmaps, _alpha = tex.to_rgba()
             rgba = mipmaps[0] if isinstance(mipmaps, (list, tuple)) else mipmaps
+            rgba = bytes(rgba)
+            if len(rgba) != tex.width * tex.height * 4:
+                raise SystemExit(f"Unexpected RGBA texture payload for {name}: {len(rgba)} bytes")
             png(out / f"part_{part_id}.png", tex.width, tex.height, rgba)
         header = struct.pack("<I", len(mesh.indices))
         (out / f"part_{part_id}.bin").write_bytes(header + verts)
