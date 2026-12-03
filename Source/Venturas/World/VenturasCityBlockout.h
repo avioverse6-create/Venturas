@@ -40,6 +40,12 @@ private:
     UPROPERTY()
     class UHierarchicalInstancedStaticMeshComponent* PalmTrunks;
     UPROPERTY()
+    class UHierarchicalInstancedStaticMeshComponent* Curbs;
+    UPROPERTY()
+    class UHierarchicalInstancedStaticMeshComponent* Planters;
+    UPROPERTY()
+    class UHierarchicalInstancedStaticMeshComponent* StreetBenches;
+    UPROPERTY()
     class UDirectionalLightComponent* EveningSun;
     UPROPERTY()
     class USkyLightComponent* EveningSky;
