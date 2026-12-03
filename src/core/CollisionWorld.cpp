@@ -30,6 +30,20 @@ bool CollisionWorld::nearestGroundPoint(const Vec3& reference,float maxDistance,
   const float d2=dx*dx+dy*dy+dz*dz;
   if(std::isfinite(d2)&&d2<best){best=d2;groundPoint={x,b.max.y,z};found=true;}
  }
+ // If the authored spawn is outside the imported map's local search radius,
+ // still place the player on the nearest imported road instead of leaving the
+ // camera at the raw spawn altitude with no character rendered.
+ if(!found){
+  float nearest=INFINITY;
+  for(const auto&b:groundSurfaces_){
+   const float mx=std::min(0.6f,(b.max.x-b.min.x)*0.20f),mz=std::min(0.6f,(b.max.z-b.min.z)*0.20f);
+   const float x=std::clamp(reference.x,b.min.x+mx,b.max.x-mx);
+   const float z=std::clamp(reference.z,b.min.z+mz,b.max.z-mz);
+   const float dx=x-reference.x,dy=b.max.y-reference.y,dz=z-reference.z;
+   const float d2=dx*dx+dy*dy+dz*dz;
+   if(std::isfinite(d2)&&d2<nearest){nearest=d2;groundPoint={x,b.max.y,z};found=true;}
+  }
+ }
  return found;
 }
 void CollisionWorld::addObstacle(Aabb b){
