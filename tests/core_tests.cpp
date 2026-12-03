@@ -12,6 +12,16 @@ int main(){
  assert(obstacles.overlaps({2,1,2},.3f));
  assert(!obstacles.overlaps({5,1,5},.3f));
 
+ // Spawn selection must use elevation as well as horizontal proximity. A
+ // bridge deck and a lower street can overlap in XZ; choose the deck nearest
+ // the requested spawn height instead of whichever AABB was inserted first.
+ CollisionWorld stackedRoads;
+ stackedRoads.addGroundSurface({{0,8.0f,0},{10,8.5f,10}});
+ stackedRoads.addGroundSurface({{0,19.0f,0},{10,19.5f,10}});
+ Vec3 selectedGround{};
+ assert(stackedRoads.nearestGroundPoint({5,20.0f,5},250.0f,selectedGround));
+ assert(std::fabs(selectedGround.y-19.5f)<0.001f);
+
  // Imported road AABBs can be several metres thick. The runtime must use
  // their upper face as the walkable plane instead of rejecting the surface.
  CollisionWorld ground;
