@@ -22,7 +22,7 @@ android {
     }
 
     sourceSets {
-        main { assets.srcDirs += ["$rootDir/../assets/samp/raw"] }
+        main { assets.srcDirs += ["$rootDir/assets/samp/raw"] }
     }
 
     externalNativeBuild {
