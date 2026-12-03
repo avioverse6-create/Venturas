@@ -373,18 +373,8 @@ void render(Renderer&r){
   glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
   for(const auto& part : r.cjParts){bindVertexBuffer(r,part.vbo);glUniform1i(r.useTexLoc,part.texture?1:0);if(part.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.texture);}glDrawArrays(GL_TRIANGLES,0,part.count);}
   glUniform1i(r.modelTransformLoc,0);glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
- }else{
- auto drawPlayerPart=[&](const std::vector<Vertex>&part,float cr,float cg,float cb){
-  if(part.empty())return;glUniform4f(r.colorLoc,cr,cg,cb,1.0f);
-  glBufferData(GL_ARRAY_BUFFER,part.size()*sizeof(Vertex),part.data(),GL_DYNAMIC_DRAW);
-  glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(part.size()));
- };
- drawPlayerPart(pants,0.10f,0.20f,0.42f);
- drawPlayerPart(shirt,0.12f,0.28f,0.20f);
- drawPlayerPart(skin,0.70f,0.48f,0.32f);
- drawPlayerPart(hair,0.08f,0.055f,0.04f);
- drawPlayerPart(shoes,0.035f,0.035f,0.04f);
  }
+ // No substitute humanoid is rendered when the imported GTA model is unavailable.
  auto drawHudSprite=[&](GLuint texture,float x0,float y0,float x1,float y1){
   if(!texture)return;
   const std::vector<Vertex>v{{x0,y0,0,1,0,1},{x1,y0,0,1,1,1},{x1,y1,0,1,1,0},
