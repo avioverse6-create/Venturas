@@ -272,7 +272,7 @@ bool loadWorldModel(Renderer&r,int modelId,WorldModel&world){
  char manifestPath[96];std::snprintf(manifestPath,sizeof(manifestPath),"world/models/%d/manifest.bin",modelId);
  std::vector<unsigned char> manifest;if(!readAsset(r.assets,manifestPath,manifest)||manifest.size()<4)return fail();
  uint32_t partCount=0;std::memcpy(&partCount,manifest.data(),4);
- if(partCount==0||partCount>64||manifest.size()!=4ull+static_cast<uint64_t>(partCount)*20ull)return fail();
+ if(partCount==0||partCount>256||manifest.size()!=4ull+static_cast<uint64_t>(partCount)*20ull)return fail();
  std::map<std::string,GLuint> textureCache;
  for(uint32_t i=0;i<partCount;++i){
   const size_t entry=4+static_cast<size_t>(i)*20;uint32_t expectedCount=0;
@@ -370,7 +370,7 @@ bool init(Renderer&r,ANativeWindow*window){
  loadSkyTexture(r);loadVcs2ompWorld(r);loadCJParts(r);if(r.cjModelLoaded&&!loadCJTransform(r)){r.cjModelLoaded=false;LOGE("Character rendering disabled: normalization metadata is invalid");}loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
  for(int id=0;id<=18;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
  for(int id=22;id<=48;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
- LOGE("Legacy world textures skipped; awaiting VCS2OMP import.");
+ LOGE("Legacy world textures skipped; VCS2OMP world instance streams indexed.");
  return true;
 }
 int textureIndex(const std::string&slot){for(size_t i=0;i<kSampTextureCatalog.size();++i)if(kSampTextureCatalog[i].name==slot)return static_cast<int>(i);return -1;}
@@ -546,7 +546,7 @@ void render(Renderer&r){
  r.hud.sprint=r.sprintEnergy;
  // Close third-person camera, always anchored to the player and rotated by right-side touch.
  const float cy=std::cos(r.cameraYaw), sy=std::sin(r.cameraYaw);
- V3 target{r.player.position.x,1.20f,r.player.position.z};
+ V3 target{r.player.position.x,r.player.position.y+1.20f,r.player.position.z};
  constexpr float followDistance=2.65f;
  V3 cam{target.x-sy*followDistance, target.y+0.92f+r.cameraPitch*2.0f,target.z-cy*followDistance};
  V3 forward=norm(sub(target,cam)),right=norm(cross({0,1,0},forward)),up=norm(cross(forward,right));
@@ -570,16 +570,17 @@ void render(Renderer&r){
  glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
  if(!r.vcsModels.empty()&&r.instanceVbo){
   std::vector<WorldInstance> visible;visible.reserve(2048);
+  size_t loadBudget=2;
   for(auto&entry:r.vcsModels){
    auto&world=entry.second;world.visibleFirst=static_cast<GLint>(visible.size());world.visibleCount=0;
    bool withinLoadRadius=false;
    for(const auto&instance:world.instances){
     const float dx=instance.rows[3]-cam.x,dy=instance.rows[7]-cam.y,dz=instance.rows[11]-cam.z;
     const float distance2=dx*dx+dy*dy+dz*dz;
-    if(distance2<1000.0f*1000.0f)withinLoadRadius=true;
-    if(distance2<850.0f*850.0f){visible.push_back(instance);++world.visibleCount;}
+    if(distance2<450.0f*450.0f)withinLoadRadius=true;
+    if(distance2<350.0f*350.0f){visible.push_back(instance);++world.visibleCount;}
    }
-   if(withinLoadRadius&&!world.attempted){world.attempted=true;loadWorldModel(r,entry.first,world);}
+   if(withinLoadRadius&&!world.attempted&&loadBudget>0){world.attempted=true;loadWorldModel(r,entry.first,world);--loadBudget;}
    if(!withinLoadRadius&&world.loaded)unloadWorldModel(world);
   }
   if(!visible.empty()){
@@ -741,7 +742,7 @@ void render(Renderer&r){
 }
 void shutdown(Renderer&r){
  if(r.display!=EGL_NO_DISPLAY){eglMakeCurrent(r.display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
-  for(auto t:r.textures)if(t)glDeleteTextures(1,&t);for(auto&p:r.cjParts){if(p.texture)glDeleteTextures(1,&p.texture);if(p.vbo)glDeleteBuffers(1,&p.vbo);if(p.skinVbo)glDeleteBuffers(1,&p.skinVbo);}r.cjParts.clear();r.cjModelLoaded=false;if(r.skyTexture)glDeleteTextures(1,&r.skyTexture);if(r.hudRadarTexture)glDeleteTextures(1,&r.hudRadarTexture);if(r.hudFistTexture)glDeleteTextures(1,&r.hudFistTexture);if(r.hudNorthTexture)glDeleteTextures(1,&r.hudNorthTexture);if(r.worldVbo)glDeleteBuffers(1,&r.worldVbo);if(r.boneUbo)glDeleteBuffers(1,&r.boneUbo);if(r.vbo)glDeleteBuffers(1,&r.vbo);if(r.vao)glDeleteVertexArrays(1,&r.vao);if(r.program)glDeleteProgram(r.program);
+  for(auto t:r.textures)if(t)glDeleteTextures(1,&t);for(auto&p:r.cjParts){if(p.texture)glDeleteTextures(1,&p.texture);if(p.vbo)glDeleteBuffers(1,&p.vbo);if(p.skinVbo)glDeleteBuffers(1,&p.skinVbo);}r.cjParts.clear();r.cjModelLoaded=false;for(auto&entry:r.vcsModels)unloadWorldModel(entry.second);r.vcsModels.clear();if(r.instanceVbo)glDeleteBuffers(1,&r.instanceVbo);r.instanceVbo=0;if(r.skyTexture)glDeleteTextures(1,&r.skyTexture);if(r.hudRadarTexture)glDeleteTextures(1,&r.hudRadarTexture);if(r.hudFistTexture)glDeleteTextures(1,&r.hudFistTexture);if(r.hudNorthTexture)glDeleteTextures(1,&r.hudNorthTexture);if(r.worldVbo)glDeleteBuffers(1,&r.worldVbo);if(r.boneUbo)glDeleteBuffers(1,&r.boneUbo);if(r.vbo)glDeleteBuffers(1,&r.vbo);if(r.vao)glDeleteVertexArrays(1,&r.vao);if(r.program)glDeleteProgram(r.program);
   if(r.context!=EGL_NO_CONTEXT)eglDestroyContext(r.display,r.context);if(r.surface!=EGL_NO_SURFACE)eglDestroySurface(r.display,r.surface);eglTerminate(r.display);}
  r.display=EGL_NO_DISPLAY;r.surface=EGL_NO_SURFACE;r.context=EGL_NO_CONTEXT;r.worldBuilt=false;r.worldVbo=0;
 }
