@@ -110,11 +110,13 @@ void rect(std::vector<Vertex>&o,float x0,float y0,float x1,float y1,V3 colorDumm
 void render(Renderer&r){
  if(r.display==EGL_NO_DISPLAY||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return;
  const float dt=r.lastTime>0?std::min(0.05,0.016):0.016;r.lastTime+=dt;
- r.controller.update(r.player,{r.joyX,r.joyY,r.sprint},static_cast<float>(dt),r.city.collision());
+ const float moveC=std::cos(r.cameraYaw),moveS=std::sin(r.cameraYaw);
+ JoystickInput move{r.joyX*moveC+r.joyY*moveS,-r.joyX*moveS+r.joyY*moveC,r.sprint};
+ r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());
  // Close third-person camera, always anchored to the player and rotated by right-side touch.
  const float cy=std::cos(r.cameraYaw), sy=std::sin(r.cameraYaw);
  V3 target{r.player.position.x,1.25f,r.player.position.z};
- V3 cam{target.x-sy*5.0f, target.y+2.35f,target.z-cy*5.0f};
+ V3 cam{target.x-sy*5.0f, target.y+2.0f+ r.cameraPitch*3.0f,target.z-cy*5.0f};
  V3 forward=norm(sub(target,cam)),right=norm(cross(forward,{0,1,0})),up=norm(cross(right,forward));
  float aspect=static_cast<float>(r.width)/std::max(1,r.height);
  std::array<std::vector<Vertex>,kSampTextureCatalog.size()> batches;std::vector<Vertex> solid;
