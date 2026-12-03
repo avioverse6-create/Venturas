@@ -41,6 +41,14 @@ jobs:
           test "$(stat -c%s app/src/main/assets/hud/radar_north.png)" -gt 100
           test "$(stat -c%s app/src/main/assets/hud/radardisc.png)" -gt 100
           test "$(stat -c%s app/src/main/assets/hud/fist.png)" -gt 100
+      - name: Fetch complete SA-MP HUD weapon icon set (GPL-3.0 source)
+        run: |
+          mkdir -p app/src/main/assets/hud/weapons
+          for id in $(seq 0 18) $(seq 22 48); do
+            curl -fL --retry 3 "https://raw.githubusercontent.com/akacross/hud/main/resource/hud/weapons/${id}.png" -o "app/src/main/assets/hud/weapons/${id}.png"
+            test "$(stat -c%s "app/src/main/assets/hud/weapons/${id}.png")" -gt 100
+          done
+          curl -fL --retry 3 "https://raw.githubusercontent.com/akacross/hud/main/LICENSE" -o app/src/main/assets/hud/AKACROSS-GPL-3.0.txt
       - name: Install Android SDK and NDK
         shell: bash
         run: |
@@ -86,7 +94,12 @@ jobs:
               hud = [p for p in names if p.endswith("hud/radardisc.png") or p.endswith("hud/fist.png") or p.endswith("hud/radar_north.png")]
               if len(hud) != 3:
                   raise SystemExit("APK missing original GTA SA HUD sprites")
-              print("Verified 16/16 SA-MP textures, original HUD sprites, CC0 sky panorama and native library:", libs)
+              weapon_icons = [p for p in names if p.startswith("assets/hud/weapons/") and p.endswith(".png")]
+              if len(weapon_icons) != 45:
+                  raise SystemExit(f"Expected 45 SA-MP weapon icons, got {len(weapon_icons)}")
+              if "assets/hud/AKACROSS-GPL-3.0.txt" not in names:
+                  raise SystemExit("Missing GPL-3.0 license for ported HUD resources")
+              print("Verified 16/16 SA textures, original HUD sprites, 45 SA-MP weapon icons, GPL license, CC0 sky panorama and native library:", libs)
           PY
       - uses: actions/upload-artifact@v4
         with:
