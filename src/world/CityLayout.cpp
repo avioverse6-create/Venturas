@@ -56,6 +56,8 @@ void CityLayout::generateMediumDistrict(){
    for(int tier=0;tier<4;++tier){float yy=h*(0.38f+tier*.14f),rad=(2.0f-tier*.32f)*scale;
     for(int k=0;k<4;++k){float a=k*1.5707963f+tier*.35f,dx=std::cos(a)*rad,dz=std::sin(a)*rad;
      elements_.push_back({CityElementType::TreeBranch,{x,yy,z},{dx,.55f*scale,dz},"sm_bark_light"});
+     // Every conifer branch terminates in its own foliage cluster, not bare wood.
+     elements_.push_back({CityElementType::TreeCanopy,{x+dx,yy+.62f*scale,z+dz},{1.05f*scale,1.18f*scale,1.05f*scale},"newtreeleaves128"});
     }
     elements_.push_back({CityElementType::TreeCanopy,{x,yy+.65f*scale,z},{rad*1.35f,1.55f*scale,rad*1.35f},"newtreeleaves128"});
    }
