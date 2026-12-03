@@ -79,7 +79,7 @@ AVenturasCityBlockout::AVenturasCityBlockout()
     ApplySAArchive(PalmTrunks, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_vegaspalm01_128.M_SA_vegaspalm01_128"));
     ApplySAArchive(Curbs, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_comptwall23.M_SA_comptwall23"));
     ApplySAArchive(Planters, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_sw_wallbrick_06.M_SA_sw_wallbrick_06"));
-    ApplySAArchive(StreetBenches, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_venbuildwh_law2.M_SA_venbuildwh_law2"));
+    ApplySAArchive(StreetBenches, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_sw_wallbrick_06.M_SA_sw_wallbrick_06"));
 
     // Warm low-angle sun, subdued sky fill and amber horizon haze: evening scene preset.
     EveningSun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("EveningSun"));
