@@ -160,9 +160,9 @@ bool loadCJAnimations(Renderer&r){
  }
  if(p!=data.data()+data.size()){LOGE("Unexpected trailing bytes in baked GTA animation bundle");return false;}
  auto hasClip=[&](const char* wanted){for(const auto& clip:r.cjAnimations){if(clip.name.size()!=std::strlen(wanted))continue;bool same=true;for(size_t i=0;i<clip.name.size();++i)if(std::toupper(static_cast<unsigned char>(clip.name[i]))!=std::toupper(static_cast<unsigned char>(wanted[i]))){same=false;break;}if(same)return true;}return false;};
- r.cjAnimationsLoaded=hasClip("IDLE_STANCE")&&hasClip("WALK_player")&&hasClip("RUN_player");
- if(!r.cjAnimationsLoaded){r.cjAnimations.clear();LOGE("Baked animation bundle must contain idle, walk and run clips");return false;}
- LOGE("Loaded idle, walk and run GTA SA clips (%u FPS)",fps);return true;
+ r.cjAnimationsLoaded=hasClip("IDLE_VENTURAS")&&hasClip("WALK_VENTURAS")&&hasClip("RUN_VENTURAS");
+ if(!r.cjAnimationsLoaded){r.cjAnimations.clear();LOGE("Procedural Venturas animation bundle is incomplete");return false;}
+ LOGE("Loaded original Venturas procedural clips (%u FPS)",fps);return true;
 }
 void multiplyColumnMajor(const float*a,const float*b,float*out){
  for(int col=0;col<4;++col)for(int row=0;row<4;++row){float v=0;for(int k=0;k<4;++k)v+=a[k*4+row]*b[col*4+k];out[col*4+row]=v;}
@@ -176,7 +176,7 @@ void gtaSkinToRuntimeBasis(const float*source,float*out){
  out[3]=0.0f; out[7]=0.0f; out[11]=0.0f; out[15]=1.0f;
 }
 const AnimationClip* chooseCJClip(const Renderer&r){
- const char* wanted=r.player.animation==PlayerAnimation::Run?"RUN_player":(r.player.animation==PlayerAnimation::Walk?"WALK_player":"IDLE_STANCE");
+ const char* wanted=r.player.animation==PlayerAnimation::Run?"RUN_VENTURAS":(r.player.animation==PlayerAnimation::Walk?"WALK_VENTURAS":"IDLE_VENTURAS");
  for(const auto&clip:r.cjAnimations){
   if(clip.name.size()!=std::strlen(wanted))continue;bool same=true;
   for(size_t i=0;i<clip.name.size();++i)if(std::toupper(static_cast<unsigned char>(clip.name[i]))!=std::toupper(static_cast<unsigned char>(wanted[i]))){same=false;break;}
@@ -374,7 +374,7 @@ bool init(Renderer&r,ANativeWindow*window){
  glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  r.city.generateMediumDistrict();
  // Legacy SA world textures, blockout props and animation clips are not loaded.
- loadSkyTexture(r);loadVcs2ompWorld(r);loadCJParts(r);if(r.cjModelLoaded&&!loadCJTransform(r)){r.cjModelLoaded=false;LOGE("Character rendering disabled: normalization metadata is invalid");}loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
+ loadSkyTexture(r);loadVcs2ompWorld(r);loadCJParts(r);if(r.cjModelLoaded&&!loadCJTransform(r)){r.cjModelLoaded=false;LOGE("Character rendering disabled: normalization metadata is invalid");}if(r.cjModelLoaded)loadCJAnimations(r);loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
  for(int id=0;id<=18;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
  for(int id=22;id<=48;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
  LOGE("Legacy world textures skipped; VCS2OMP world instance streams indexed.");
@@ -545,7 +545,9 @@ void render(Renderer&r){
  const float moveC=std::cos(r.cameraYaw),moveS=std::sin(r.cameraYaw);
  JoystickInput move{r.joyX*moveC+r.joyY*moveS,-r.joyX*moveS+r.joyY*moveC,r.sprint};
  r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());
- // Animation clocks and animation-triggered footstep callbacks are disabled; the character stays in bind pose.
+ // Advance the Venturas-authored locomotion clip and restart cleanly on state changes.
+ if(r.lastCJAnimation!=r.player.animation){r.lastCJAnimation=r.player.animation;r.animationClock=0.0;}
+ if(r.cjAnimationsLoaded)r.animationClock+=dt;
  r.hud.health=std::clamp(r.player.health,0.0f,100.0f);
  r.hud.armour=std::clamp(r.player.armour,0.0f,100.0f);
  r.hud.dollars=r.player.dollars;
@@ -620,8 +622,9 @@ void render(Renderer&r){
   glUniform3f(r.modelPositionLoc,r.player.position.x,r.player.position.y+0.02f,r.player.position.z);
   glUniform1f(r.modelYawLoc,r.player.yawRadians);glUniform1f(r.modelScaleLoc,r.cjModelScale);glUniform3f(r.modelOffsetLoc,r.cjOffsetX,r.cjOffsetY,r.cjOffsetZ);
   glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
+  const AnimationClip*clip=r.cjAnimationsLoaded?chooseCJClip(r):nullptr;
   for(const auto&part:r.cjParts){
-   const bool animated=false;
+   const bool animated=clip&&part.skinVbo!=0&&uploadCJPalette(r,part,clip);
    glUniform1i(glGetUniformLocation(r.program,"useSkinning"),animated?1:0);
    bindVertexBuffer(r,part.vbo);
    if(animated){glBindBuffer(GL_ARRAY_BUFFER,part.skinVbo);glEnableVertexAttribArray(2);glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,GL_FALSE,20,nullptr);glEnableVertexAttribArray(3);glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,20,reinterpret_cast<void*>(4));}
