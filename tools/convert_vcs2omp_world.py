@@ -48,7 +48,7 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
 
     root=output/"world"; model_root=root/"models"; texture_root=root/"textures"; instance_root=root/"instances"
     for folder in (model_root,texture_root,instance_root): folder.mkdir(parents=True,exist_ok=True)
-    texture_ids=set(); converted=0; total_parts=0; total_vertices=0; untextured_models=[]
+    texture_ids=set(); converted=0; total_parts=0; total_vertices=0; untextured_models=[]; model_bounds={}
     txd_root=source/"models/vcs/TXD"
     for mid,rows in sorted(grouped.items()):
         reg=registrations[mid]; dff_path=source/reg["dff"]
@@ -73,7 +73,7 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
 
         out=model_root/str(mid); out.mkdir(parents=True,exist_ok=True)
         for stale in out.glob("part_*.bin"): stale.unlink()
-        manifest=[]; part=0
+        manifest=[]; part=0; model_points=[]
         for mesh in meshes:
             if not mesh.indices: continue
             matrix=mesh.transform or [1,0,0,0,0,1,0,0,0,0,1,0,0,0,0,1]
@@ -84,6 +84,7 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
                 qy=x*matrix[1]+y*matrix[5]+z*matrix[9]+matrix[13]
                 qz=x*matrix[2]+y*matrix[6]+z*matrix[10]+matrix[14]
                 positions.append(runtime_basis(qx,qy,qz))
+            model_points.extend(positions)
             uv=mesh.texcoords[0] if mesh.texcoords else []
             verts=bytearray()
             for idx in mesh.indices:
@@ -109,6 +110,8 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
             for count,key in manifest:
                 f.write(struct.pack("<I",count)); f.write(key.encode("ascii")[:16].ljust(16,bytes([0])))
         (out/"source.txt").write_text(f"DFF: {reg['dff']}\nTXD: {txd_label}\nParts: {part}\nInstances: {len(rows)}\n",encoding="utf-8")
+        if model_points:
+            model_bounds[mid]=tuple(min(p[i] for p in model_points) for i in range(3))+tuple(max(p[i] for p in model_points) for i in range(3))
         total_parts+=part; converted+=1
 
     # Each placement is a 3x4 affine matrix in the runtime coordinate basis.
@@ -119,9 +122,28 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
                 x,y,z=runtime_basis(float(row["x"]),float(row["y"]),float(row["z"]))
                 rot=convert_rotation_to_runtime(rotation_matrix(float(row["rot_x"]),float(row["rot_y"]),float(row["rot_z"])))
                 for axis in range(3): f.write(struct.pack("<4f",*rot[axis],(x,y,z)[axis]))
+    collision_records=[]
+    for mid,rows in sorted(grouped.items()):
+        bounds=model_bounds[mid]
+        min_corner,max_corner=bounds[:3],bounds[3:]
+        if any(max_corner[i]-min_corner[i]<0.05 for i in range(3)) or max(max_corner[i]-min_corner[i] for i in range(3))>120.0:
+            continue
+        corners=[(x,y,z) for x in (min_corner[0],max_corner[0])
+                         for y in (min_corner[1],max_corner[1])
+                         for z in (min_corner[2],max_corner[2])]
+        for row in rows:
+            tx,ty,tz=runtime_basis(float(row["x"]),float(row["y"]),float(row["z"]))
+            rot=convert_rotation_to_runtime(rotation_matrix(float(row["rot_x"]),float(row["rot_y"]),float(row["rot_z"])))
+            world_points=[tuple(sum(rot[i][j]*corner[j] for j in range(3))+(tx,ty,tz)[i] for i in range(3)) for corner in corners]
+            lo=[min(p[i] for p in world_points) for i in range(3)]
+            hi=[max(p[i] for p in world_points) for i in range(3)]
+            collision_records.append((lo[0]-0.12,lo[1],lo[2]-0.12,hi[0]+0.12,hi[1],hi[2]+0.12))
+    with (root/"collisions.bin").open("wb") as f:
+        f.write(struct.pack("<I",len(collision_records)))
+        for record in collision_records: f.write(struct.pack("<6f",*record))
     summary={"placements":len(placements),"converted_models":converted,"mesh_parts":total_parts,
              "texture_images":len(texture_ids),"triangle_vertices":total_vertices,
-             "untextured_models":untextured_models}
+             "untextured_models":untextured_models,"collision_boxes":len(collision_records)}
     (root/"summary.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(summary,sort_keys=True))
 
