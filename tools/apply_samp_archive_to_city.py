@@ -1,6 +1,6 @@
 # Run this single file in Unreal Editor after enabling the Python Editor Script Plugin.
-# It imports the 10 SHA-256-verified PNGs, builds their materials, then refreshes
-# every placed AVenturasCityBlockout actor so the roads, houses, roofs and windows
+# It imports the 13 SHA-256-verified PNGs, builds their materials, then refreshes
+# every placed AVenturasCityBlockout actor so the roads, houses, roofs, windows and tree foliage
 # receive the generated material assets. Evening lighting is part of the actor.
 import os
 import unreal
@@ -28,6 +28,8 @@ required_materials = [
     "M_SA_genroof02_128",
     "M_SA_badhousewallb01_256",
     "M_SA_des_dirtgrassmixbmp",
+    "M_SA_newtreeleaves128",
+    "M_SA_sm_bark_light",
 ]
 material_root = "/Game/Venturas/Materials/SAArchive/"
 missing = [
