@@ -61,6 +61,7 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/rwfury-env"
           "$RUNNER_TEMP/rwfury-env/bin/pip" install "rwfury==0.6.1"
           "$RUNNER_TEMP/rwfury-env/bin/python" tools/convert_cj.py "$RUNNER_TEMP/cesar-source" app/src/main/assets/cj
+          "$RUNNER_TEMP/rwfury-env/bin/python" tools/validate_cj_skinning.py "$RUNNER_TEMP/cesar-source/cesar.dff"
           test -s app/src/main/assets/cj/part_0.bin
           test -s app/src/main/assets/cj/source.txt
           grep -Eiq "^DFF: [^/]+\\.DFF$" app/src/main/assets/cj/source.txt
