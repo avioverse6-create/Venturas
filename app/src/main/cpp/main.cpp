@@ -369,13 +369,51 @@ void render(Renderer&r){
  hudv.clear();int ammo=std::max(0,r.hud.ammo);int ammoDigits=0,ammoTmp=ammo;do{++ammoDigits;ammoTmp/=10;}while(ammoTmp>0&&ammoDigits<4);
  float ax=0.683f;for(int k=0;k<ammoDigits;++k){int d=ammo%10;ammo/=10;ax-=0.018f;digit(hudv,d,ax,0.785f,0.014f,0.034f);}
  drawHud(hudv,1.0f,1.0f,1.0f,0.95f);
- // Radar disc, north marker and the district's street grid.
- drawHudSprite(r.hudRadarTexture,-0.985f,-0.985f,-0.665f,-0.485f);
+ // SA-MP-style live minimap: project the actual city roads and building footprints
+ // around the player, rotating the map with the camera heading.
+ const float mapCx=-0.815f,mapCy=-0.805f,mapRadius=0.142f,mapScale=mapRadius/58.0f;
+ drawHudSprite(r.hudRadarTexture,mapCx-mapRadius-0.012f,mapCy-mapRadius-0.012f,
+               mapCx+mapRadius+0.012f,mapCy+mapRadius+0.012f);
  hudv.clear();
- for(int k=0;k<5;++k){float x=-0.955f+k*0.060f;addRect(hudv,x,-0.955f,x+0.006f,-0.515f);}
- for(int k=0;k<5;++k){float y=-0.925f+k*0.095f;addRect(hudv,-0.980f,y,-0.670f,y+0.006f);}
- drawHud(hudv,0.25f,0.31f,0.27f,0.90f);
- drawHudSprite(r.hudNorthTexture,-0.835f,-0.535f,-0.805f,-0.505f);
+ auto mapPoint=[&](float wx,float wz){
+  const float dx=wx-r.player.position.x,dz=wz-r.player.position.z;
+  const float mx=(dx*std::cos(r.cameraYaw)-dz*std::sin(r.cameraYaw))*mapScale;
+  const float my=(dx*std::sin(r.cameraYaw)+dz*std::cos(r.cameraYaw))*mapScale;
+  return std::pair<float,float>{mapCx+mx,mapCy+my};
+ };
+ auto mapQuad=[&](float x,float z,float sx,float sz,float cr,float cg,float cb){
+  const float cs=std::cos(r.cameraYaw),sn=std::sin(r.cameraYaw);
+  const float hx=sx*.5f,hz=sz*.5f;
+  const float wx[4]={-hx,hx,hx,-hx},wz[4]={-hz,-hz,hz,hz};
+  Vertex vv[6];const int order[6]={0,1,2,0,2,3};
+  for(int q=0;q<6;++q){int k=order[q];auto p=mapPoint(x+wx[k],z+wz[k]);
+   vv[q]={p.first,p.second,0,1,0,0};}
+  hudv.insert(hudv.end(),vv,vv+6);
+ };
+ // Roads are light grey strips; buildings are muted blocks, both taken from CityLayout.
+ for(const auto&e:r.city.elements()){
+  if(e.type!=CityElementType::Road&&e.type!=CityElementType::BuildingLot)continue;
+  const float dx=e.center.x-r.player.position.x,dz=e.center.z-r.player.position.z;
+  if(dx*dx+dz*dz>58.0f*58.0f)continue;
+  mapQuad(e.center.x,e.center.z,e.size.x,e.size.z,
+          e.type==CityElementType::Road?0.68f:0.18f,
+          e.type==CityElementType::Road?0.70f:0.22f,
+          e.type==CityElementType::Road?0.73f:0.25f);
+ }
+ drawHud(hudv,0.63f,0.67f,0.64f,0.96f);
+ // Player arrow stays at the centre and points in the camera direction.
+ hudv.clear();
+ const float arrowA=r.cameraYaw;
+ const float ax0=mapCx+std::sin(arrowA)*0.018f,ay0=mapCy+std::cos(arrowA)*0.018f;
+ const float bx0=mapCx+std::cos(arrowA)*0.010f-std::sin(arrowA)*0.010f;
+ const float by0=mapCy-std::sin(arrowA)*0.010f-std::cos(arrowA)*0.010f;
+ const float cx0=mapCx-std::cos(arrowA)*0.010f-std::sin(arrowA)*0.010f;
+ const float cy0=mapCy+std::sin(arrowA)*0.010f-std::cos(arrowA)*0.010f;
+ hudv.push_back({ax0,ay0,0,1,0,0});hudv.push_back({bx0,by0,0,1,0,0});hudv.push_back({cx0,cy0,0,1,0,0});
+ drawHud(hudv,1.0f,1.0f,1.0f,1.0f);
+ // Compass marker rotates with the camera.
+ drawHudSprite(r.hudNorthTexture,mapCx-0.012f,mapCy+mapRadius+0.006f,
+               mapCx+0.012f,mapCy+mapRadius+0.030f);
  // Semi-transparent touch joystick on the right, leaving the classic radar unobstructed.
  hudv.clear();float jx=0.73f,jy=-0.70f;
  for(int k=0;k<32;++k){float a0=k*6.28318f/32,a1=(k+1)*6.28318f/32;
