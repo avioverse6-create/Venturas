@@ -145,9 +145,9 @@ void render(Renderer&r){
  float aspect=static_cast<float>(r.width)/std::max(1,r.height);
  std::array<std::vector<Vertex>,kSampTextureCatalog.size()> batches;std::vector<Vertex> solid;
  // Full district ground uses the SA desert dirt blend texture beneath streets and lots.
- const int groundIndex=textureIndex("des_dirt2blend");
+ const int groundIndex=textureIndex("des_dirtgrassmixbmp");
  if(groundIndex>=0&&r.textureReady[static_cast<size_t>(groundIndex)])
-  plane(batches[static_cast<size_t>(groundIndex)],r.player.position.x,-0.12f,r.player.position.z,700.0f,700.0f,cam,right,up,forward,aspect,90,90);
+  plane(batches[static_cast<size_t>(groundIndex)],r.player.position.x,-0.14f,r.player.position.z,900.0f,900.0f,cam,right,up,forward,aspect,120,120);
  for(const auto&e:r.city.elements()){
   int ti=textureIndex(e.materialSlot);if(ti<0||!r.textureReady[static_cast<size_t>(ti)])continue;
   auto&out=batches[static_cast<size_t>(ti)];float x=e.center.x,y=e.center.y,z=e.center.z,sx=e.size.x,sy=e.size.y,sz=e.size.z;
