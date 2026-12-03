@@ -94,7 +94,9 @@ def main(root: Path, out: Path) -> None:
     scale = 1.8/(high-low)
     cx = sum(p[0] for _,pts in transformed for p in pts)/sum(len(pts) for _,pts in transformed)
     cz = sum(p[2] for _,pts in transformed for p in pts)/sum(len(pts) for _,pts in transformed)
+    # Keep source-space vertices and skin matrices consistent. Apply normalization after GPU skinning.
     out.mkdir(parents=True, exist_ok=True)
+    (out / "model_transform.bin").write_bytes(struct.pack("<4f", scale, cx, low, cz))
     # Remove stale output so the runtime cannot mix model versions.
     for stale in out.glob("part_*.*"):
         stale.unlink()
@@ -113,7 +115,7 @@ def main(root: Path, out: Path) -> None:
             u = uv[idx*2] if len(uv) >= idx*2+2 else 0.0
             v = uv[idx*2+1] if len(uv) >= idx*2+2 else 0.0
             # Venturas uses Y-up world coordinates and Z-forward player heading.
-            verts += struct.pack("<6f", (x-cx)*scale, (y-low)*scale, (z-cz)*scale, 1.0, u, 1.0-v)
+            verts += struct.pack("<6f", x, y, z, 1.0, u, 1.0-v)
         if not verts:
             continue
         if part_id >= 32:
@@ -150,22 +152,14 @@ def main(root: Path, out: Path) -> None:
             # matrix. Some community-exported DFFs contain NaN placeholders for
             # unused palette entries; keep those slots identity, but never mask
             # an invalid matrix that can deform an actual vertex.
-            # This community CJ rig has a small number of vertex influences
-            # outside its declared used-bone remap table. Redirect only those
-            # malformed influences to the pelvis/root palette entry.
-            pelvis = next((b for b in skeleton if int(b.node_id) == 1), skeleton[0])
-            pelvis_node = int(pelvis.node_index)
-            fallback_slot = next(
-                (i for i, node in enumerate(skin_plugin.used_bone_indices)
-                 if int(node) == pelvis_node), 0
-            )
+            # Never redirect malformed influences to the pelvis: that creates catastrophic deformation.
+            # Invalid influences are discarded per vertex and valid weights are renormalized.
             active_bones = set()
             for vertex_slot, weight in zip(mesh.bone_indices, mesh.bone_weights):
                 if weight > 1e-8:
                     slot = int(vertex_slot)
-                    if slot < 0 or slot >= len(skin_plugin.used_bone_indices):
-                        slot = fallback_slot
-                    active_bones.add(int(skin_plugin.used_bone_indices[slot]))
+                    if 0 <= slot < len(skin_plugin.used_bone_indices):
+                        active_bones.add(int(skin_plugin.used_bone_indices[slot]))
             for node_index in skin_plugin.used_bone_indices:
                 if node_index < 0 or node_index >= 64 or node_index >= len(skin_plugin.inverse_matrices):
                     raise SystemExit(f"Invalid inverse-bind palette in mesh {mesh.name!r}")
@@ -204,22 +198,22 @@ def main(root: Path, out: Path) -> None:
                 if len(palette_slots) != 4 or len(weights) != 4:
                     raise SystemExit(f"Incomplete bone indices in mesh {mesh.name!r}")
                 palette = source_geom.skin.used_bone_indices
-                # Repair malformed out-of-range slots in this third-party rig
-                # by assigning their influence to the pelvis/root bone.
-                palette_slots = [
-                    int(slot) if 0 <= int(slot) < len(palette) else fallback_slot
-                    for slot in palette_slots
-                ]
-                bones = [int(palette[slot]) for slot in palette_slots]
                 valid_node_indices = {int(bone.node_index) for bone in skeleton}
-                if any(b not in valid_node_indices or b > 63 for b in bones):
-                    raise SystemExit(f"Skin palette references an unknown/out-of-range HAnim node index in mesh {mesh.name!r}")
                 if any(not math.isfinite(w) or w < 0.0 for w in weights):
                     raise SystemExit(f"Invalid skin weights in mesh {mesh.name!r}")
-                total = sum(weights)
+                bones, clean_weights = [], []
+                for slot, weight in zip(palette_slots, weights):
+                    slot = int(slot)
+                    if weight <= 1e-8 or slot < 0 or slot >= len(palette):
+                        bones.append(0); clean_weights.append(0.0); continue
+                    node = int(palette[slot])
+                    if node not in valid_node_indices or node > 63:
+                        bones.append(0); clean_weights.append(0.0); continue
+                    bones.append(node); clean_weights.append(float(weight))
+                total = sum(clean_weights)
                 if total <= 1e-8:
-                    raise SystemExit(f"Zero skin weights in mesh {mesh.name!r}")
-                skin += struct.pack("<4B4f", *bones, *(w/total for w in weights))
+                    raise SystemExit(f"Vertex {idx} in {mesh.name!r} has no valid bone influences; refusing corrupt geometry")
+                skin += struct.pack("<4B4f", *bones, *(w/total for w in clean_weights))
             (out / f"part_{part_id}.skin.bin").write_bytes(struct.pack("<I", len(mesh.indices)) + skin)
             skin_part_count += 1
         part_id += 1
@@ -259,7 +253,8 @@ def main(root: Path, out: Path) -> None:
         f"RenderWare meshes: {part_id}\nOriginal model skeleton: {len(skeleton)} HAnim bones\n"
         f"Skinned geometries: {len(skinned_geometries)}\n"
         f"Exported skin-weight parts: {skin_part_count}\n"
-        f"Skin indices remapped from compact geometry palettes to HAnim node indices\n"
+        f"Skin indices validated; invalid influences removed and remaining weights renormalized\n"
+        f"Normalization deferred until after GPU skinning: scale={scale:.9g}, center=({cx:.9g},{low:.9g},{cz:.9g})\n"
         f"Exported skeleton: skeleton.json ({len(skeleton)} bones)\n"
         f"Runtime: four-weight GPU skinning with per-mesh inverse bind matrices and sampled GTA IFP clips\n",
         encoding="utf-8")
