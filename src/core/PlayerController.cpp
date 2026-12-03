@@ -9,8 +9,10 @@ void PlayerController::update(PlayerState&p,JoystickInput in,float dt,const Coll
  float ground=0.0f;
  // Resolve spawn against imported world collision in runtime Y-up coordinates.
  if(!p.spawnResolved){
-  if(!world.groundHeightAt(p.position.x,p.position.z,p.position.y,5.0f,0.75f,0.70f,ground))return;
-  p.position.y=ground+0.045f;p.verticalVelocity=0.0f;p.grounded=true;p.spawnResolved=true;
+  Vec3 spawnGround{};
+  if(!world.nearestGroundPoint(p.position,250.0f,spawnGround))return;
+  p.position.x=spawnGround.x;p.position.z=spawnGround.z;p.position.y=spawnGround.y+0.045f;
+  p.verticalVelocity=0.0f;p.grounded=true;p.spawnResolved=true;
  }
  // Snap to nearby walkable support; otherwise apply gravity instead of keeping a false airborne walk state.
  if(world.groundHeightAt(p.position.x,p.position.z,p.position.y,0.65f,0.35f,0.55f,ground)){
