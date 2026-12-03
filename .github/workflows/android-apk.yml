@@ -128,8 +128,11 @@ jobs:
               cj_meshes = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bin")]
               if not cj_meshes:
                   raise SystemExit("APK missing converted original CJ RenderWare meshes")
-              if "assets/cj/source.txt" not in names:
-                  raise SystemExit("APK missing CJ model source attribution")
+              if "assets/cj/source.txt" not in names or "assets/cj/skeleton.json" not in names:
+                  raise SystemExit("APK missing CJ model attribution or HAnim skeleton")
+              skin_parts = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".skin.bin")]
+              if len(skin_parts) != len(cj_meshes):
+                  raise SystemExit("APK missing per-vertex CJ skin weights")
               sky = [p for p in names if p.endswith("sky/realistic_day_cumulus.png")]
               if not sky:
                   raise SystemExit("APK missing CC0 sky panorama")
