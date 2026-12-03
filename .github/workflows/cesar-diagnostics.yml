@@ -25,3 +25,5 @@ jobs:
           python tools/validate_cj_skinning.py "$RUNNER_TEMP/cesar.dff"
 
 # rerun
+
+# rerun atomic-space bind tests
