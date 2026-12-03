@@ -37,6 +37,28 @@ jobs:
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
       - name: Build debug APK
         run: gradle --no-daemon assembleDebug
+      - name: Verify APK contains all SA-MP textures and native game library
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          apk = "app/build/outputs/apk/debug/app-debug.apk"
+          expected = [
+              "badhousewallb01_256.png", "brickred.png", "comptwall23.png",
+              "des_dirt2blend.png", "des_dirt2track.png", "des_dirtgrassmixbmp.png",
+              "des_dirtgrassmixc.png", "genroof02_128.png", "newtreeleaves128.png",
+              "sm_bark_light.png", "sw_wallbrick_06.png", "vegaspalm01_128.png",
+              "venbuildwh_law2.png",
+          ]
+          with zipfile.ZipFile(apk) as z:
+              names = set(z.namelist())
+              missing = [name for name in expected if not any(p.endswith("/" + name) or p == "assets/" + name for p in names)]
+              libs = [p for p in names if p.endswith("/libventuras.so")]
+              if missing:
+                  raise SystemExit("APK missing SA-MP PNGs: " + ", ".join(missing))
+              if not libs:
+                  raise SystemExit("APK missing native libventuras.so")
+              print("Verified 13/13 SA-MP textures and native library:", libs)
+          PY
       - uses: actions/upload-artifact@v4
         with:
           name: Venturas-debug-apk
