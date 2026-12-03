@@ -3,16 +3,42 @@
 namespace venturas {
 void CityLayout::generateMediumDistrict(){
  elements_.clear();constexpr float b=28.0f;constexpr int nx=4,nz=3;
- // Continuous, level road grid. Every crossing shares one exact elevation.
- for(int x=0;x<=nx;++x){float px=x*b;
-  elements_.push_back({CityElementType::Road,{px,0.0f,42},{8,.08f,112},"road1256"});
-  elements_.push_back({CityElementType::Sidewalk,{px-5,.075f,42},{2,.12f,112},"vegaspavement2_256"});
-  elements_.push_back({CityElementType::Sidewalk,{px+5,.075f,42},{2,.12f,112},"vegaspavement2_256"});
+ // Build a road grid without overlapping coplanar rectangles: road segments stop at
+ // each junction and a single square intersection tile fills the gap.
+ constexpr float roadHalf=4.0f, curbHalf=5.0f;
+ for(int ix=0;ix<=nx;++ix){
+  const float px=ix*b;
+  for(int iz=0;iz<nz;++iz){
+   const float z0=iz*b+roadHalf,z1=(iz+1)*b-roadHalf;
+   elements_.push_back({CityElementType::Road,{px,0.0f,(z0+z1)*.5f},{8,.08f,z1-z0},"road1256"});
+  }
  }
- for(int z=0;z<=nz;++z){float pz=z*b;
-  elements_.push_back({CityElementType::Road,{42,0.0f,pz},{120,.08f,8},"road1256"});
-  elements_.push_back({CityElementType::Sidewalk,{42,.075f,pz-5},{120,.12f,2},"vegaspavement2_256"});
-  elements_.push_back({CityElementType::Sidewalk,{42,.075f,pz+5},{120,.12f,2},"vegaspavement2_256"});
+ for(int iz=0;iz<=nz;++iz){
+  const float pz=iz*b;
+  for(int ix=0;ix<nx;++ix){
+   const float x0=ix*b+roadHalf,x1=(ix+1)*b-roadHalf;
+   elements_.push_back({CityElementType::Road,{(x0+x1)*.5f,0.0f,pz},{x1-x0,.08f,8},"road1256"});
+  }
+ }
+ for(int ix=0;ix<=nx;++ix)for(int iz=0;iz<=nz;++iz){
+  elements_.push_back({CityElementType::Road,{ix*b,0.0f,iz*b},{8,.081f,8},"road1256"});
+ }
+ // Sidewalk segments are split at junctions as well, so they never z-fight.
+ for(int ix=0;ix<=nx;++ix){
+  const float px=ix*b;
+  for(int iz=0;iz<nz;++iz){
+   const float z0=iz*b+roadHalf,z1=(iz+1)*b-roadHalf;
+   for(float side:{-1.0f,1.0f})
+    elements_.push_back({CityElementType::Sidewalk,{px+side*curbHalf,.075f,(z0+z1)*.5f},{2,.12f,z1-z0},"vegaspavement2_256"});
+  }
+ }
+ for(int iz=0;iz<=nz;++iz){
+  const float pz=iz*b;
+  for(int ix=0;ix<nx;++ix){
+   const float x0=ix*b+roadHalf,x1=(ix+1)*b-roadHalf;
+   for(float side:{-1.0f,1.0f})
+    elements_.push_back({CityElementType::Sidewalk,{(x0+x1)*.5f,.075f,pz+side*curbHalf},{x1-x0,.12f,2},"vegaspavement2_256"});
+  }
  }
  constexpr const char* walls[]{"brickred","venbuildwh_law2","sw_wallbrick_06"};
  auto addTree=[&](float x,float z,int kind,float scale){
