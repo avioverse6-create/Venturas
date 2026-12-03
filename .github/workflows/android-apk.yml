@@ -63,7 +63,13 @@ jobs:
                   raise SystemExit("APK missing SA-MP PNGs: " + ", ".join(missing))
               if not libs:
                   raise SystemExit("APK missing native libventuras.so")
-              print("Verified 13/13 SA-MP textures and native library:", libs)
+              sky = [p for p in names if p.endswith("sky/realistic_day_cumulus.png")]
+              if not sky:
+                  raise SystemExit("APK missing CC0 sky panorama")
+              with z.open(sky[0]) as image:
+                  if image.read(8) != b"\\x89PNG\\r\\n\\x1a\\n":
+                      raise SystemExit("Sky panorama is not a PNG")
+              print("Verified 13/13 SA-MP textures, CC0 sky panorama and native library:", libs)
           PY
       - uses: actions/upload-artifact@v4
         with:
