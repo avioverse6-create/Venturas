@@ -129,6 +129,31 @@ def main(root: Path, out: Path) -> None:
         # Preserve the original four-influence skin data alongside the bind-pose
         # vertex stream. This preserves the original influences for the Android skinning path.
         if mesh.has_skinning:
+            # Store this geometry's own inverse-bind palette beside the part.
+            # A DFF may reuse a skeleton across geometries while each geometry
+            # carries its own SkinPLG inverse matrices.
+            skin_plugin = source_geom.skin
+            if len(skin_plugin.inverse_matrices) != skin_plugin.num_bones:
+                raise SystemExit(f"Incomplete inverse-bind matrices in mesh {mesh.name!r}")
+            bind_palette = [None] * 64
+            for node_index in range(64):
+                bind_palette[node_index] = (
+                    [1.0, 0.0, 0.0, 0.0,
+                     0.0, 1.0, 0.0, 0.0,
+                     0.0, 0.0, 1.0, 0.0,
+                     0.0, 0.0, 0.0, 1.0]
+                )
+            for palette_index, node_index in enumerate(skin_plugin.used_bone_indices):
+                if node_index < 0 or node_index >= 64 or palette_index >= len(skin_plugin.inverse_matrices):
+                    raise SystemExit(f"Invalid inverse-bind palette in mesh {mesh.name!r}")
+                matrix = [float(v) for v in skin_plugin.inverse_matrices[palette_index]]
+                if len(matrix) != 16 or not all(math.isfinite(v) for v in matrix):
+                    raise SystemExit(f"Invalid inverse-bind matrix in mesh {mesh.name!r}")
+                bind_palette[int(node_index)] = matrix
+            bind_blob = bytearray()
+            for matrix in bind_palette:
+                bind_blob += struct.pack("<16f", *matrix)
+            (out / f"part_{part_id}.bind.bin").write_bytes(bind_blob)
             if len(mesh.bone_indices) != mesh.vertex_count * 4 or len(mesh.bone_weights) != mesh.vertex_count * 4:
                 raise SystemExit(f"Incomplete skin weights in mesh {mesh.name!r}")
             skin = bytearray()
