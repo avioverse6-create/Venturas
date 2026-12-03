@@ -54,6 +54,9 @@ bool loadTexture(Renderer&r,size_t i){
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
+ GLint extCount=0;glGetIntegerv(GL_NUM_EXTENSIONS,&extCount);bool hasAniso=false;
+ for(GLint ei=0;ei<extCount;++ei){const char* ex=reinterpret_cast<const char*>(glGetStringi(GL_EXTENSIONS,static_cast<GLuint>(ei)));if(ex&&std::strcmp(ex,"GL_EXT_texture_filter_anisotropic")==0){hasAniso=true;break;}}
+ if(hasAniso){GLfloat maxAniso=1.0f;glGetFloatv(0x84FF,&maxAniso);glTexParameterf(GL_TEXTURE_2D,0x84FE,std::min(maxAniso,8.0f));}
  glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
  glGenerateMipmap(GL_TEXTURE_2D);stbi_image_free(pixels);r.textureReady[i]=true;
  LOGE("Loaded SA texture %s (%dx%d)",file,w,h);return true;
@@ -71,6 +74,9 @@ bool loadSkyTexture(Renderer&r){
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);
  glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ GLint extCount=0;glGetIntegerv(GL_NUM_EXTENSIONS,&extCount);bool hasAniso=false;
+ for(GLint ei=0;ei<extCount;++ei){const char* ex=reinterpret_cast<const char*>(glGetStringi(GL_EXTENSIONS,static_cast<GLuint>(ei)));if(ex&&std::strcmp(ex,"GL_EXT_texture_filter_anisotropic")==0){hasAniso=true;break;}}
+ if(hasAniso){GLfloat maxAniso=1.0f;glGetFloatv(0x84FF,&maxAniso);glTexParameterf(GL_TEXTURE_2D,0x84FE,std::min(maxAniso,8.0f));}
  glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
  glGenerateMipmap(GL_TEXTURE_2D);stbi_image_free(pixels);
  LOGE("Loaded CC0 sky panorama (%dx%d)",w,h);return true;
@@ -84,7 +90,7 @@ bool init(Renderer&r,ANativeWindow*window){
  if(r.context==EGL_NO_CONTEXT||r.surface==EGL_NO_SURFACE||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return false;
  eglQuerySurface(r.display,r.surface,EGL_WIDTH,&r.width);eglQuerySurface(r.display,r.surface,EGL_HEIGHT,&r.height);
  const char* vs="#version 300 es\nlayout(location=0)in vec4 p;layout(location=1)in vec2 uvIn;out vec2 uv;void main(){gl_Position=p;uv=uvIn;}";
- const char* fs="#version 300 es\nprecision mediump float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform int useSky;uniform vec4 tint;uniform vec3 skyRight;uniform vec3 skyUp;uniform vec3 skyForward;uniform float skyAspect;out vec4 outColor;void main(){if(useSky==1){vec2 ndc=uv*2.0-1.0;vec3 d=normalize(skyForward+skyRight*ndc.x*0.7002*skyAspect+skyUp*ndc.y*0.7002);float lon=atan(d.x,d.z);float lat=asin(clamp(d.y,-1.0,1.0));vec2 suv=vec2(lon/6.28318530718+0.5,lat/3.14159265359+0.5);outColor=texture(tex,suv);}else{outColor=useTex==1?texture(tex,uv)*tint:tint;}}";
+ const char* fs="#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform int useSky;uniform vec4 tint;uniform vec3 skyRight;uniform vec3 skyUp;uniform vec3 skyForward;uniform float skyAspect;out vec4 outColor;void main(){if(useSky==1){vec2 ndc=uv*2.0-1.0;vec3 d=normalize(skyForward+skyRight*ndc.x*0.7002*skyAspect+skyUp*ndc.y*0.7002);float lon=atan(d.x,d.z);float lat=asin(clamp(d.y,-1.0,1.0));float skyV=0.36+max(lat,0.0)*0.40743665;vec2 suv=vec2(lon/6.28318530718+0.5,skyV);outColor=texture(tex,suv);}else{outColor=useTex==1?texture(tex,uv)*tint:tint;}}";
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);r.program=glCreateProgram();glAttachShader(r.program,v);glAttachShader(r.program,f);glLinkProgram(r.program);glDeleteShader(v);glDeleteShader(f);
  GLint linked=0;glGetProgramiv(r.program,GL_LINK_STATUS,&linked);if(!linked){LOGE("program link failed");return false;}
  r.texLoc=glGetUniformLocation(r.program,"tex");r.useTexLoc=glGetUniformLocation(r.program,"useTex");r.colorLoc=glGetUniformLocation(r.program,"tint");r.useSkyLoc=glGetUniformLocation(r.program,"useSky");r.skyRightLoc=glGetUniformLocation(r.program,"skyRight");r.skyUpLoc=glGetUniformLocation(r.program,"skyUp");r.skyForwardLoc=glGetUniformLocation(r.program,"skyForward");r.skyAspectLoc=glGetUniformLocation(r.program,"skyAspect");
@@ -205,7 +211,7 @@ void render(Renderer&r){
   glBufferData(GL_ARRAY_BUFFER,sky.size()*sizeof(Vertex),sky.data(),GL_STATIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(sky.size()));
   glDepthMask(GL_TRUE);glEnable(GL_DEPTH_TEST);glUniform1i(r.useSkyLoc,0);
  }
- // No screen-space fake sun/cloud sprites: sky is kept clear until the licensed panoramic sky asset is bound.\n glEnable(GL_DEPTH_TEST);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
+ glEnable(GL_DEPTH_TEST);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
  for(size_t i=0;i<batches.size();++i)if(!batches[i].empty()){
   glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glBufferData(GL_ARRAY_BUFFER,batches[i].size()*sizeof(Vertex),batches[i].data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(batches[i].size()));
  }
