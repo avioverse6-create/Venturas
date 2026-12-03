@@ -199,12 +199,14 @@ void AVenturasCityBlockout::AddBuilding(FVector Center, FVector Size, int32 Faca
                    Center.Z + Size.Z * 0.5f + 42.0f),
            FVector(170.0f, 120.0f, 55.0f), false);
 
+    const float DoorWidth = FMath::Clamp(Size.X * 0.16f, 110.0f, 190.0f);
+
     // Give each facade family a distinct roofline and street-level identity.
     if (FacadeStyle == 0)
     {
         // Low-rise commercial buildings: sloped canopy beams and a deep shop awning.
         AddBox(BuildingStone, FVector(Center.X, FrontY - 92.0f, ShopZ + 118.0f),
-               FVector(Size.X * 0.88f, 190.0f, 24.0f), false);
+               FVector(Size.X * 0.88f, 190.0f, 24.0f), false, FRotator(0.0f, 0.0f, 4.0f));
         AddBox(BuildingStone, FVector(Center.X, FrontY - 178.0f, ShopZ + 68.0f),
                FVector(Size.X * 0.88f, 18.0f, 110.0f), false);
         AddBox(BuildingStone, FVector(Center.X - Size.X * 0.43f, FrontY - 100.0f, ShopZ + 58.0f),
@@ -268,7 +270,6 @@ void AVenturasCityBlockout::AddBuilding(FVector Center, FVector Size, int32 Faca
     }
 
     // A visible entrance surround anchors each facade at street level.
-    const float DoorWidth = FMath::Clamp(Size.X * 0.16f, 110.0f, 190.0f);
     AddBox(BuildingStone,
            FVector(Center.X, FrontY - 2.0f, Center.Z - Size.Z * 0.5f + 105.0f),
            FVector(DoorWidth + 34.0f, 18.0f, 220.0f), false);
