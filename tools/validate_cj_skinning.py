@@ -133,3 +133,5 @@ if __name__ == "__main__":
     if len(sys.argv) != 2:
         raise SystemExit("usage: validate_cj_skinning.py cesar.dff")
     main(Path(sys.argv[1]))
+
+# CI executes this validator before any Android package is assembled.
