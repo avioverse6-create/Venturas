@@ -90,7 +90,7 @@ bool init(Renderer&r,ANativeWindow*window){
  if(r.context==EGL_NO_CONTEXT||r.surface==EGL_NO_SURFACE||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return false;
  eglQuerySurface(r.display,r.surface,EGL_WIDTH,&r.width);eglQuerySurface(r.display,r.surface,EGL_HEIGHT,&r.height);
  const char* vs="#version 300 es\nlayout(location=0)in vec4 p;layout(location=1)in vec2 uvIn;uniform int screenSpace;uniform vec3 cameraPosition;uniform vec3 cameraRight;uniform vec3 cameraUp;uniform vec3 cameraForward;uniform float viewAspect;out vec2 uv;void main(){if(screenSpace==1){gl_Position=p;}else{vec3 d=p.xyz-cameraPosition;float z=dot(d,cameraForward);float x=dot(d,cameraRight)/(0.7002*viewAspect);float y=dot(d,cameraUp)/0.7002;float clipZ=((180.0+0.15)/(180.0-0.15))*z-(2.0*180.0*0.15/(180.0-0.15));gl_Position=vec4(x,y,clipZ,z);}uv=uvIn;}";
- const char* fs="#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform int useSky;uniform vec4 tint;uniform vec3 skyRight;uniform vec3 skyUp;uniform vec3 skyForward;uniform float skyAspect;out vec4 outColor;void main(){if(useSky==1){vec2 ndc=uv*2.0-1.0;vec3 d=normalize(skyForward+skyRight*ndc.x*0.7002*skyAspect+skyUp*ndc.y*0.7002);float lon=atan(d.x,d.z);float lat=asin(clamp(d.y,-1.0,1.0));float skyV=0.36+max(lat,0.0)*0.40743665;vec2 suv=vec2(lon/6.28318530718+0.5,skyV);outColor=texture(tex,suv);}else{outColor=useTex==1?texture(tex,uv)*tint:tint;}}";
+ const char* fs="#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform int useSky;uniform vec4 tint;uniform vec3 skyRight;uniform vec3 skyUp;uniform vec3 skyForward;uniform float skyAspect;out vec4 outColor;void main(){if(useSky==1){vec2 ndc=uv*2.0-1.0;vec3 d=normalize(skyForward+skyRight*ndc.x*0.7002*skyAspect+skyUp*ndc.y*0.7002);float lon=atan(d.x,d.z);float lat=asin(clamp(d.y,-1.0,1.0));float skyV=0.5-lat/3.14159265;vec2 suv=vec2(lon/6.28318530718+0.5,skyV);outColor=texture(tex,suv);}else{outColor=useTex==1?texture(tex,uv)*tint:tint;}}";
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);r.program=glCreateProgram();glAttachShader(r.program,v);glAttachShader(r.program,f);glLinkProgram(r.program);glDeleteShader(v);glDeleteShader(f);
  GLint linked=0;glGetProgramiv(r.program,GL_LINK_STATUS,&linked);if(!linked){LOGE("program link failed");return false;}
  r.texLoc=glGetUniformLocation(r.program,"tex");r.useTexLoc=glGetUniformLocation(r.program,"useTex");r.colorLoc=glGetUniformLocation(r.program,"tint");r.useSkyLoc=glGetUniformLocation(r.program,"useSky");r.skyRightLoc=glGetUniformLocation(r.program,"skyRight");r.skyUpLoc=glGetUniformLocation(r.program,"skyUp");r.skyForwardLoc=glGetUniformLocation(r.program,"skyForward");r.skyAspectLoc=glGetUniformLocation(r.program,"skyAspect");r.screenSpaceLoc=glGetUniformLocation(r.program,"screenSpace");r.cameraPosLoc=glGetUniformLocation(r.program,"cameraPosition");r.cameraRightLoc=glGetUniformLocation(r.program,"cameraRight");r.cameraUpLoc=glGetUniformLocation(r.program,"cameraUp");r.cameraForwardLoc=glGetUniformLocation(r.program,"cameraForward");r.viewAspectLoc=glGetUniformLocation(r.program,"viewAspect");
@@ -124,8 +124,40 @@ void box(std::vector<Vertex>&o,float x,float y,float z,float sx,float sy,float s
 }
 void treeCross(std::vector<Vertex>&o,float x,float y,float z,float width,float height){
  const float w=width*0.5f,h=height;
+ // Three intersecting leaf planes make a volumetric crown instead of a flat billboard.
  quad(o,{x-w,y,z},{x+w,y,z},{x+w,y+h,z},{x-w,y+h,z});
  quad(o,{x,y,z-w},{x,y,z+w},{x,y+h,z+w},{x,y+h,z-w});
+ const float d=w*0.70710678f;
+ quad(o,{x-d,y,z-d},{x+d,y,z+d},{x+d,y+h,z+d},{x-d,y+h,z-d});
+}
+void branchMesh(std::vector<Vertex>&o,V3 a,V3 b,float radius){
+ V3 axis=norm(sub(b,a));V3 ref=std::fabs(axis.y)<0.88f?V3{0,1,0}:V3{1,0,0};
+ V3 side=norm(cross(axis,ref)),up=norm(cross(axis,side));
+ constexpr int sides=5;
+ for(int i=0;i<sides;++i){
+  float a0=6.2831853f*i/sides,a1=6.2831853f*(i+1)/sides;
+  V3 r0=add(mul(side,std::cos(a0)),mul(up,std::sin(a0)));
+  V3 r1=add(mul(side,std::cos(a1)),mul(up,std::sin(a1)));
+  V3 p0=add(a,mul(r0,radius)),p1=add(a,mul(r1,radius));
+  V3 q0=add(b,mul(r0,radius*0.58f)),q1=add(b,mul(r1,radius*0.58f));
+  quad(o,p0,p1,q1,q0);
+ }
+}
+void mountainRange(std::vector<Vertex>&o,float cx,float cz,float length,float peak,float depth,int seed){
+ constexpr int nx=44,nz=18;
+ auto point=[&](int ix,int iz){
+  float u=static_cast<float>(ix)/nx,v=static_cast<float>(iz)/nz;
+  float along=(u-.5f)*length,across=(v-.5f)*depth;
+  float envelope=std::exp(-(across*across)/(depth*depth*.105f));
+  float ridge=peak*(.60f+.19f*std::sin(u*13.7f+seed)+.13f*std::sin(u*29.1f+seed*2)+.08f*std::cos(u*47.3f+seed*3));
+  float crags=2.8f*std::sin(u*36.0f+v*21.0f+seed)+1.3f*std::cos(u*71.0f-v*33.0f+seed);
+  float y=-.10f+std::max(0.0f,envelope*(ridge+crags));
+  return V3{cx+along,y,cz+across};
+ };
+ for(int z=0;z<nz;++z)for(int x=0;x<nx;++x){
+  V3 a=point(x,z),b=point(x+1,z),c=point(x+1,z+1),d=point(x,z+1);
+  quad(o,a,b,c,d,length/13.0f/nx,depth/13.0f/nz);
+ }
 }
 void bindVertexBuffer(Renderer&r,GLuint buffer){
  glBindBuffer(GL_ARRAY_BUFFER,buffer);
@@ -140,11 +172,23 @@ void buildWorld(Renderer&r){
  for(const auto&e:r.city.elements()){
   int ti=textureIndex(e.materialSlot);if(ti<0)continue;
   auto&out=batches[static_cast<size_t>(ti)];float x=e.center.x,y=e.center.y,z=e.center.z,sx=e.size.x,sy=e.size.y,sz=e.size.z;
+  if(e.type==CityElementType::Mountain){
+   mountainRange(out,x,z,sx,sy,sz,static_cast<int>(std::fabs(x+z))%17+1);
+   continue;
+  }
   switch(e.type){
-   case CityElementType::Road:case CityElementType::Sidewalk:case CityElementType::Grass:plane(out,x,y+0.03f,z,sx,sz);break;
+   case CityElementType::Road:
+    plane(out,x,y+0.03f,z,sx,sz,sx>sz?std::max(1.0f,sx/22.0f):1.0f,sx>sz?1.0f:std::max(1.0f,sz/22.0f));break;
+   case CityElementType::Sidewalk:
+    plane(out,x,y+0.03f,z,sx,sz,sx>sz?std::max(1.0f,sx/26.0f):1.0f,sx>sz?1.0f:std::max(1.0f,sz/26.0f));break;
+   case CityElementType::Grass:plane(out,x,y+0.03f,z,sx,sz,std::max(1.0f,sx/7.0f),std::max(1.0f,sz/7.0f));break;
    case CityElementType::BuildingRoof:plane(out,x,y,z,sx,sz,2,2);break;
    case CityElementType::BuildingWindows:quad(out,{x-sx/2,y-sy/2,z},{x+sx/2,y-sy/2,z},{x+sx/2,y+sy/2,z},{x-sx/2,y+sy/2,z},2,1);break;
-   case CityElementType::BuildingLot:case CityElementType::TreeTrunk:case CityElementType::PalmTrunk:box(out,x,y,z,sx,sy,sz);break;
+   case CityElementType::BuildingLot:box(out,x,y,z,sx,sy,sz);break;
+   case CityElementType::TreeTrunk:case CityElementType::PalmTrunk:
+    branchMesh(out,{x,y,z},{x,y+sy,z},std::max(sx,sz)*0.5f);break;
+   case CityElementType::TreeBranch:
+    branchMesh(out,{x,y,z},{x+sx,y+sy,z+sz},0.12f);break;
    case CityElementType::TreeCanopy:treeCross(out,x,y,z,sx,sy);break;
    default:break;
   }
