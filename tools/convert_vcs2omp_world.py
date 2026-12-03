@@ -94,12 +94,14 @@ def main(source: Path, placements_csv: Path, models_csv: Path, output: Path):
                     if len(rgba)!=tex.width*tex.height*4: raise SystemExit(f"Invalid RGBA texture {reg['txd']}:{name}")
                     png(texture_root/f"{key}.png",tex.width,tex.height,rgba)
                     texture_ids[key]=len(texture_ids); texture_count+=1
-                texture_id=texture_ids[key]
-            manifest.append((len(mesh.indices),texture_id)); total_vertices+=len(mesh.indices); part+=1
+                texture_key=key
+            manifest.append((len(mesh.indices),texture_key)); total_vertices+=len(mesh.indices); part+=1
         if not manifest: raise SystemExit(f"No triangle parts for model {mid}")
         with (out/"manifest.bin").open("wb") as f:
             f.write(struct.pack("<I",len(manifest)))
-            for count,tid in manifest: f.write(struct.pack("<II",count,tid))
+            for count,key in manifest:
+                f.write(struct.pack("<I",count))
+                f.write(key.encode("ascii")[:16].ljust(16,bytes([0])))
         (out/"source.txt").write_text(f"DFF: {reg['dff']}\nTXD: {reg['txd']}\nParts: {part}\nInstances: {len(rows)}\n",encoding="utf-8")
         total_parts+=part; converted+=1
     # Group placements by model. Every instance stores three affine rows (3x4 floats).
@@ -112,10 +114,6 @@ def main(source: Path, placements_csv: Path, models_csv: Path, output: Path):
                 rot=convert_rotation_to_runtime(rotation_matrix(float(row["rot_x"]),float(row["rot_y"]),float(row["rot_z"])))
                 for axis in range(3):
                     f.write(struct.pack("<4f",*rot[axis],(x,y,z)[axis]))
-    # Texture key table lets the Android loader resolve stable numeric texture IDs.
-    with (root/"textures.csv").open("w",newline="",encoding="utf-8") as f:
-        w=csv.writer(f); w.writerow(("texture_id","key"))
-        for key,tid in sorted(texture_ids.items(),key=lambda item:item[1]): w.writerow((tid,key))
     summary={"placements":len(placements),"converted_models":converted,"mesh_parts":total_parts,
              "texture_images":texture_count,"triangle_vertices":total_vertices,"missing_model_ids":missing}
     (root/"summary.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
