@@ -34,11 +34,11 @@ private:
     UPROPERTY()
     class UHierarchicalInstancedStaticMeshComponent* GrassPatches;
     UPROPERTY()
-    class class UDirectionalLightComponent* EveningSun;
+    class UDirectionalLightComponent* EveningSun;
     UPROPERTY()
-    class class USkyLightComponent* EveningSky;
+    class USkyLightComponent* EveningSky;
     UPROPERTY()
-    class class UExponentialHeightFogComponent* EveningFog;
+    class UExponentialHeightFogComponent* EveningFog;
 
     void AddBox(class UHierarchicalInstancedStaticMeshComponent* Component,
                 FVector Center, FVector Size, bool bCollision);
