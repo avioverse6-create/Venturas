@@ -133,6 +133,15 @@ jobs:
                           f"IFP track {track['bone_name']} has no matching CJ HAnim node "
                           f"{track['bone_tag']}"
                       )
+              clip_tags = {int(track["bone_tag"]) for track in matches[0]["tracks"]}
+              if not {1, 2}.issubset(clip_tags):
+                  raise SystemExit(
+                      f"{matches[0]['name']} is missing pelvis/spine animation tracks"
+                  )
+              if required != "idle_stance" and not clip_tags.intersection({41, 42, 51, 52}):
+                  raise SystemExit(
+                      f"{matches[0]['name']} has no animated leg tracks"
+                  )
           print("Validated idle, walk and run tracks against the imported CJ HAnim skeleton")
           PY
       - name: Install Android SDK and NDK
