@@ -30,6 +30,9 @@ required_materials = [
     "M_SA_des_dirtgrassmixbmp",
     "M_SA_newtreeleaves128",
     "M_SA_sm_bark_light",
+    "M_SA_des_dirt2blend",
+    "M_SA_des_dirtgrassmixc",
+    "M_SA_vegaspalm01_128",
 ]
 material_root = "/Game/Venturas/Materials/SAArchive/"
 missing = [
