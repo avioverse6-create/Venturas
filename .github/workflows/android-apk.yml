@@ -85,7 +85,7 @@ jobs:
               with z.open(sky[0]) as image:
                   if image.read(8) != b"\x89PNG\r\n\x1a\n":
                       raise SystemExit("Sky panorama is not a PNG")
-              hud = [p for p in names if p.endswith("hud/radardisc.png") or p.endswith("hud/fist.png")]
+              hud = [p for p in names if p.endswith("hud/radardisc.png") or p.endswith("hud/fist.png") or p.endswith("hud/radar_north.png") or p.endswith("hud/radar_waypoint.png")]
               if len(hud) != 4:
                   raise SystemExit("APK missing original GTA SA HUD sprites")
               print("Verified 16/16 SA-MP textures, original HUD sprites, CC0 sky panorama and native library:", libs)
