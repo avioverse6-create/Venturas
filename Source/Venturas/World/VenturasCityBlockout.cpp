@@ -64,8 +64,8 @@ AVenturasCityBlockout::AVenturasCityBlockout()
         if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, MaterialPath))
             Component->SetMaterial(0, Material);
     };
-    ApplySAArchive(Roads, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirt2track.M_SA_des_dirt2track"));
-    ApplySAArchive(Sidewalks, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_comptwall23.M_SA_comptwall23"));
+    ApplySAArchive(Roads, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_road1256.M_SA_road1256"));
+    ApplySAArchive(Sidewalks, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_vegaspavement2_256.M_SA_vegaspavement2_256"));
     ApplySAArchive(Buildings, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_brickred.M_SA_brickred"));
     ApplySAArchive(BuildingStone, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_sw_wallbrick_06.M_SA_sw_wallbrick_06"));
     ApplySAArchive(BuildingStucco, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_venbuildwh_law2.M_SA_venbuildwh_law2"));
