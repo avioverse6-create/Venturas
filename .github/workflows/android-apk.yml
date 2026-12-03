@@ -94,6 +94,11 @@ jobs:
                   raise SystemExit("APK missing SA-MP PNGs: " + ", ".join(missing))
               if not libs:
                   raise SystemExit("APK missing native libventuras.so")
+              cj_meshes = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bin")]
+              if not cj_meshes:
+                  raise SystemExit("APK missing converted original CJ RenderWare meshes")
+              if "assets/cj/source.txt" not in names:
+                  raise SystemExit("APK missing CJ model source attribution")
               sky = [p for p in names if p.endswith("sky/realistic_day_cumulus.png")]
               if not sky:
                   raise SystemExit("APK missing CC0 sky panorama")
