@@ -712,8 +712,9 @@ void render(Renderer&r){
  drawHudSprite(r.hudRadarTexture,mapCx-mapRadiusX,mapCy-mapRadius,mapCx+mapRadiusX,mapCy+mapRadius);
  auto mapPoint=[&](float wx,float wz){
   const float dx=wx-r.player.position.x,dz=wz-r.player.position.z;
-  const float mx=(dx*std::cos(r.cameraYaw)-dz*std::sin(r.cameraYaw))*mapScaleX;
-  const float my=(dx*std::sin(r.cameraYaw)+dz*std::cos(r.cameraYaw))*mapScaleY;
+  const float heading=r.player.yawRadians;
+  const float mx=(dx*std::cos(heading)-dz*std::sin(heading))*mapScaleX;
+  const float my=(dx*std::sin(heading)+dz*std::cos(heading))*mapScaleY;
   return std::pair<float,float>{mapCx+mx,mapCy+my};
  };
  std::vector<Vertex> mapRoads,mapBuildings;
@@ -737,7 +738,7 @@ void render(Renderer&r){
   if(dx*dx+dz*dz<=58.0f*58.0f)mapQuad(mapBuildings,wx,wz,1.8f,1.8f);
  }
  drawHud(mapBuildings,0.17f,0.21f,0.19f,0.96f);drawHud(mapRoads,0.72f,0.73f,0.76f,1.0f);
- hudv.clear();const float arrowA=r.cameraYaw;
+ hudv.clear();const float arrowA=0.0f; // Player marker stays upright while the map rotates with Cesar's heading.
  const float ax0=mapCx+std::sin(arrowA)*0.018f,ay0=mapCy+std::cos(arrowA)*0.018f;
  const float bx0=mapCx+std::cos(arrowA)*0.010f-std::sin(arrowA)*0.010f;
  const float by0=mapCy-std::sin(arrowA)*0.010f-std::cos(arrowA)*0.010f;
