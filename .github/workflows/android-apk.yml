@@ -60,7 +60,7 @@ jobs:
           "$RUNNER_TEMP/rwfury-env/bin/python" tools/convert_cj.py "$RUNNER_TEMP/cj-source" app/src/main/assets/cj
           test -s app/src/main/assets/cj/part_0.bin
           test -s app/src/main/assets/cj/source.txt
-          grep -Eq '^DFF: [^/]+\.DFF
+          grep -Eq "^DFF: [^/]+\\.DFF$" app/src/main/assets/cj/source.txt
           grep -Eq '^Skinned geometries: [1-9]' app/src/main/assets/cj/source.txt
           grep -Eq '^Exported skin-weight parts: [1-9]' app/src/main/assets/cj/source.txt
           test -s app/src/main/assets/cj/skeleton.json
