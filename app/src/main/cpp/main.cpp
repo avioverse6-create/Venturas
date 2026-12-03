@@ -730,6 +730,12 @@ void render(Renderer&r){
   if(e.type==CityElementType::Road)mapQuad(mapRoads,e.center.x,e.center.z,e.size.x,e.size.z);
   else mapQuad(mapBuildings,e.center.x,e.center.z,e.size.x,e.size.z);
  }
+ // Plot the actual imported SA-MP world placements on the native GTA radar disc.
+ for(const auto&entry:r.vcsModels)for(const auto&instance:entry.second.instances){
+  const float wx=instance.rows[3],wz=instance.rows[11];
+  const float dx=wx-r.player.position.x,dz=wz-r.player.position.z;
+  if(dx*dx+dz*dz<=58.0f*58.0f)mapQuad(mapBuildings,wx,wz,1.8f,1.8f);
+ }
  drawHud(mapBuildings,0.17f,0.21f,0.19f,0.96f);drawHud(mapRoads,0.72f,0.73f,0.76f,1.0f);
  hudv.clear();const float arrowA=r.cameraYaw;
  const float ax0=mapCx+std::sin(arrowA)*0.018f,ay0=mapCy+std::cos(arrowA)*0.018f;
