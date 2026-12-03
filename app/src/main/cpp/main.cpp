@@ -596,7 +596,7 @@ void render(Renderer&r){
  }
  if(r.cjModelLoaded){
   glUniform1i(r.modelTransformLoc,1);
-  glUniform3f(r.modelPositionLoc,r.player.position.x,0.02f,r.player.position.z);
+  glUniform3f(r.modelPositionLoc,r.player.position.x,r.player.position.y+0.02f,r.player.position.z);
   glUniform1f(r.modelYawLoc,r.player.yawRadians);glUniform1f(r.modelScaleLoc,r.cjModelScale);glUniform3f(r.modelOffsetLoc,r.cjOffsetX,r.cjOffsetY,r.cjOffsetZ);
   glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
   for(const auto&part:r.cjParts){
