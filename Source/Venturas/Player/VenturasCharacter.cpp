@@ -7,6 +7,7 @@
 #include "UObject/ConstructorHelpers.h"
 #include "Materials/MaterialInterface.h"
 #include "Materials/Material.h"
+#include "Materials/MaterialInstanceDynamic.h"
 
 AVenturasCharacter::AVenturasCharacter()
 {
@@ -25,7 +26,8 @@ AVenturasCharacter::AVenturasCharacter()
     ConstructorHelpers::FObjectFinder<UStaticMesh> SphereMesh(TEXT("/Engine/BasicShapes/Sphere.Sphere"));
     ConstructorHelpers::FObjectFinder<UStaticMesh> CubeMesh(TEXT("/Engine/BasicShapes/Cube.Cube"));
     ConstructorHelpers::FObjectFinder<UStaticMesh> CylinderMesh(TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
-    UMaterialInterface* BaseMaterial = UMaterial::GetDefaultMaterial(MD_Surface);
+    ConstructorHelpers::FObjectFinder<UMaterialInterface> BasicMaterial(TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+    UMaterialInterface* BaseMaterial = BasicMaterial.Succeeded() ? BasicMaterial.Object : UMaterial::GetDefaultMaterial(MD_Surface);
 
     auto MakePart = [this, BaseMaterial](const TCHAR* Name, UStaticMesh* Mesh,
                                          FVector Location, FVector Scale,
@@ -41,8 +43,8 @@ AVenturasCharacter::AVenturasCharacter()
         Part->SetGenerateOverlapEvents(false);
         if (BaseMaterial)
         {
-            Part->SetMaterial(0, BaseMaterial);
-            Part->SetVectorParameterValueOnMaterials(TEXT("Color"), Tint);
+            if (UMaterialInstanceDynamic* DynamicMaterial = Part->CreateAndSetMaterialInstanceDynamic(0))
+                DynamicMaterial->SetVectorParameterValue(TEXT("Color"), Tint);
         }
         return Part;
     };
