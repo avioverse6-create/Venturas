@@ -8,6 +8,7 @@ from __future__ import annotations
 import json, math, os, struct, sys, zlib
 from pathlib import Path
 from rwfury import Dff, Txd
+from rwfury.dff_parts.mesh_export import expand_bin_mesh_indices
 
 def png(path: Path, width: int, height: int, rgba: bytes) -> None:
     def chunk(kind: bytes, data: bytes) -> bytes:
@@ -43,16 +44,16 @@ def main(root: Path, out: Path) -> None:
     for atomic in model.atomics:
         geom = model.geometries[atomic.geometry_index]
         if geom.bin_mesh and geom.bin_mesh.splits:
-            count = sum(
-                1 for split in geom.bin_mesh.splits
-                if split.material_index < len(geom.materials) and split.indices
-            )
+            for split in geom.bin_mesh.splits:
+                if split.material_index >= len(geom.materials):
+                    continue
+                expanded = expand_bin_mesh_indices(split.indices, geom.bin_mesh.flags)
+                if expanded:
+                    mesh_geometry_indices.append(atomic.geometry_index)
         else:
-            count = sum(
-                1 for mat_idx in range(len(geom.materials))
-                if any(tri[3] == mat_idx for tri in geom.triangles)
-            )
-        mesh_geometry_indices.extend([atomic.geometry_index] * count)
+            for mat_idx in range(len(geom.materials)):
+                if any(tri[3] == mat_idx for tri in geom.triangles):
+                    mesh_geometry_indices.append(atomic.geometry_index)
     if len(mesh_geometry_indices) != len(meshes):
         raise SystemExit(
             "Cannot associate exported material meshes with their source skin palettes"
