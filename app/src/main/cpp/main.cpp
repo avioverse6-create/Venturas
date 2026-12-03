@@ -763,6 +763,13 @@ void render(Renderer&r){
  hudv.clear();addRect(hudv,jumpCx-jumpRx*0.12f,jumpCy-jumpRy*0.34f,jumpCx+jumpRx*0.12f,jumpCy+jumpRy*0.34f);
  addRect(hudv,jumpCx-jumpRx*0.34f,jumpCy-jumpRy*0.10f,jumpCx+jumpRx*0.34f,jumpCy+jumpRy*0.10f);
  drawHud(hudv,1.0f,1.0f,1.0f,0.92f);
+ // Dedicated SA-MP-style sprint touch control beside the jump button.
+ const float sprintCx=0.575f,sprintCy=-0.7768f,sprintRx=0.105f/aspect,sprintRy=0.125f;
+ hudv.clear();addCircle(hudv,sprintCx,sprintCy,sprintRx,sprintRy,40);drawHud(hudv,0.035f,0.045f,0.055f,r.sprint?0.76f:0.42f);
+ hudv.clear();addRing(hudv,sprintCx,sprintCy,sprintRx,sprintRy,0.84f,40);drawHud(hudv,0.62f,0.66f,0.70f,r.sprint?0.86f:0.48f);
+ hudv.clear();
+ for(int k=0;k<3;++k){const float bx=sprintCx+(k-1)*sprintRx*0.28f;addRect(hudv,bx-sprintRx*0.075f,sprintCy-sprintRy*0.28f,bx+sprintRx*0.075f,sprintCy+sprintRy*(0.12f+k*0.10f));}
+ drawHud(hudv,1.0f,1.0f,1.0f,0.92f);
  glEnable(GL_DEPTH_TEST);eglSwapBuffers(r.display,r.surface);
 }
 void shutdown(Renderer&r){
@@ -784,6 +791,7 @@ int32_t input(android_app*app,AInputEvent*e){
  if(masked==AMOTION_EVENT_ACTION_DOWN||masked==AMOTION_EVENT_ACTION_POINTER_DOWN){
   float x=AMotionEvent_getX(e,ai),y=AMotionEvent_getY(e,ai);int id=AMotionEvent_getPointerId(e,ai);
   if(x>r->width*0.80f&&y>r->height*0.76f&&r->jumpPointer<0){r->jump=true;r->jumpPointer=id;}
+  else if(x>r->width*0.55f&&x<r->width*0.79f&&y>r->height*0.76f&&r->sprintPointer<0){r->sprint=true;r->sprintPointer=id;}
   else if(x>r->width*0.82f&&y<r->height*0.38f&&r->attackPointer<0){r->attack=true;r->attackPointer=id;}
   else if(x<r->width*0.42f&&y>r->height*0.48f&&r->joystickPointer<0){
    r->joystick=true;r->joystickPointer=id;
