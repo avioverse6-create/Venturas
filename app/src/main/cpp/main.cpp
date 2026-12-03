@@ -16,6 +16,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <chrono>
+#include <cstdio>
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "Venturas", __VA_ARGS__)
 namespace {
