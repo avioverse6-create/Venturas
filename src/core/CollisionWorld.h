@@ -1,5 +1,7 @@
 #pragma once
 #include "Vec3.h"
+#include <cstdint>
+#include <unordered_map>
 #include <vector>
 namespace venturas {
 struct Aabb{Vec3 min,max;};
@@ -9,6 +11,13 @@ public:
  bool overlaps(const Vec3& point,float radius)const;
  Vec3 moveWithCollision(Vec3 position,Vec3 delta,float radius)const;
  std::size_t obstacleCount()const{return obstacles_.size();}
-private: std::vector<Aabb> obstacles_;
+private:
+ static constexpr float kCellSize=32.0f;
+ static int64_t cellKey(int x,int z){return (static_cast<int64_t>(x)<<32)^static_cast<uint32_t>(z);}
+ std::vector<Aabb> obstacles_;
+ std::unordered_map<int64_t,std::vector<std::size_t>> cells_;
+ std::vector<std::size_t> largeObstacles_;
+ mutable std::vector<uint32_t> queryMarks_;
+ mutable uint32_t queryGeneration_=0;
 };
 }
