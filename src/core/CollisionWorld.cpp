@@ -23,8 +23,12 @@ bool CollisionWorld::nearestGroundPoint(const Vec3& reference,float maxDistance,
   const float mx=std::min(0.6f,(b.max.x-b.min.x)*0.20f),mz=std::min(0.6f,(b.max.z-b.min.z)*0.20f);
   const float x=std::clamp(reference.x,b.min.x+mx,b.max.x-mx);
   const float z=std::clamp(reference.z,b.min.z+mz,b.max.z-mz);
-  const float dx=x-reference.x,dz=z-reference.z,d2=dx*dx+dz*dz;
-  if(d2<best){best=d2;groundPoint={x,b.max.y,z};found=true;}
+  const float dx=x-reference.x,dy=b.max.y-reference.y,dz=z-reference.z;
+  // Compare the full 3D distance. The old XZ-only search could choose a
+  // nearby elevated bridge/roof-like road segment even when a lower road
+  // surface was much closer to the player's actual spawn height.
+  const float d2=dx*dx+dy*dy+dz*dz;
+  if(std::isfinite(d2)&&d2<best){best=d2;groundPoint={x,b.max.y,z};found=true;}
  }
  return found;
 }
