@@ -162,10 +162,15 @@ def main(root: Path, out: Path) -> None:
                     slot = int(vertex_slot)
                     if 0 <= slot < len(skin_plugin.used_bone_indices):
                         active_bones.add(int(skin_plugin.used_bone_indices[slot]))
-            for node_index in skin_plugin.used_bone_indices:
-                if node_index < 0 or node_index >= 64 or node_index >= len(skin_plugin.inverse_matrices):
+            # SkinPLG inverse matrices are stored in compact palette-slot order,
+            # while used_bone_indices maps each slot to its HAnim node index.
+            # Indexing inverse_matrices by node_index mismatches the matrices
+            # whenever the compact palette is not in HAnim order and explodes
+            # the entire skinned character.
+            for palette_slot, node_index in enumerate(skin_plugin.used_bone_indices):
+                if node_index < 0 or node_index >= 64 or palette_slot >= len(skin_plugin.inverse_matrices):
                     raise SystemExit(f"Invalid inverse-bind palette in mesh {mesh.name!r}")
-                raw_matrix = [float(v) for v in skin_plugin.inverse_matrices[node_index]]
+                raw_matrix = [float(v) for v in skin_plugin.inverse_matrices[palette_slot]]
                 if len(raw_matrix) != 16:
                     raise SystemExit(f"Invalid inverse-bind matrix size for bone {node_index}")
                 # RenderWare RwMatrix is four padded 3D vectors (right, up,
