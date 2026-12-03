@@ -268,25 +268,24 @@ bool loadStaticObject(Renderer&r,const char*directory,V3 position,float yaw){
  LOGE("Loaded original SA object %s: %d mesh parts",directory,loaded);return loaded>0;
 }
 bool loadWorldModel(Renderer&r,int modelId,WorldModel&world){
+ auto fail=[&](){for(auto&item:world.parts)if(item.vbo)glDeleteBuffers(1,&item.vbo);for(GLuint texture:world.ownedTextures)if(texture)glDeleteTextures(1,&texture);world.parts.clear();world.ownedTextures.clear();world.loaded=false;return false;};
  char manifestPath[96];std::snprintf(manifestPath,sizeof(manifestPath),"world/models/%d/manifest.bin",modelId);
  std::vector<unsigned char> manifest;if(!readAsset(r.assets,manifestPath,manifest)||manifest.size()<4)return fail();
  uint32_t partCount=0;std::memcpy(&partCount,manifest.data(),4);
- if(partCount==0||partCount>64||manifest.size()!=4ull+static_cast<uint64_t>(partCount)*20ull)return false;
+ if(partCount==0||partCount>64||manifest.size()!=4ull+static_cast<uint64_t>(partCount)*20ull)return fail();
  std::map<std::string,GLuint> textureCache;
- auto fail=[&](){for(auto&item:world.parts)if(item.vbo)glDeleteBuffers(1,&item.vbo);for(GLuint texture:world.ownedTextures)if(texture)glDeleteTextures(1,&texture);world.parts.clear();world.ownedTextures.clear();world.loaded=false;return false;};
  for(uint32_t i=0;i<partCount;++i){
-  const size_t entry=4+static_cast<size_t>(i)*20;
-  uint32_t expectedCount=0;std::memcpy(&expectedCount,manifest.data()+entry,4);
+  const size_t entry=4+static_cast<size_t>(i)*20;uint32_t expectedCount=0;
+  std::memcpy(&expectedCount,manifest.data()+entry,4);
   char textureKey[17]{};std::memcpy(textureKey,manifest.data()+entry+4,16);
   char meshPath[128];std::snprintf(meshPath,sizeof(meshPath),"world/models/%d/part_%u.bin",modelId,i);
-  std::vector<unsigned char> data;if(!readAsset(r.assets,meshPath,data)||data.size()<4)return false;
+  std::vector<unsigned char> data;if(!readAsset(r.assets,meshPath,data)||data.size()<4)return fail();
   uint32_t count=0;std::memcpy(&count,data.data(),4);
-  if(count!=expectedCount||count==0||count%3||data.size()!=4ull+static_cast<uint64_t>(count)*sizeof(Vertex))return false;
+  if(count!=expectedCount||count==0||count%3||data.size()!=4ull+static_cast<uint64_t>(count)*sizeof(Vertex))return fail();
   ModelPart part{};part.count=static_cast<GLsizei>(count);glGenBuffers(1,&part.vbo);
   glBindBuffer(GL_ARRAY_BUFFER,part.vbo);glBufferData(GL_ARRAY_BUFFER,data.size()-4,data.data()+4,GL_STATIC_DRAW);
   if(textureKey[0]){
-   std::string key(textureKey);
-   auto found=textureCache.find(key);
+   std::string key(textureKey);auto found=textureCache.find(key);
    if(found!=textureCache.end())part.texture=found->second;
    else{
     char texturePath[96];std::snprintf(texturePath,sizeof(texturePath),"world/textures/%s.png",key.c_str());
@@ -295,8 +294,7 @@ bool loadWorldModel(Renderer&r,int modelId,WorldModel&world){
      int w=0,h=0,n=0;unsigned char*pixels=stbi_load_from_memory(pngBytes.data(),static_cast<int>(pngBytes.size()),&w,&h,&n,4);
      if(pixels&&w>0&&h>0){
       glGenTextures(1,&part.texture);glBindTexture(GL_TEXTURE_2D,part.texture);
-      glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
-      glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+      glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
       glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
       glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
       glGenerateMipmap(GL_TEXTURE_2D);stbi_image_free(pixels);
@@ -307,8 +305,7 @@ bool loadWorldModel(Renderer&r,int modelId,WorldModel&world){
   }
   world.parts.push_back(part);
  }
- world.loaded=!world.parts.empty();
- return world.loaded;
+ world.loaded=!world.parts.empty();return world.loaded;
 }
 void unloadWorldModel(WorldModel&world){
  for(auto&part:world.parts)if(part.vbo)glDeleteBuffers(1,&part.vbo);
