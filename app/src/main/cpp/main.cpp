@@ -36,7 +36,7 @@ struct Renderer {
  GLuint program=0,vao=0,vbo=0,worldVbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1,hudClipLoc=-1,hudClipCenterLoc=-1,hudClipRadiusLoc=-1,hudClipAspectLoc=-1;
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
- CityLayout city; PlayerController controller; PlayerState player; HudModel hud;
+ CityLayout city; PlayerController controller; PlayerState player; HudModel hud; ANativeActivity* activity=nullptr; double footstepTimer=0.0;
  bool joystick=false,cameraDrag=false,sprint=false,attack=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1,attackPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f; double lastTime=0,previousFrameTime=0;
 };
 GLuint shader(GLenum type,const char* src){
@@ -284,6 +284,8 @@ void render(Renderer&r){
  const float moveC=std::cos(r.cameraYaw),moveS=std::sin(r.cameraYaw);
  JoystickInput move{r.joyX*moveC+r.joyY*moveS,-r.joyX*moveS+r.joyY*moveC,r.sprint};
  r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());
+ const bool playerMoving=r.player.animation!=PlayerAnimation::IdleLook;
+ if(playerMoving){r.footstepTimer+=dt;if(r.footstepTimer>=0.43){r.footstepTimer=0.0;if(r.activity&&r.activity->env){JNIEnv*env=r.activity->env;jclass cls=env->GetObjectClass(r.activity->clazz);if(cls){jmethodID method=env->GetMethodID(cls,"playFootstep","(Z)V");if(method)env->CallVoidMethod(r.activity->clazz,method,JNI_FALSE);env->DeleteLocalRef(cls);}if(env->ExceptionCheck())env->ExceptionClear();}}}else r.footstepTimer=0.0;
  r.hud.health=std::clamp(r.player.health,0.0f,100.0f);
  r.hud.armour=std::clamp(r.player.armour,0.0f,100.0f);
  r.hud.dollars=r.player.dollars;
@@ -508,7 +510,7 @@ int32_t input(android_app*app,AInputEvent*e){
  return 1;
 }
 }
-void android_main(android_app*app){app_dummy();Renderer r{};r.assets=app->activity->assetManager;app->userData=&r;app->onAppCmd=command;app->onInputEvent=input;
+void android_main(android_app*app){app_dummy();Renderer r{};r.assets=app->activity->assetManager;r.activity=app->activity;app->userData=&r;app->onAppCmd=command;app->onInputEvent=input;
  while(true){int events=0;android_poll_source*source=nullptr;while(ALooper_pollOnce(r.display==EGL_NO_DISPLAY?-1:0,nullptr,&events,reinterpret_cast<void**>(&source))>=0){if(source)source->process(app,source);if(app->destroyRequested){shutdown(r);return;}}
   if(r.display!=EGL_NO_DISPLAY)render(r);
  }
