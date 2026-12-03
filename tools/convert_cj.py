@@ -169,14 +169,27 @@ def main(root: Path, out: Path) -> None:
             for node_index in skin_plugin.used_bone_indices:
                 if node_index < 0 or node_index >= 64 or node_index >= len(skin_plugin.inverse_matrices):
                     raise SystemExit(f"Invalid inverse-bind palette in mesh {mesh.name!r}")
-                matrix = [float(v) for v in skin_plugin.inverse_matrices[node_index]]
-                if len(matrix) != 16 or not all(math.isfinite(v) for v in matrix):
+                raw_matrix = [float(v) for v in skin_plugin.inverse_matrices[node_index]]
+                if len(raw_matrix) != 16:
+                    raise SystemExit(f"Invalid inverse-bind matrix size for bone {node_index}")
+                # RenderWare RwMatrix is four padded 3D vectors (right, up,
+                # at, position), not a conventional flat 4x4. The fourth float
+                # in each vector is flags/padding and may contain NaN/garbage.
+                # Rebuild a clean row-major affine matrix from the 12 real values.
+                meaningful = [raw_matrix[i] for i in (0, 1, 2, 4, 5, 6, 8, 9, 10, 12, 13, 14)]
+                if not all(math.isfinite(v) for v in meaningful):
                     if int(node_index) in active_bones:
                         raise SystemExit(
-                            f"Invalid inverse-bind matrix for active bone {node_index} "
-                            f"in mesh {mesh.name!r}: {matrix!r}"
+                            f"Invalid inverse-bind basis for active bone {node_index} "
+                            f"in mesh {mesh.name!r}: {raw_matrix!r}"
                         )
                     continue
+                matrix = [
+                    raw_matrix[0], raw_matrix[4], raw_matrix[8], raw_matrix[12],
+                    raw_matrix[1], raw_matrix[5], raw_matrix[9], raw_matrix[13],
+                    raw_matrix[2], raw_matrix[6], raw_matrix[10], raw_matrix[14],
+                    0.0, 0.0, 0.0, 1.0,
+                ]
                 bind_palette[int(node_index)] = matrix
             bind_blob = bytearray()
             for matrix in bind_palette:
