@@ -1,109 +1,172 @@
+#define STB_IMAGE_IMPLEMENTATION
+#include "stb_image.h"
 #include <android_native_app_glue.h>
+#include <android/asset_manager.h>
 #include <android/log.h>
 #include <EGL/egl.h>
 #include <GLES3/gl3.h>
+#include "assets/SampTextureCatalog.h"
+#include "core/PlayerController.h"
+#include "world/CityLayout.h"
+#include "ui/HudModel.h"
+#include <array>
+#include <vector>
+#include <string>
 #include <cmath>
+#include <algorithm>
 #include <cstdint>
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "Venturas", __VA_ARGS__)
-
 namespace {
+using namespace venturas;
+struct V3 { float x,y,z; };
+V3 add(V3 a,V3 b){return{a.x+b.x,a.y+b.y,a.z+b.z};}
+V3 sub(V3 a,V3 b){return{a.x-b.x,a.y-b.y,a.z-b.z};}
+V3 mul(V3 a,float s){return{a.x*s,a.y*s,a.z*s};}
+float dot(V3 a,V3 b){return a.x*b.x+a.y*b.y+a.z*b.z;}
+V3 cross(V3 a,V3 b){return{a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
+V3 norm(V3 a){float l=std::sqrt(std::max(0.000001f,dot(a,a)));return mul(a,1.0f/l);}
+struct Vertex { float x,y,z,u,v; };
 struct Renderer {
-    EGLDisplay display = EGL_NO_DISPLAY;
-    EGLSurface surface = EGL_NO_SURFACE;
-    EGLContext context = EGL_NO_CONTEXT;
-    int width = 0, height = 0;
-    GLuint program = 0, vao = 0, vbo = 0;
-    float playerX = 0.0f, playerZ = 0.0f;
-    bool dragging = false;
-    float lastX = 0.0f, lastY = 0.0f;
+ EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
+ AAssetManager* assets=nullptr; int width=0,height=0;
+ GLuint program=0,vao=0,vbo=0; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1;
+ std::array<GLuint,kSampTextureCatalog.size()> textures{};
+ std::array<bool,kSampTextureCatalog.size()> textureReady{};
+ CityLayout city; PlayerController controller; PlayerState player; HudModel hud;
+ bool joystick=false,sprint=false; float joyX=0,joyY=0,touchX=0,touchY=0; double lastTime=0;
 };
-
-GLuint compile(GLenum type, const char* source) {
-    GLuint shader = glCreateShader(type);
-    glShaderSource(shader, 1, &source, nullptr);
-    glCompileShader(shader);
-    GLint ok = 0; glGetShaderiv(shader, GL_COMPILE_STATUS, &ok);
-    if (!ok) { char log[1024]{}; glGetShaderInfoLog(shader, sizeof(log), nullptr, log); LOGE("Shader: %s", log); }
-    return shader;
+GLuint shader(GLenum type,const char* src){
+ GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);
+ GLint ok=0;glGetShaderiv(s,GL_COMPILE_STATUS,&ok);if(!ok){char log[1024]{};glGetShaderInfoLog(s,1024,nullptr,log);LOGE("shader compile: %s",log);}return s;
 }
-
-bool init(Renderer& r, ANativeWindow* window) {
-    r.display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-    if (r.display == EGL_NO_DISPLAY || !eglInitialize(r.display, nullptr, nullptr)) return false;
-    const EGLint attrs[] = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT, EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
-                            EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_DEPTH_SIZE,16,EGL_NONE};
-    EGLConfig config{}; EGLint count=0;
-    eglChooseConfig(r.display, attrs, &config, 1, &count);
-    if (!count) return false;
-    const EGLint ctxAttrs[] = {EGL_CONTEXT_CLIENT_VERSION,3,EGL_NONE};
-    r.context = eglCreateContext(r.display, config, EGL_NO_CONTEXT, ctxAttrs);
-    r.surface = eglCreateWindowSurface(r.display, config, window, nullptr);
-    if (r.context == EGL_NO_CONTEXT || r.surface == EGL_NO_SURFACE ||
-        !eglMakeCurrent(r.display, r.surface, r.surface, r.context)) return false;
-    eglQuerySurface(r.display, r.surface, EGL_WIDTH, &r.width);
-    eglQuerySurface(r.display, r.surface, EGL_HEIGHT, &r.height);
-
-    const char* vs = "#version 300 es\nlayout(location=0) in vec3 p; layout(location=1) in vec3 c; out vec3 color; void main(){gl_Position=vec4(p,1.0);color=c;}";
-    const char* fs = "#version 300 es\nprecision mediump float; in vec3 color; out vec4 o; void main(){o=vec4(color,1.0);}";
-    GLuint v=compile(GL_VERTEX_SHADER,vs), f=compile(GL_FRAGMENT_SHADER,fs);
-    r.program=glCreateProgram(); glAttachShader(r.program,v); glAttachShader(r.program,f); glLinkProgram(r.program);
-    glDeleteShader(v); glDeleteShader(f);
-    const float vertices[] = {
-      -0.95f,-0.72f,0, .13f,.16f,.18f,  0.95f,-0.72f,0, .13f,.16f,.18f, 0.95f,-0.48f,0, .13f,.16f,.18f,
-      -0.95f,-0.72f,0, .13f,.16f,.18f,  0.95f,-0.48f,0, .13f,.16f,.18f,-0.95f,-0.48f,0, .13f,.16f,.18f,
-      -0.82f,-0.42f,0, .72f,.42f,.24f, -0.35f,-0.42f,0, .72f,.42f,.24f, -0.35f,0.50f,0, .72f,.42f,.24f,
-      -0.82f,-0.42f,0, .72f,.42f,.24f, -0.35f,0.50f,0, .72f,.42f,.24f, -0.82f,0.50f,0, .72f,.42f,.24f,
-       0.05f,-0.42f,0, .78f,.72f,.48f,  0.55f,-0.42f,0, .78f,.72f,.48f,  0.55f,0.68f,0, .78f,.72f,.48f,
-       0.05f,-0.42f,0, .78f,.72f,.48f,  0.55f,0.68f,0, .78f,.72f,.48f,  0.05f,0.68f,0, .78f,.72f,.48f
-    };
-    glGenVertexArrays(1,&r.vao); glBindVertexArray(r.vao);
-    glGenBuffers(1,&r.vbo); glBindBuffer(GL_ARRAY_BUFFER,r.vbo);
-    glBufferData(GL_ARRAY_BUFFER,sizeof(vertices),vertices,GL_STATIC_DRAW);
-    glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,6*sizeof(float),nullptr); glEnableVertexAttribArray(0);
-    glVertexAttribPointer(1,3,GL_FLOAT,GL_FALSE,6*sizeof(float),reinterpret_cast<void*>(3*sizeof(float))); glEnableVertexAttribArray(1);
-    glEnable(GL_DEPTH_TEST); glViewport(0,0,r.width,r.height);
-    return true;
+bool loadTexture(Renderer&r,size_t i){
+ const char* file=kSampTextureCatalog[i].file.data();
+ AAsset* a=AAssetManager_open(r.assets,file,AASSET_MODE_BUFFER);
+ if(!a){LOGE("Missing packaged SA texture: %s",file);return false;}
+ const off_t len=AAsset_getLength(a);std::vector<unsigned char> bytes(static_cast<size_t>(len));
+ const int got=AAsset_read(a,bytes.data(),bytes.size());AAsset_close(a);
+ if(got<=0){LOGE("Cannot read texture %s",file);return false;}
+ int w=0,h=0,n=0;unsigned char* pixels=stbi_load_from_memory(bytes.data(),got,&w,&h,&n,4);
+ if(!pixels){LOGE("PNG decode failed: %s",file);return false;}
+ glGenTextures(1,&r.textures[i]);glBindTexture(GL_TEXTURE_2D,r.textures[i]);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);
+ glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+ glGenerateMipmap(GL_TEXTURE_2D);stbi_image_free(pixels);r.textureReady[i]=true;
+ LOGE("Loaded SA texture %s (%dx%d)",file,w,h);return true;
 }
-
-void draw(Renderer& r) {
-    if (r.display==EGL_NO_DISPLAY || !eglMakeCurrent(r.display,r.surface,r.surface,r.context)) return;
-    glViewport(0,0,r.width,r.height);
-    glClearColor(0.48f,0.67f,0.78f,1.0f); glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
-    glUseProgram(r.program); glBindVertexArray(r.vao); glDrawArrays(GL_TRIANGLES,0,18);
-    eglSwapBuffers(r.display,r.surface);
+bool init(Renderer&r,ANativeWindow*window){
+ r.display=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(r.display==EGL_NO_DISPLAY||!eglInitialize(r.display,nullptr,nullptr))return false;
+ const EGLint attrs[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_ES3_BIT,EGL_SURFACE_TYPE,EGL_WINDOW_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_DEPTH_SIZE,24,EGL_NONE};
+ EGLConfig cfg{};EGLint count=0;eglChooseConfig(r.display,attrs,&cfg,1,&count);if(!count)return false;
+ const EGLint ca[]={EGL_CONTEXT_CLIENT_VERSION,3,EGL_NONE};r.context=eglCreateContext(r.display,cfg,EGL_NO_CONTEXT,ca);
+ r.surface=eglCreateWindowSurface(r.display,cfg,window,nullptr);
+ if(r.context==EGL_NO_CONTEXT||r.surface==EGL_NO_SURFACE||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return false;
+ eglQuerySurface(r.display,r.surface,EGL_WIDTH,&r.width);eglQuerySurface(r.display,r.surface,EGL_HEIGHT,&r.height);
+ const char* vs="#version 300 es\nlayout(location=0)in vec3 p;layout(location=1)in vec2 uvIn;out vec2 uv;void main(){gl_Position=vec4(p,1.0);uv=uvIn;}";
+ const char* fs="#version 300 es\nprecision mediump float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform vec4 tint;out vec4 outColor;void main(){outColor=useTex==1?texture(tex,uv)*tint:tint;}";
+ GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);r.program=glCreateProgram();glAttachShader(r.program,v);glAttachShader(r.program,f);glLinkProgram(r.program);glDeleteShader(v);glDeleteShader(f);
+ GLint linked=0;glGetProgramiv(r.program,GL_LINK_STATUS,&linked);if(!linked){LOGE("program link failed");return false;}
+ r.texLoc=glGetUniformLocation(r.program,"tex");r.useTexLoc=glGetUniformLocation(r.program,"useTex");r.colorLoc=glGetUniformLocation(r.program,"tint");
+ glGenVertexArrays(1,&r.vao);glBindVertexArray(r.vao);glGenBuffers(1,&r.vbo);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);
+ glEnableVertexAttribArray(0);glVertexAttribPointer(0,3,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
+ glEnableVertexAttribArray(1);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(3*sizeof(float)));
+ glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
+ r.city.generateMediumDistrict();
+ int loaded=0;for(size_t i=0;i<r.textures.size();++i)if(loadTexture(r,i))++loaded;
+ LOGE("SA-MP texture count loaded: %d/13",loaded);
+ return true;
 }
-void shutdown(Renderer& r) {
-    if(r.display!=EGL_NO_DISPLAY){eglMakeCurrent(r.display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
-      if(r.vbo)glDeleteBuffers(1,&r.vbo); if(r.vao)glDeleteVertexArrays(1,&r.vao); if(r.program)glDeleteProgram(r.program);
-      if(r.context!=EGL_NO_CONTEXT)eglDestroyContext(r.display,r.context);
-      if(r.surface!=EGL_NO_SURFACE)eglDestroySurface(r.display,r.surface);
-      eglTerminate(r.display);}
-    r={};
+int textureIndex(const std::string&slot){for(size_t i=0;i<kSampTextureCatalog.size();++i)if(kSampTextureCatalog[i].name==slot)return static_cast<int>(i);return -1;}
+void emit(std::vector<Vertex>&out,V3 p,float u,float v,V3 cam,V3 right,V3 up,V3 forward,float aspect){
+ V3 d=sub(p,cam);float z=dot(d,forward);if(z<0.25f)return;
+ const float tanHalf=0.7002f;float x=dot(d,right)/(z*tanHalf*aspect),y=dot(d,up)/(z*tanHalf);
+ float depth=(80.0f+0.1f)/(80.0f-0.1f)-(2.0f*80.0f*0.1f/((80.0f-0.1f)*z));
+ out.push_back({x,y,depth,u,v});
 }
-void command(android_app* app, int32_t cmd) {
-    auto* r=static_cast<Renderer*>(app->userData);
-    if(cmd==APP_CMD_INIT_WINDOW && app->window){if(!init(*r,app->window))LOGE("EGL init failed");}
-    else if(cmd==APP_CMD_TERM_WINDOW)shutdown(*r);
+void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,V3 cam,V3 right,V3 up,V3 f,float aspect,float repeatU=1,float repeatV=1){
+ emit(o,a,0,0,cam,right,up,f,aspect);emit(o,b,repeatU,0,cam,right,up,f,aspect);emit(o,c,repeatU,repeatV,cam,right,up,f,aspect);
+ emit(o,a,0,0,cam,right,up,f,aspect);emit(o,c,repeatU,repeatV,cam,right,up,f,aspect);emit(o,d,0,repeatV,cam,right,up,f,aspect);
 }
-int32_t input(android_app* app, AInputEvent* event) {
-    auto* r=static_cast<Renderer*>(app->userData);
-    if(AInputEvent_getType(event)!=AINPUT_EVENT_TYPE_MOTION)return 0;
-    const int action=AMotionEvent_getAction(event)&AMOTION_EVENT_ACTION_MASK;
-    const float x=AMotionEvent_getX(event,0), y=AMotionEvent_getY(event,0);
-    if(action==AMOTION_EVENT_ACTION_DOWN){r->dragging=true;r->lastX=x;r->lastY=y;return 1;}
-    if(action==AMOTION_EVENT_ACTION_MOVE && r->dragging){r->playerX+=(x-r->lastX)/static_cast<float>(r->width)*2.0f;r->playerZ+=(y-r->lastY)/static_cast<float>(r->height)*2.0f;r->lastX=x;r->lastY=y;return 1;}
-    if(action==AMOTION_EVENT_ACTION_UP || action==AMOTION_EVENT_ACTION_CANCEL){r->dragging=false;return 1;}
-    return 1;
+void plane(std::vector<Vertex>&o,float x,float y,float z,float sx,float sz,V3 cam,V3 rt,V3 up,V3 f,float aspect){
+ quad(o,{x-sx/2,y,z-sz/2},{x+sx/2,y,z-sz/2},{x+sx/2,y,z+sz/2},{x-sx/2,y,z+sz/2},cam,rt,up,f,aspect,std::max(1.0f,sx/4),std::max(1.0f,sz/4));
+}
+void box(std::vector<Vertex>&o,float x,float y,float z,float sx,float sy,float sz,V3 cam,V3 rt,V3 up,V3 f,float aspect){
+ float x0=x-sx/2,x1=x+sx/2,y0=y,y1=y+sy,z0=z-sz/2,z1=z+sz/2;
+ quad(o,{x0,y1,z1},{x1,y1,z1},{x1,y1,z0},{x0,y1,z0},cam,rt,up,f,aspect,1,1);
+ quad(o,{x0,y0,z0},{x1,y0,z0},{x1,y1,z0},{x0,y1,z0},cam,rt,up,f,aspect,1,1);
+ quad(o,{x1,y0,z1},{x0,y0,z1},{x0,y1,z1},{x1,y1,z1},cam,rt,up,f,aspect,1,1);
+ quad(o,{x0,y0,z1},{x0,y0,z0},{x0,y1,z0},{x0,y1,z1},cam,rt,up,f,aspect,1,1);
+ quad(o,{x1,y0,z0},{x1,y0,z1},{x1,y1,z1},{x1,y1,z0},cam,rt,up,f,aspect,1,1);
+}
+void rect(std::vector<Vertex>&o,float x0,float y0,float x1,float y1,V3 colorDummy){
+ (void)colorDummy;
+ o.push_back({x0,y0,0,0,0});o.push_back({x1,y0,0,0,0});o.push_back({x1,y1,0,0,0});
+ o.push_back({x0,y0,0,0,0});o.push_back({x1,y1,0,0,0});o.push_back({x0,y1,0,0,0});
+}
+void render(Renderer&r){
+ if(r.display==EGL_NO_DISPLAY||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return;
+ const float dt=r.lastTime>0?std::min(0.05,0.016):0.016;r.lastTime+=dt;
+ r.controller.update(r.player,{r.joyX,r.joyY,r.sprint},static_cast<float>(dt),r.city.collision());
+ V3 target{r.player.position.x,1.0f,r.player.position.z};
+ V3 cam{target.x+8.0f, target.y+10.0f,target.z+16.0f};V3 forward=norm(sub(target,cam)),right=norm(cross(forward,{0,1,0})),up=norm(cross(right,forward));
+ float aspect=static_cast<float>(r.width)/std::max(1,r.height);
+ std::array<std::vector<Vertex>,kSampTextureCatalog.size()> batches;std::vector<Vertex> solid;
+ for(const auto&e:r.city.elements()){
+  int ti=textureIndex(e.materialSlot);if(ti<0||!r.textureReady[static_cast<size_t>(ti)])continue;
+  auto&out=batches[static_cast<size_t>(ti)];float x=e.center.x,y=e.center.y,z=e.center.z,sx=e.size.x,sy=e.size.y,sz=e.size.z;
+  switch(e.type){
+   case CityElementType::Road:case CityElementType::Sidewalk:case CityElementType::Grass:plane(out,x,y+0.03f,z,sx,sz,cam,right,up,forward,aspect);break;
+   case CityElementType::BuildingRoof:plane(out,x,y,z,sx,sz,cam,right,up,forward,aspect,2,2);break;
+   case CityElementType::BuildingWindows:quad(out,{x-sx/2,y-sy/2,z},{x+sx/2,y-sy/2,z},{x+sx/2,y+sy/2,z},{x-sx/2,y+sy/2,z},cam,right,up,forward,aspect,2,1);break;
+   case CityElementType::BuildingLot:case CityElementType::TreeTrunk:case CityElementType::TreeCanopy:case CityElementType::PalmTrunk:box(out,x,y,z,sx,sy,sz,cam,right,up,forward,aspect);break;
+   default:break;
+  }
+ }
+ // Stylized third-person player: torso, head, legs and arms, with animation sway.
+ float px=r.player.position.x,pz=r.player.position.z,walk=std::sin(static_cast<float>(r.lastTime)*9.0f)*0.12f;
+ box(solid,px,0.85f,pz,0.55f,1.0f,0.34f,cam,right,up,forward,aspect);
+ box(solid,px,1.95f,pz,0.42f,0.42f,0.42f,cam,right,up,forward,aspect);
+ box(solid,px-0.16f,0.0f+std::max(0.0f,walk),pz,0.17f,0.75f,0.2f,cam,right,up,forward,aspect);
+ box(solid,px+0.16f,0.0f+std::max(0.0f,-walk),pz,0.17f,0.75f,0.2f,cam,right,up,forward,aspect);
+ glViewport(0,0,r.width,r.height);glClearColor(0.45f,0.66f,0.76f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glUseProgram(r.program);glBindVertexArray(r.vao);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);glUniform1i(r.texLoc,0);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
+ for(size_t i=0;i<batches.size();++i)if(!batches[i].empty()){
+  glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glBufferData(GL_ARRAY_BUFFER,batches[i].size()*sizeof(Vertex),batches[i].data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(batches[i].size()));
+ }
+ glUniform1i(r.useTexLoc,0);glUniform4f(r.colorLoc,0.15f,0.20f,0.25f,1);
+ if(!solid.empty()){glBufferData(GL_ARRAY_BUFFER,solid.size()*sizeof(Vertex),solid.data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(solid.size()));}
+ // Touch HUD: health bar, armour bar, minimap panel and virtual joystick.
+ glDisable(GL_DEPTH_TEST);std::vector<Vertex> hudv;
+ rect(hudv,-0.96f,0.83f,-0.72f,0.89f,{});rect(hudv,-0.95f,0.84f,-0.95f+0.22f*(r.hud.health/100.0f),0.88f,{});
+ rect(hudv,-0.96f,0.75f,-0.72f,0.79f,{});rect(hudv,-0.95f,0.76f,-0.95f+0.22f*(r.hud.armour/100.0f),0.78f,{});
+ rect(hudv,0.72f,-0.88f,0.96f,-0.52f,{});
+ float jx=-0.72f,jy=-0.66f;for(int k=0;k<24;++k){float a0=k*6.28318f/24,a1=(k+1)*6.28318f/24;
+  hudv.push_back({jx,jy,0,0,0});hudv.push_back({jx+std::cos(a0)*0.16f,jy+std::sin(a0)*0.16f,0,0,0});hudv.push_back({jx+std::cos(a1)*0.16f,jy+std::sin(a1)*0.16f,0,0,0});}
+ glUniform4f(r.colorLoc,0.08f,0.10f,0.12f,0.65f);glBufferData(GL_ARRAY_BUFFER,hudv.size()*sizeof(Vertex),hudv.data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(hudv.size()));
+ glEnable(GL_DEPTH_TEST);eglSwapBuffers(r.display,r.surface);
+}
+void shutdown(Renderer&r){
+ if(r.display!=EGL_NO_DISPLAY){eglMakeCurrent(r.display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
+  for(auto t:r.textures)if(t)glDeleteTextures(1,&t);if(r.vbo)glDeleteBuffers(1,&r.vbo);if(r.vao)glDeleteVertexArrays(1,&r.vao);if(r.program)glDeleteProgram(r.program);
+  if(r.context!=EGL_NO_CONTEXT)eglDestroyContext(r.display,r.context);if(r.surface!=EGL_NO_SURFACE)eglDestroySurface(r.display,r.surface);eglTerminate(r.display);}
+ r.display=EGL_NO_DISPLAY;r.surface=EGL_NO_SURFACE;r.context=EGL_NO_CONTEXT;
+}
+void command(android_app*app,int32_t cmd){auto*r=static_cast<Renderer*>(app->userData);
+ if(cmd==APP_CMD_INIT_WINDOW&&app->window){if(!init(*r,app->window))LOGE("OpenGL ES initialization failed");}
+ else if(cmd==APP_CMD_TERM_WINDOW)shutdown(*r);
+}
+int32_t input(android_app*app,AInputEvent*e){auto*r=static_cast<Renderer*>(app->userData);if(AInputEvent_getType(e)!=AINPUT_EVENT_TYPE_MOTION)return 0;
+ int action=AMotionEvent_getAction(e)&AMOTION_EVENT_ACTION_MASK;float x=AMotionEvent_getX(e,0),y=AMotionEvent_getY(e,0);
+ if(action==AMOTION_EVENT_ACTION_DOWN){r->touchX=x;r->touchY=y;r->joystick=(x<r->width*0.42f&&y>r->height*0.52f);r->sprint=(x>r->width*0.78f&&y>r->height*0.55f);if(r->joystick){r->joyX=0;r->joyY=0;}return 1;}
+ if(action==AMOTION_EVENT_ACTION_MOVE&&r->joystick){float dx=(x-r->touchX)/(r->width*0.16f),dy=(y-r->touchY)/(r->height*0.16f);float m=std::max(1.0f,std::sqrt(dx*dx+dy*dy));r->joyX=std::clamp(dx/m,-1.0f,1.0f);r->joyY=std::clamp(dy/m,-1.0f,1.0f);return 1;}
+ if(action==AMOTION_EVENT_ACTION_UP||action==AMOTION_EVENT_ACTION_CANCEL){r->joystick=false;r->sprint=false;r->joyX=0;r->joyY=0;return 1;}return 1;
 }
 }
-void android_main(android_app* app) {
-    app_dummy();
-    Renderer renderer{}; app->userData=&renderer; app->onAppCmd=command; app->onInputEvent=input;
-    while(true){int events=0; android_poll_source* source=nullptr;
-      while(ALooper_pollOnce(renderer.display==EGL_NO_DISPLAY?-1:0,nullptr,&events,reinterpret_cast<void**>(&source))>=0){
-        if(source)source->process(app,source); if(app->destroyRequested){shutdown(renderer);return;}
-      }
-      if(renderer.display!=EGL_NO_DISPLAY)draw(renderer);
-    }
+void android_main(android_app*app){app_dummy();Renderer r{};r.assets=app->activity->assetManager;app->userData=&r;app->onAppCmd=command;app->onInputEvent=input;
+ while(true){int events=0;android_poll_source*source=nullptr;while(ALooper_pollOnce(r.display==EGL_NO_DISPLAY?-1:0,nullptr,&events,reinterpret_cast<void**>(&source))>=0){if(source)source->process(app,source);if(app->destroyRequested){shutdown(r);return;}}
+  if(r.display!=EGL_NO_DISPLAY)render(r);
+ }
 }
