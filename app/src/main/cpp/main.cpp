@@ -250,7 +250,7 @@ bool init(Renderer&r,ANativeWindow*window){
  glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  r.city.generateMediumDistrict();
  int loaded=0;for(size_t i=0;i<r.textures.size();++i)if(loadTexture(r,i))++loaded;
- loadSkyTexture(r);loadCJParts(r);loadStaticObject(r,"objects/house",{16.0f,0.0f,22.0f},0.0f);loadStaticObject(r,"objects/tower",{-18.0f,0.0f,30.0f},0.0f);if(r.cjModelLoaded&&!loadCJTransform(r)){r.cjModelLoaded=false;LOGE("CJ rendering disabled: normalization metadata is invalid");}loadCJAnimations(r);if(r.cjModelLoaded&&!r.cjAnimationsLoaded){r.cjModelLoaded=false;LOGE("CJ rendering disabled: original idle/walk/run clips are required");}loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
+ loadSkyTexture(r);loadCJParts(r);loadStaticObject(r,"objects/house",{16.0f,0.0f,22.0f},0.0f);loadStaticObject(r,"objects/tower",{-18.0f,0.0f,30.0f},0.0f);if(r.cjModelLoaded&&!loadCJTransform(r)){r.cjModelLoaded=false;LOGE("CJ rendering disabled: normalization metadata is invalid");}loadCJAnimations(r);if(r.cjModelLoaded&&!r.cjAnimationsLoaded){LOGE("CJ bind-pose test mode: animations unavailable; rendering source mesh without skinning");}loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
  for(int id=0;id<=18;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
  for(int id=22;id<=48;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
  LOGE("SA-MP texture count loaded: %d/13",loaded);
@@ -462,7 +462,7 @@ void render(Renderer&r){
   glUniform3f(r.modelPositionLoc,r.player.position.x,0.02f,r.player.position.z);
   glUniform1f(r.modelYawLoc,r.player.yawRadians);glUniform1f(r.modelScaleLoc,r.cjModelScale);glUniform3f(r.modelOffsetLoc,r.cjOffsetX,r.cjOffsetY,r.cjOffsetZ);
   glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
-  const AnimationClip* activeClip=r.cjAnimationsLoaded?chooseCJClip(r):nullptr;glUniform1i(glGetUniformLocation(r.program,"useSkinning"),1);for(const auto& part : r.cjParts){uploadCJPalette(r,part,activeClip);bindVertexBuffer(r,part.vbo);glBindBuffer(GL_ARRAY_BUFFER,part.skinVbo);glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,GL_FALSE,20,nullptr);glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,20,reinterpret_cast<void*>(4));glUniform1i(r.useTexLoc,part.texture?1:0);if(part.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.texture);}glDrawArrays(GL_TRIANGLES,0,part.count);}glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);
+  glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);for(const auto& part : r.cjParts){bindVertexBuffer(r,part.vbo);glUniform1i(r.useTexLoc,part.texture?1:0);if(part.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.texture);}glDrawArrays(GL_TRIANGLES,0,part.count);}
   glUniform1i(r.modelTransformLoc,0);glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
  }
  // No substitute humanoid is rendered when the imported GTA model is unavailable.
