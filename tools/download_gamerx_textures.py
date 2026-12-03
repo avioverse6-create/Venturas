@@ -153,7 +153,7 @@ def main():
             print("[FETCH] {} -> {}".format(name, image_url))
             found += 1
             if args.download:
-                data = fetch(image_url, referer=page)
+                data = fetch(image_url, referer=object_page)
                 if not data.startswith(bytes((137, 80, 78, 71, 13, 10, 26, 10))):
                     raise ValueError("response is not a PNG (texture page returned another format)")
                 with open(target, "wb") as out:
