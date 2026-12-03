@@ -141,7 +141,7 @@ const AnimationClip* chooseCJClip(const Renderer&r){
   for(size_t i=0;i<clip.name.size();++i)if(std::toupper(static_cast<unsigned char>(clip.name[i]))!=std::toupper(static_cast<unsigned char>(wanted[i]))){same=false;break;}
   if(same)return &clip;
  }
- return r.cjAnimations.empty()?nullptr:&r.cjAnimations.front();
+ return nullptr;
 }
 void uploadCJPalette(Renderer&r,const ModelPart&part,const AnimationClip*clip){
  std::array<float,64*16> palette{};
@@ -421,7 +421,7 @@ void render(Renderer&r){
   glUniform3f(r.modelPositionLoc,r.player.position.x,0.02f,r.player.position.z);
   glUniform1f(r.modelYawLoc,r.player.yawRadians);
   glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
-  const AnimationClip* activeClip=r.cjAnimationsLoaded?chooseCJClip(r):nullptr;glUniform1i(glGetUniformLocation(r.program,"useSkinning"),1);for(const auto& part : r.cjParts){if(activeClip)uploadCJPalette(r,part,activeClip);bindVertexBuffer(r,part.vbo);glBindBuffer(GL_ARRAY_BUFFER,part.skinVbo);glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,GL_FALSE,20,nullptr);glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,20,reinterpret_cast<void*>(4));glUniform1i(r.useTexLoc,part.texture?1:0);if(part.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.texture);}glDrawArrays(GL_TRIANGLES,0,part.count);}glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);
+  const AnimationClip* activeClip=r.cjAnimationsLoaded?chooseCJClip(r):nullptr;glUniform1i(glGetUniformLocation(r.program,"useSkinning"),1);for(const auto& part : r.cjParts){uploadCJPalette(r,part,activeClip);bindVertexBuffer(r,part.vbo);glBindBuffer(GL_ARRAY_BUFFER,part.skinVbo);glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,GL_FALSE,20,nullptr);glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,20,reinterpret_cast<void*>(4));glUniform1i(r.useTexLoc,part.texture?1:0);if(part.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.texture);}glDrawArrays(GL_TRIANGLES,0,part.count);}glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);
   glUniform1i(r.modelTransformLoc,0);glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
  }
  // No substitute humanoid is rendered when the imported GTA model is unavailable.
