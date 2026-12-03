@@ -12,14 +12,14 @@ def strip_comments(source: str) -> str:
         if quote:
             out.append(ch)
             if escaped: escaped=False
-            elif ch=="\\\\": escaped=True
+            elif ch=="\\": escaped=True
             elif ch==quote: quote=None
             i+=1; continue
         if ch in ('"', "'"):
             quote=ch; out.append(ch); i+=1; continue
         if ch=="/" and nxt=="/":
             i+=2
-            while i<len(source) and source[i]!="\\n": i+=1
+            while i<len(source) and source[i]!="\n": i+=1
             continue
         if ch=="/" and nxt=="*":
             i+=2
@@ -33,7 +33,7 @@ def split_args(text: str):
     for i,ch in enumerate(text):
         if quote:
             if escaped: escaped=False
-            elif ch=="\\\\": escaped=True
+            elif ch=="\\": escaped=True
             elif ch==quote: quote=None
         elif ch in ('"', "'"): quote=ch
         elif ch in "([{": depth+=1
@@ -53,7 +53,7 @@ def iter_calls(source: str, names):
                 ch=source[j]
                 if quote:
                     if escaped: escaped=False
-                    elif ch=="\\\\": escaped=True
+                    elif ch=="\\": escaped=True
                     elif ch==quote: quote=None
                 elif ch in ('"', "'"): quote=ch
                 elif ch=="(": depth+=1
@@ -117,7 +117,7 @@ def main():
              "used_without_registration":missing,"rejected_placements":rejected,"rejected_model_registrations":bad_models}
     if args.summary:
         args.summary.parent.mkdir(parents=True,exist_ok=True)
-        args.summary.write_text(json.dumps(summary,indent=2)+"\\n",encoding="utf-8")
+        args.summary.write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(summary,sort_keys=True))
     if not rows: raise SystemExit("No numeric VCSCreateDynamicObject placements parsed")
     if missing: raise SystemExit(f"{len(missing)} placed model IDs have no AddSimpleModel registration: {missing[:20]}")
