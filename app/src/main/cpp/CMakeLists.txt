@@ -1,0 +1,6 @@
+cmake_minimum_required(VERSION 3.22.1)
+project(venturas_android LANGUAGES CXX)
+add_library(venturas SHARED main.cpp)
+target_compile_features(venturas PRIVATE cxx_std_17)
+target_compile_options(venturas PRIVATE -Wall -Wextra)
+target_link_libraries(venturas android log EGL GLESv3)
