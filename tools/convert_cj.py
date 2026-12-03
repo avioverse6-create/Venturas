@@ -5,7 +5,7 @@ Uses rwfury (MIT) for RenderWare decoding. The generated files are build outputs
 not checked-in game assets.
 """
 from __future__ import annotations
-import math, os, struct, sys, zlib
+import json, math, os, struct, sys, zlib
 from pathlib import Path
 from rwfury import Dff, Txd
 
@@ -72,6 +72,7 @@ def main(root: Path, out: Path) -> None:
     for stale in out.glob("part_*.*"):
         stale.unlink()
     part_id = 0
+    skin_part_count = 0
     for mesh, points in transformed:
         if not mesh.indices:
             continue
@@ -98,9 +99,57 @@ def main(root: Path, out: Path) -> None:
             png(out / f"part_{part_id}.png", tex.width, tex.height, rgba)
         header = struct.pack("<I", len(mesh.indices))
         (out / f"part_{part_id}.bin").write_bytes(header + verts)
+        # Preserve the original four-influence skin data alongside the bind-pose
+        # vertex stream. The Android renderer can consume this without reparsing DFF.
+        if mesh.has_skinning:
+            if len(mesh.bone_indices) != mesh.vertex_count * 4 or len(mesh.bone_weights) != mesh.vertex_count * 4:
+                raise SystemExit(f"Incomplete skin weights in mesh {mesh.name!r}")
+            skin = bytearray()
+            for idx in mesh.indices:
+                bones = mesh.bone_indices[idx*4:idx*4+4]
+                weights = mesh.bone_weights[idx*4:idx*4+4]
+                if len(bones) != 4 or len(weights) != 4 or any(b < 0 or b > 255 for b in bones):
+                    raise SystemExit(f"Invalid bone indices in mesh {mesh.name!r}")
+                if any(not math.isfinite(w) or w < 0.0 for w in weights):
+                    raise SystemExit(f"Invalid skin weights in mesh {mesh.name!r}")
+                total = sum(weights)
+                if total <= 1e-8:
+                    raise SystemExit(f"Zero skin weights in mesh {mesh.name!r}")
+                skin += struct.pack("<4B4f", *bones, *(w/total for w in weights))
+            (out / f"part_{part_id}.skin.bin").write_bytes(struct.pack("<I", len(mesh.indices)) + skin)
+            skin_part_count += 1
         part_id += 1
     if part_id == 0:
         raise SystemExit("DFF contained no triangle meshes")
+    # Keep the actual HAnim IDs, frame hierarchy and inverse bind matrices.
+    # These are required to turn the preserved vertex influences into animation.
+    skeleton_data = {
+        "bone_count": len(skeleton),
+        "bones": [
+            {
+                "node_id": int(bone.node_id),
+                "node_index": int(bone.node_index),
+                "flags": int(bone.flags),
+                "frame_index": model.get_hanim_frame_index(bone.node_id),
+            }
+            for bone in skeleton
+        ],
+        "frames": [
+            {
+                "name": frame.name,
+                "parent": int(frame.parent),
+                "position": list(frame.position),
+                "rotation_matrix": list(frame.rotation_matrix),
+                "hanim_node_id": int(frame.hanim.node_id) if frame.hanim else None,
+            }
+            for frame in model.frames
+        ],
+        "inverse_bind_matrices": [
+            [list(row) for row in geom.skin.inverse_matrices]
+            for geom in model.geometries if geom.skin is not None
+        ],
+    }
+    (out / "skeleton.json").write_text(json.dumps(skeleton_data, separators=(",", ":")), encoding="utf-8")
     (out / "source.txt").write_text(
         f"Source archive: Default Cutscene and Ped CJ Model\nSource page: https://www.gtainside.com/sanandreas/skins/188366-default-cutscene-and-ped-cj-model/\nDFF: {dff_path.name}\nTXD: {txd_path.name}\n"
         f"RenderWare meshes: {part_id}\nOriginal model skeleton: {len(skeleton)} HAnim bones\n"
