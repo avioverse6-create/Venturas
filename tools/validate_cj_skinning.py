@@ -1,0 +1,135 @@
+#!/usr/bin/env python3
+"""Validate that each active GTA SkinPLG inverse-bind matrix cancels its DFF bind transform.
+
+This runs against the original DFF in CI. It intentionally fails before APK packaging
+when the source skeleton and inverse-bind conventions do not agree.
+"""
+from __future__ import annotations
+
+import math
+import sys
+from pathlib import Path
+
+from rwfury import Dff
+
+
+IDENTITY = (
+    1.0, 0.0, 0.0, 0.0,
+    0.0, 1.0, 0.0, 0.0,
+    0.0, 0.0, 1.0, 0.0,
+    0.0, 0.0, 0.0, 1.0,
+)
+
+
+def mul(a, b):
+    return [
+        sum(a[r * 4 + k] * b[k * 4 + c] for k in range(4))
+        for r in range(4) for c in range(4)
+    ]
+
+
+def frame_local(frame):
+    r, p = frame.rotation_matrix, frame.position
+    return [
+        r[0], r[3], r[6], p[0],
+        r[1], r[4], r[7], p[1],
+        r[2], r[5], r[8], p[2],
+        0.0, 0.0, 0.0, 1.0,
+    ]
+
+
+def rw_inverse_matrix(raw):
+    # RenderWare stores right/up/at/position as four padded row vectors.
+    # Convert the three basis vectors to a column-vector affine matrix.
+    return [
+        raw[0], raw[4], raw[8], raw[12],
+        raw[1], raw[5], raw[9], raw[13],
+        raw[2], raw[6], raw[10], raw[14],
+        0.0, 0.0, 0.0, 1.0,
+    ]
+
+
+def main(path: Path):
+    model = Dff.from_file(str(path))
+    bones = model.get_hanim_bones()
+    if not bones:
+        raise SystemExit("FAIL: source DFF has no HAnim skeleton")
+
+    local = [frame_local(frame) for frame in model.frames]
+    global_m = [None] * len(local)
+    visiting = set()
+
+    def world(index):
+        if global_m[index] is not None:
+            return global_m[index]
+        if index in visiting:
+            raise SystemExit("FAIL: cycle in DFF frame hierarchy")
+        visiting.add(index)
+        parent = int(model.frames[index].parent)
+        global_m[index] = mul(world(parent), local[index]) if parent >= 0 else local[index]
+        visiting.remove(index)
+        return global_m[index]
+
+    for i in range(len(local)):
+        world(i)
+
+    by_node = {int(b.node_index): b for b in bones}
+    checked = 0
+    worst = (0.0, None)
+    failures = []
+    for geom_index, geom in enumerate(model.geometries):
+        skin = geom.skin
+        if skin is None:
+            continue
+        active_slots = set()
+        for ids, weights in zip(skin.bone_indices, skin.weights):
+            for slot, weight in zip(ids, weights):
+                if float(weight) > 1e-8:
+                    active_slots.add(int(slot))
+        for slot in sorted(active_slots):
+            if slot < 0 or slot >= len(skin.used_bone_indices) or slot >= len(skin.inverse_matrices):
+                failures.append(f"geometry {geom_index}: active compact palette slot {slot} is out of range")
+                continue
+            node_index = int(skin.used_bone_indices[slot])
+            bone = by_node.get(node_index)
+            if bone is None:
+                failures.append(f"geometry {geom_index}: palette slot {slot} maps to unknown HAnim node {node_index}")
+                continue
+            frame_index = model.get_hanim_frame_index(int(bone.node_id))
+            if frame_index is None or not 0 <= frame_index < len(global_m):
+                failures.append(f"geometry {geom_index}: HAnim node {node_index} has no frame")
+                continue
+            raw = skin.inverse_matrices[slot]
+            meaningful = [float(raw[i]) for i in (0,1,2,4,5,6,8,9,10,12,13,14)]
+            if not all(math.isfinite(v) for v in meaningful):
+                failures.append(f"geometry {geom_index}: active inverse bind for node {node_index} is non-finite")
+                continue
+            product = mul(global_m[frame_index], rw_inverse_matrix(raw))
+            error = max(abs(a - b) for a, b in zip(product, IDENTITY))
+            checked += 1
+            if error > worst[0]:
+                worst = (error, (geom_index, node_index, frame_index, product))
+            if error > 0.02:
+                failures.append(
+                    f"geometry {geom_index}, node {node_index}: "
+                    f"globalBind * inverseBind differs from identity by {error:.6g}"
+                )
+
+    print(f"Checked {checked} active bone inverse-bind matrices across {len(model.geometries)} geometries")
+    if worst[1] is not None:
+        geom_index, node_index, frame_index, product = worst[1]
+        print(f"Worst bind-pose error: {worst[0]:.8g} (geometry={geom_index}, node={node_index}, frame={frame_index})")
+        print("Worst product row-major: " + " ".join(f"{v:.7g}" for v in product))
+    if failures:
+        for failure in failures[:30]:
+            print("FAIL: " + failure)
+        raise SystemExit(f"Bind-pose validation failed with {len(failures)} error(s)")
+    if checked == 0:
+        raise SystemExit("FAIL: no active skin influences were validated")
+    print("PASS: every active bone's bind transform is cancelled by its inverse-bind matrix")
+
+
+if __name__ == "__main__":
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: validate_cj_skinning.py cesar.dff")
+    main(Path(sys.argv[1]))
