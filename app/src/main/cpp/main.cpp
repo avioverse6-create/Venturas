@@ -167,8 +167,12 @@ bool loadCJParts(Renderer&r){
   }
   char bp[72];std::snprintf(bp,sizeof(bp),"cj/part_%d.bind.bin",i);
   std::vector<unsigned char> bindBytes;if(!readAsset(r.assets,bp,bindBytes)||bindBytes.size()!=64u*16u*sizeof(float)){if(part.texture)glDeleteTextures(1,&part.texture);glDeleteBuffers(1,&part.vbo);complete=false;LOGE("Missing/invalid CJ inverse bind matrices: %s",bp);break;}
-  const float*rawBind=reinterpret_cast<const float*>(bindBytes.data());
-  for(int bone=0;bone<64;++bone)for(int row=0;row<4;++row)for(int col=0;col<4;++col)part.inverseBind[bone*16+col*4+row]=rawBind[bone*16+row*4+col];
+  for(int bone=0;bone<64;++bone)for(int row=0;row<4;++row)for(int col=0;col<4;++col){
+   float value=0.0f;const size_t offset=(static_cast<size_t>(bone)*16u+static_cast<size_t>(row*4+col))*sizeof(float);
+   std::memcpy(&value,bindBytes.data()+offset,sizeof(float));if(!std::isfinite(value)){complete=false;break;}
+   part.inverseBind[bone*16+col*4+row]=value;
+  }
+  if(!complete){if(part.texture)glDeleteTextures(1,&part.texture);glDeleteBuffers(1,&part.vbo);break;}
   char sp[72];std::snprintf(sp,sizeof(sp),"cj/part_%d.skin.bin",i);
   AAsset*sa=AAssetManager_open(r.assets,sp,AASSET_MODE_BUFFER);
   if(!sa){if(part.texture)glDeleteTextures(1,&part.texture);glDeleteBuffers(1,&part.vbo);LOGE("Missing CJ skin weights: %s",sp);complete=false;break;}
