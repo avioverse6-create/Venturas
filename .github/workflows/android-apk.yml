@@ -10,19 +10,42 @@ jobs:
       - name: Configure Git for SHA-256 repository
         run: git config --global init.defaultObjectFormat sha256
       - uses: actions/checkout@v4
-      - name: Inventory VCS2OMP object placements (metadata only)
+      - name: Fetch pinned VCS2OMP source
         run: |
-          curl -fL --retry 3 "https://raw.githubusercontent.com/spicybung/VCS2OMP/omp/filterscripts/VCS2OMP.pwn" -o "$RUNNER_TEMP/VCS2OMP.pwn"
-          python3 tools/import_vcs2omp.py "$RUNNER_TEMP/VCS2OMP.pwn" --output "$RUNNER_TEMP/vcs2omp-placement-inventory.csv"
+          git clone --depth 1 --branch omp https://github.com/spicybung/VCS2OMP.git "$RUNNER_TEMP/VCS2OMP"
+          test "$(git -C "$RUNNER_TEMP/VCS2OMP" rev-parse HEAD)" = "09665d2596201d8f2ee8e45f80e04243a0093c4c"
+      - name: Convert complete VCS2OMP world assets
+        run: |
+          mkdir -p "$RUNNER_TEMP/vcs2omp-manifests"
+          python3 tools/import_vcs2omp.py "$RUNNER_TEMP/VCS2OMP/filterscripts/VCS2OMP.pwn" \
+            --output "$RUNNER_TEMP/vcs2omp-manifests/placements.csv" \
+            --models-output "$RUNNER_TEMP/vcs2omp-manifests/models.csv" \
+            --fallbacks-output "$RUNNER_TEMP/vcs2omp-manifests/fallbacks.csv" \
+            --summary "$RUNNER_TEMP/vcs2omp-manifests/summary.json"
+          python3 -m venv "$RUNNER_TEMP/rwfury-env"
+          "$RUNNER_TEMP/rwfury-env/bin/pip" install "rwfury==0.6.1"
+          "$RUNNER_TEMP/rwfury-env/bin/python" tools/convert_vcs2omp_world.py \
+            "$RUNNER_TEMP/VCS2OMP" \
+            "$RUNNER_TEMP/vcs2omp-manifests/placements.csv" \
+            "$RUNNER_TEMP/vcs2omp-manifests/models.csv" \
+            "$RUNNER_TEMP/vcs2omp-manifests/fallbacks.csv" \
+            app/src/main/assets
           python3 - <<'PY'
-          import csv, os
-          path = os.path.join(os.environ["RUNNER_TEMP"], "vcs2omp-placement-inventory.csv")
-          with open(path, newline="") as stream:
-              rows = list(csv.DictReader(stream))
-          if len(rows) < 250:
-              raise SystemExit(f"Unexpectedly small VCS2OMP placement inventory: {len(rows)}")
-          models = {row["model_id"] for row in rows}
-          print(f"Validated {len(rows)} object placements across {len(models)} model IDs")
+          import json
+          from pathlib import Path
+          root = Path("app/src/main/assets/world")
+          summary = json.loads((root / "summary.json").read_text())
+          if summary["placements"] < 8000:
+              raise SystemExit(f"Incomplete VCS2OMP placement import: {summary['placements']}")
+          if summary["converted_models"] < 2400:
+              raise SystemExit(f"Incomplete VCS2OMP model conversion: {summary['converted_models']}")
+          instances = list((root / "instances").glob("*.bin"))
+          if len(instances) != summary["converted_models"]:
+              raise SystemExit("VCS2OMP instance/model manifest count mismatch")
+          if not (root / "models").is_dir() or not (root / "textures").is_dir():
+              raise SystemExit("VCS2OMP model or texture output is missing")
+          print(f"Imported {summary['placements']} placements, {summary['converted_models']} models, "
+                f"{summary['mesh_parts']} mesh parts and {summary['texture_images']} shared textures")
           PY
       - uses: actions/setup-java@v4
         with:
