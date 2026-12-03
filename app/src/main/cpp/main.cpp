@@ -113,7 +113,7 @@ bool loadCJTransform(Renderer&r){
  std::vector<unsigned char> data;
  if(!readAsset(r.assets,"cj/model_transform.bin",data)||data.size()!=4u*sizeof(float)){LOGE("Missing/invalid CJ post-skin normalization transform");return false;}
  float v[4]{};std::memcpy(v,data.data(),sizeof(v));
- if(!std::isfinite(v[0])||v[0]<=0.0f||v[0]>100.0f||!std::isfinite(v[1])||!std::isfinite(v[2])||!std::isfinite(v[3]))return false;
+ if(!std::isfinite(v[0])||v[0]<=0.0f||v[0]>1000000.0f||!std::isfinite(v[1])||!std::isfinite(v[2])||!std::isfinite(v[3]))return false;
  r.cjModelScale=v[0];r.cjOffsetX=-v[1]*v[0];r.cjOffsetY=-v[2]*v[0];r.cjOffsetZ=-v[3]*v[0];
  LOGE("Loaded post-skin CJ normalization scale %.6f",r.cjModelScale);return true;
 }
