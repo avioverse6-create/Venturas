@@ -18,18 +18,35 @@ def png(path: Path, width: int, height: int, rgba: bytes) -> None:
 
 def main(root: Path, out: Path) -> None:
     # pathlib glob patterns are case-sensitive on the Linux build runner.
-    dffs = sorted((p for p in root.rglob("*") if p.is_file() and p.suffix.lower() == ".dff"), key=lambda p: (("cj" not in p.stem.lower()), len(p.name)))
-    txds = sorted(p for p in root.rglob("*") if p.is_file() and p.suffix.lower() == ".txd")
+    dffs = [p for p in root.rglob("*") if p.is_file() and p.suffix.lower() == ".dff"]
+    txds = [p for p in root.rglob("*") if p.is_file() and p.suffix.lower() == ".txd"]
     if not dffs or not txds:
         raise SystemExit(f"Expected a DFF and TXD in {root}; found {len(dffs)} DFF and {len(txds)} TXD files")
-    dff_path = dffs[0]
-    txd_path = next((p for p in txds if p.stem.lower() == dff_path.stem.lower()), txds[0])
+    # This archive has player.dff (normal pedestrian) and csplay.dff (cutscene).
+    # Always select the normal pedestrian model for the controllable character.
+    dff_path = next((p for p in dffs if p.stem.lower() == "player"), None)
+    if dff_path is None:
+        dff_path = next((p for p in dffs if "cj" in p.stem.lower()), None)
+    if dff_path is None:
+        raise SystemExit("Archive has no player.dff or explicitly named CJ DFF; refusing to import a cutscene model by accident")
+    txd_path = next((p for p in txds if p.stem.lower() == dff_path.stem.lower()), None)
+    if txd_path is None:
+        raise SystemExit(f"No matching TXD found for {dff_path.name}")
     model = Dff.from_file(str(dff_path))
     textures = Txd.from_file(str(txd_path))
     texmap = {t.name.lower(): t for t in textures.textures}
     meshes = model.to_generic_meshes()
     if not meshes:
         raise SystemExit(f"No renderable geometry in {dff_path}")
+    skeleton = model.get_hanim_bones()
+    skinned_geometries = [g for g in model.geometries if g.skin is not None]
+    if not skeleton or not skinned_geometries:
+        raise SystemExit(
+            f"{dff_path.name} is not a rigged pedestrian model "
+            f"(HAnim bones={len(skeleton)}, skinned geometries={len(skinned_geometries)})"
+        )
+    if not any(mesh.has_skinning for mesh in meshes):
+        raise SystemExit("DFF has a skeleton but exported meshes contain no vertex skin weights")
     # Bake each atomic's frame transform and normalize the model to 1.8 m high.
     transformed = []
     ys = []
@@ -86,9 +103,13 @@ def main(root: Path, out: Path) -> None:
         raise SystemExit("DFF contained no triangle meshes")
     (out / "source.txt").write_text(
         f"Source archive: Default Cutscene and Ped CJ Model\nSource page: https://www.gtainside.com/sanandreas/skins/188366-default-cutscene-and-ped-cj-model/\nDFF: {dff_path.name}\nTXD: {txd_path.name}\n"
-        f"RenderWare meshes: {part_id}\nOriginal model skeleton: {len(model.get_hanim_bones())} HAnim bones\n",
+        f"RenderWare meshes: {part_id}\nOriginal model skeleton: {len(skeleton)} HAnim bones\n"
+        f"Skinned geometries: {len(skinned_geometries)}\n"
+        f"Runtime: static bind pose; skeletal animation integration pending\n",
         encoding="utf-8")
-    print(f"Converted {dff_path.name}: {part_id} textured mesh parts, {len(model.get_hanim_bones())} skeleton bones")
+    print(f"Converted normal pedestrian {dff_path.name}: {part_id} mesh parts, "
+          f"{len(skeleton)} HAnim bones, {len(skinned_geometries)} skinned geometries "
+          f"(bind pose; no animation baked)")
 
 if __name__ == "__main__":
     if len(sys.argv) != 3:
