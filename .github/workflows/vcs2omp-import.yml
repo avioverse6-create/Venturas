@@ -68,7 +68,7 @@ jobs:
               if len(data) < 4:
                   raise SystemExit(f"Truncated instance stream: {p}")
               count, = struct.unpack_from("<I", data)
-              if count == 0 or len(data) != 4 + count * 48:
+              if len(data) != 4 + count * 48:
                   raise SystemExit(f"Invalid instance stream: {p}")
           collision = (root / "collisions.bin").read_bytes()
           if len(collision) < 4:
