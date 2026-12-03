@@ -225,7 +225,7 @@ void buildWorld(Renderer&r){
   }
   switch(e.type){
    case CityElementType::Road:
-    plane(out,x,y+0.03f,z,sx,sz,sx>sz?std::max(1.0f,sx/22.0f):1.0f,sx>sz?1.0f:std::max(1.0f,sz/22.0f));break;
+    plane(out,x,y+0.03f,z,sx,sz,std::max(0.01f,sx/22.0f),std::max(0.01f,sz/22.0f));break;
    case CityElementType::Sidewalk:
     plane(out,x,y+0.03f,z,sx,sz,sx>sz?std::max(1.0f,sx/26.0f):1.0f,sx>sz?1.0f:std::max(1.0f,sz/26.0f));break;
    case CityElementType::Grass:plane(out,x,y+0.03f,z,sx,sz,std::max(1.0f,sx/7.0f),std::max(1.0f,sz/7.0f));break;
