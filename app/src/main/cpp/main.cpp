@@ -176,7 +176,7 @@ void branchMesh(std::vector<Vertex>&o,V3 a,V3 b,float radius){
  }
 }
 void mountainRange(std::vector<Vertex>&o,float cx,float cz,float length,float peak,float depth,int seed){
- constexpr int nx=96,nz=34;
+ constexpr int nx=64,nz=24;
  auto point=[&](int ix,int iz){
   const float u=static_cast<float>(ix)/nx,v=static_cast<float>(iz)/nz;
   const float along=(u-.5f)*length,across=(v-.5f)*depth;
