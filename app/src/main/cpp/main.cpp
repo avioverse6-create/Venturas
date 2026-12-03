@@ -269,10 +269,11 @@ bool loadStaticObject(Renderer&r,const char*directory,V3 position,float yaw){
 }
 bool loadWorldModel(Renderer&r,int modelId,WorldModel&world){
  char manifestPath[96];std::snprintf(manifestPath,sizeof(manifestPath),"world/models/%d/manifest.bin",modelId);
- std::vector<unsigned char> manifest;if(!readAsset(r.assets,manifestPath,manifest)||manifest.size()<4)return false;
+ std::vector<unsigned char> manifest;if(!readAsset(r.assets,manifestPath,manifest)||manifest.size()<4)return fail();
  uint32_t partCount=0;std::memcpy(&partCount,manifest.data(),4);
  if(partCount==0||partCount>64||manifest.size()!=4ull+static_cast<uint64_t>(partCount)*20ull)return false;
  std::map<std::string,GLuint> textureCache;
+ auto fail=[&](){for(auto&item:world.parts)if(item.vbo)glDeleteBuffers(1,&item.vbo);for(GLuint texture:world.ownedTextures)if(texture)glDeleteTextures(1,&texture);world.parts.clear();world.ownedTextures.clear();world.loaded=false;return false;};
  for(uint32_t i=0;i<partCount;++i){
   const size_t entry=4+static_cast<size_t>(i)*20;
   uint32_t expectedCount=0;std::memcpy(&expectedCount,manifest.data()+entry,4);
