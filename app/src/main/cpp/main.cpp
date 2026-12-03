@@ -80,15 +80,39 @@ bool init(Renderer&r,ANativeWindow*window){
  return true;
 }
 int textureIndex(const std::string&slot){for(size_t i=0;i<kSampTextureCatalog.size();++i)if(kSampTextureCatalog[i].name==slot)return static_cast<int>(i);return -1;}
+struct ClipVertex { V3 p; float u,v; };
+float depthOf(V3 p,V3 cam,V3 f){return dot(sub(p,cam),f);}
 void emit(std::vector<Vertex>&out,V3 p,float u,float v,V3 cam,V3 right,V3 up,V3 forward,float aspect){
- V3 d=sub(p,cam);float z=dot(d,forward);if(z<0.06f)return;
+ V3 d=sub(p,cam);float z=std::max(0.15f,dot(d,forward));
  const float tanHalf=0.7002f;float x=dot(d,right)/(z*tanHalf*aspect),y=dot(d,up)/(z*tanHalf);
- float depth=(120.0f+0.06f)/(120.0f-0.06f)-(2.0f*120.0f*0.06f/((120.0f-0.06f)*z));
+ const float nearZ=0.15f,farZ=180.0f;
+ float depth=(farZ+nearZ)/(farZ-nearZ)-(2.0f*farZ*nearZ/((farZ-nearZ)*z));
  out.push_back({x,y,depth,u,v});
 }
-void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,V3 cam,V3 right,V3 up,V3 f,float aspect,float repeatU=1,float repeatV=1){
- emit(o,a,0,0,cam,right,up,f,aspect);emit(o,b,repeatU,0,cam,right,up,f,aspect);emit(o,c,repeatU,repeatV,cam,right,up,f,aspect);
- emit(o,a,0,0,cam,right,up,f,aspect);emit(o,c,repeatU,repeatV,cam,right,up,f,aspect);emit(o,d,0,repeatV,cam,right,up,f,aspect);
+void clippedTriangle(std::vector<Vertex>&out,ClipVertex a,ClipVertex b,ClipVertex c,V3 cam,V3 rt,V3 up,V3 f,float aspect){
+ std::vector<ClipVertex> poly{a,b,c};
+ auto clip=[&](float plane,bool greater){
+  std::vector<ClipVertex> next;
+  for(size_t i=0;i<poly.size();++i){
+   ClipVertex cur=poly[i],prev=poly[(i+poly.size()-1)%poly.size()];
+   float dc=depthOf(cur.p,cam,f),dp=depthOf(prev.p,cam,f);
+   bool ic=greater?dc>=plane:dc<=plane,ip=greater?dp>=plane:dp<=plane;
+   if(ic!=ip){float t=(plane-dp)/(dc-dp);next.push_back({add(prev.p,mul(sub(cur.p,prev.p),t)),prev.u+(cur.u-prev.u)*t,prev.v+(cur.v-prev.v)*t});}
+   if(ic)next.push_back(cur);
+  }
+  poly.swap(next);
+ };
+ clip(0.15f,true);clip(180.0f,false);
+ if(poly.size()<3)return;
+ for(size_t i=1;i+1<poly.size();++i){
+  emit(out,poly[0].p,poly[0].u,poly[0].v,cam,rt,up,f,aspect);
+  emit(out,poly[i].p,poly[i].u,poly[i].v,cam,rt,up,f,aspect);
+  emit(out,poly[i+1].p,poly[i+1].u,poly[i+1].v,cam,rt,up,f,aspect);
+ }
+}
+void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,V3 cam,V3 rt,V3 up,V3 f,float aspect,float repeatU=1,float repeatV=1){
+ clippedTriangle(o,{a,0,0},{b,repeatU,0},{c,repeatU,repeatV},cam,rt,up,f,aspect);
+ clippedTriangle(o,{a,0,0},{c,repeatU,repeatV},{d,0,repeatV},cam,rt,up,f,aspect);
 }
 void plane(std::vector<Vertex>&o,float x,float y,float z,float sx,float sz,V3 cam,V3 rt,V3 up,V3 f,float aspect,float repeatU=1.0f,float repeatV=1.0f){
  const float u=repeatU>1.0f?repeatU:std::max(1.0f,sx/4);const float v=repeatV>1.0f?repeatV:std::max(1.0f,sz/4);
