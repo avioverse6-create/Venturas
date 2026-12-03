@@ -146,7 +146,10 @@ def main(path: Path):
         "atomic*global*inverse", "inverseAtomic*global*inverse",
         "global*inverse*atomicInverse", "atomic*global*inverse*atomicInverse",
         "atomicInverse*global*inverse*atomic", "atomic*inverse*global",
-        "global*atomicInverse*inverse",
+        "global*atomicInverse*inverse", "global*inverseOfInverse",
+        "inverseOfInverse*global", "atomic*global*inverseOfInverse",
+        "inverseAtomic*global*inverseOfInverse", "global*inverseOfInverse*atomicInverse",
+        "atomic*global*inverseOfInverse*atomicInverse",
     )}
     hierarchy_candidates = {name: [] for name in alternate}
     product_sets = {name: [] for name in candidates}
@@ -182,6 +185,7 @@ def main(path: Path):
                 continue
             g = global_m[frame_index]
             inv = rw_inverse_matrix(raw)
+            inverse_of_inv = inverse(inv)
             atomic_frame = int(model.atomics[0].frame_index)
             atomic_global = global_m[atomic_frame]
             atomic_inverse = inverse(atomic_global)
@@ -202,6 +206,12 @@ def main(path: Path):
                 "atomicInverse*global*inverse*atomic": mul(mul(mul(atomic_inverse, g), inv), atomic_global),
                 "atomic*inverse*global": mul(mul(atomic_global, inv), g),
                 "global*atomicInverse*inverse": mul(mul(g, atomic_inverse), inv),
+                "global*inverseOfInverse": mul(g, inverse_of_inv),
+                "inverseOfInverse*global": mul(inverse_of_inv, g),
+                "atomic*global*inverseOfInverse": mul(mul(atomic_global, g), inverse_of_inv),
+                "inverseAtomic*global*inverseOfInverse": mul(mul(atomic_inverse, g), inverse_of_inv),
+                "global*inverseOfInverse*atomicInverse": mul(mul(g, inverse_of_inv), atomic_inverse),
+                "atomic*global*inverseOfInverse*atomicInverse": mul(mul(mul(atomic_global, g), inverse_of_inv), atomic_inverse),
             }
             for name, product in options.items():
                 candidates[name].append(max(abs(a - b) for a, b in zip(product, IDENTITY)))
