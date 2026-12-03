@@ -171,7 +171,8 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
                 x,y,z=runtime_basis(float(row["x"]),float(row["y"]),float(row["z"]))
                 rot=convert_rotation_to_runtime(rotation_matrix(float(row["rot_x"]),float(row["rot_y"]),float(row["rot_z"])))
                 for axis in range(3): f.write(struct.pack("<4f",*rot[axis],(x,y,z)[axis]))
-    collision_records=[]
+    collision_records=[]; ground_records=[]
+    road_tags=("road","bridge","street","sidewalk","pavement","kerb","asphalt","dockroads")
     for mid,rows in sorted(grouped.items()):
         bounds=model_bounds[mid]
         min_corner,max_corner=bounds[:3],bounds[3:]
@@ -186,13 +187,19 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
             world_points=[tuple(sum(rot[i][j]*corner[j] for j in range(3))+(tx,ty,tz)[i] for i in range(3)) for corner in corners]
             lo=[min(p[i] for p in world_points) for i in range(3)]
             hi=[max(p[i] for p in world_points) for i in range(3)]
-            collision_records.append((lo[0]-0.12,lo[1],lo[2]-0.12,hi[0]+0.12,hi[1],hi[2]+0.12))
+            record=(lo[0]-0.12,lo[1],lo[2]-0.12,hi[0]+0.12,hi[1],hi[2]+0.12)
+            collision_records.append(record)
+            if any(tag in Path(registrations[mid]["dff"]).stem.lower() for tag in road_tags):
+                ground_records.append(record)
     with (root/"collisions.bin").open("wb") as f:
         f.write(struct.pack("<I",len(collision_records)))
         for record in collision_records: f.write(struct.pack("<6f",*record))
+    with (root/"ground.bin").open("wb") as f:
+        f.write(struct.pack("<I",len(ground_records)))
+        for record in ground_records: f.write(struct.pack("<6f",*record))
     summary={"placements":len(placements),"converted_models":converted,"mesh_parts":total_parts,
              "texture_images":len(texture_ids),"triangle_vertices":total_vertices,
-             "untextured_models":untextured_models,"collision_boxes":len(collision_records)}
+             "untextured_models":untextured_models,"collision_boxes":len(collision_records),"ground_surfaces":len(ground_records)}
     (root/"summary.json").write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
     print(json.dumps(summary,sort_keys=True))
 
