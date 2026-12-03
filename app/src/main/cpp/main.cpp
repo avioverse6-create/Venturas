@@ -37,7 +37,7 @@ struct Renderer {
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud;
- bool joystick=false,cameraDrag=false,sprint=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f; double lastTime=0,previousFrameTime=0;
+ bool joystick=false,cameraDrag=false,sprint=false,attack=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1,attackPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f; double lastTime=0,previousFrameTime=0;
 };
 GLuint shader(GLenum type,const char* src){
  GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);
@@ -312,9 +312,10 @@ void render(Renderer&r){
  // Arms swing opposite the legs; forearms and hands are separate articulated pieces.
  for(float side:{-1.0f,1.0f}){
   V3 shoulder=local(side*0.255f,1.34f,0.0f);
-  V3 elbow=local(side*0.31f,1.00f,-side*swing*0.18f);
-  V3 wrist=local(side*0.30f,0.77f,-side*swing*0.26f);
-  V3 hand=local(side*0.30f,0.70f,-side*swing*0.28f);
+  const bool punching=r.attack&&side>0.0f;
+  V3 elbow=local(side*0.31f,1.00f,punching?0.28f:-side*swing*0.18f);
+  V3 wrist=local(side*0.30f,0.77f,punching?0.58f:-side*swing*0.26f);
+  V3 hand=local(side*0.30f,0.70f,punching?0.68f:-side*swing*0.28f);
   branchMesh(shirt,shoulder,elbow,0.105f);branchMesh(skin,elbow,wrist,0.072f);
   ellipsoid(skin,hand,0.075f,0.075f,0.065f,5,8);
   const float legSwing=side*swing;
@@ -455,6 +456,11 @@ void render(Renderer&r){
  const float thumbX=joyCx+r.joyX*joyRx*0.60f,thumbY=joyCy-r.joyY*joyRy*0.60f;
  hudv.clear();addCircle(hudv,thumbX,thumbY,joyRx*0.34f,joyRy*0.34f,32);drawHud(hudv,0.68f,0.72f,0.76f,r.joystick?0.72f:0.34f);
  hudv.clear();addRing(hudv,thumbX,thumbY,joyRx*0.34f,joyRy*0.34f,0.82f,32);drawHud(hudv,0.12f,0.14f,0.16f,r.joystick?0.82f:0.38f);
+ // Touch attack button with the original GTA fist sprite; tap/hold plays a punch.
+ const float punchCx=0.895f,punchCy=0.535f,punchRy=0.070f,punchRx=punchRy/aspect;
+ hudv.clear();addCircle(hudv,punchCx,punchCy,punchRx,punchRy,36);drawHud(hudv,0.025f,0.030f,0.035f,r.attack?0.88f:0.48f);
+ hudv.clear();addRing(hudv,punchCx,punchCy,punchRx,punchRy,0.82f,36);drawHud(hudv,0.70f,0.72f,0.74f,r.attack?0.95f:0.55f);
+ drawHudSprite(r.hudFistTexture,punchCx-punchRx*0.58f,punchCy-punchRy*0.58f,punchCx+punchRx*0.58f,punchCy+punchRy*0.58f);
  glEnable(GL_DEPTH_TEST);eglSwapBuffers(r.display,r.surface);
 }
 void shutdown(Renderer&r){
@@ -475,7 +481,8 @@ int32_t input(android_app*app,AInputEvent*e){
  auto findIndex=[&](int id){for(size_t i=0;i<AMotionEvent_getPointerCount(e);++i)if(AMotionEvent_getPointerId(e,i)==id)return static_cast<int>(i);return -1;};
  if(masked==AMOTION_EVENT_ACTION_DOWN||masked==AMOTION_EVENT_ACTION_POINTER_DOWN){
   float x=AMotionEvent_getX(e,ai),y=AMotionEvent_getY(e,ai);int id=AMotionEvent_getPointerId(e,ai);
-  if(x<r->width*0.42f&&y>r->height*0.48f&&r->joystickPointer<0){r->joystick=true;r->joystickPointer=id;r->joyOriginX=r->width*0.15f;r->joyOriginY=r->height*0.777f;}
+  if(x>r->width*0.82f&&y<r->height*0.38f&&r->attackPointer<0){r->attack=true;r->attackPointer=id;}
+  else if(x<r->width*0.42f&&y>r->height*0.48f&&r->joystickPointer<0){r->joystick=true;r->joystickPointer=id;r->joyOriginX=r->width*0.15f;r->joyOriginY=r->height*0.777f;}
   else if(r->cameraPointer<0){r->cameraDrag=true;r->cameraPointer=id;r->cameraLastX=x;r->cameraLastY=y;}
   if(x>r->width*0.84f&&y>r->height*0.68f)r->sprint=true;
   return 1;
@@ -491,7 +498,8 @@ int32_t input(android_app*app,AInputEvent*e){
   int id=AMotionEvent_getPointerId(e,ai);
   if(id==r->joystickPointer){r->joystickPointer=-1;r->joystick=false;r->joyX=0;r->joyY=0;}
   if(id==r->cameraPointer){r->cameraPointer=-1;r->cameraDrag=false;}
-  if(masked==AMOTION_EVENT_ACTION_UP||masked==AMOTION_EVENT_ACTION_CANCEL){r->joystickPointer=-1;r->cameraPointer=-1;r->joystick=false;r->cameraDrag=false;r->sprint=false;r->joyX=0;r->joyY=0;}
+  if(id==r->attackPointer){r->attackPointer=-1;r->attack=false;}
+  if(masked==AMOTION_EVENT_ACTION_UP||masked==AMOTION_EVENT_ACTION_CANCEL){r->joystickPointer=-1;r->cameraPointer=-1;r->attackPointer=-1;r->attack=false;r->joystick=false;r->cameraDrag=false;r->sprint=false;r->joyX=0;r->joyY=0;}
   return 1;
  }
  return 1;
