@@ -9,6 +9,7 @@ class CityLayout{
 public:void generateMediumDistrict();const std::vector<CityElement>&elements()const{return elements_;}
  const CollisionWorld&collision()const{return collision_;}
  void addCollisionObstacle(Aabb box){collision_.addObstacle(box);}
+ void addGroundSurface(Aabb box){collision_.addGroundSurface(box);}
 private:std::vector<CityElement>elements_;CollisionWorld collision_;
 };
 }
