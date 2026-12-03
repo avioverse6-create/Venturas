@@ -782,17 +782,28 @@ int32_t input(android_app*app,AInputEvent*e){
  if(masked==AMOTION_EVENT_ACTION_DOWN||masked==AMOTION_EVENT_ACTION_POINTER_DOWN){
   float x=AMotionEvent_getX(e,ai),y=AMotionEvent_getY(e,ai);int id=AMotionEvent_getPointerId(e,ai);
   if(x>r->width*0.82f&&y<r->height*0.38f&&r->attackPointer<0){r->attack=true;r->attackPointer=id;}
-  else if(x<r->width*0.42f&&y>r->height*0.48f&&r->joystickPointer<0){r->joystick=true;r->joystickPointer=id;r->joyOriginX=r->width*0.140625f;r->joyOriginY=r->height*0.754464f;}
+  else if(x<r->width*0.42f&&y>r->height*0.48f&&r->joystickPointer<0){
+   r->joystick=true;r->joystickPointer=id;
+   // Anchor the virtual stick to the actual finger-down point. A hard-coded
+   // screen origin can differ from Android's touch coordinate space on devices
+   // with insets/scaling, leaving the walk animation active with zero movement.
+   r->joyOriginX=x;r->joyOriginY=y;r->joyX=0.0f;r->joyY=0.0f;
+  }
   else if(r->cameraPointer<0){r->cameraDrag=true;r->cameraPointer=id;r->cameraLastX=x;r->cameraLastY=y;}
   if(x>r->width*0.84f&&y>r->height*0.68f&&r->sprintPointer<0){r->sprint=true;r->sprintPointer=id;}
   return 1;
  }
  if(masked==AMOTION_EVENT_ACTION_MOVE){
   int ji=findIndex(r->joystickPointer);
-  if(ji>=0){float x=AMotionEvent_getX(e,ji),y=AMotionEvent_getY(e,ji);float dx=(x-r->joyOriginX)/(r->height*0.089285f),dy=(y-r->joyOriginY)/(r->height*0.075f);float m=std::max(1.0f,std::sqrt(dx*dx+dy*dy));const float magnitude=std::min(1.0f,std::sqrt(dx*dx+dy*dy));
-   const float response=std::clamp((magnitude-0.08f)/0.92f,0.0f,1.0f);
-   const float inv=1.0f/std::max(0.0001f,std::sqrt(dx*dx+dy*dy));
-   r->joyX=dx*inv*response;r->joyY=-dy*inv*response;}
+  if(ji>=0){
+   const float x=AMotionEvent_getX(e,ji),y=AMotionEvent_getY(e,ji);
+   const float radius=std::max(1.0f,static_cast<float>(r->height)*0.115f);
+   const float dx=(x-r->joyOriginX)/radius,dy=(y-r->joyOriginY)/radius;
+   const float magnitude=std::sqrt(dx*dx+dy*dy);
+   const float response=std::clamp(magnitude,0.0f,1.0f);
+   const float inv=magnitude>0.0001f?1.0f/magnitude:0.0f;
+   r->joyX=dx*inv*response;r->joyY=-dy*inv*response;
+  }
   int ci=findIndex(r->cameraPointer);
   if(ci>=0){float x=AMotionEvent_getX(e,ci),y=AMotionEvent_getY(e,ci);const float yawSensitivity=6.2831853f/std::max(1,r->width)*1.10f;
    const float pitchSensitivity=3.1415927f/std::max(1,r->height)*0.85f;
