@@ -152,3 +152,5 @@ if __name__ == "__main__":
     main(Path(sys.argv[1]))
 
 # CI executes this validator before any Android package is assembled.
+
+# Re-run after expanding matrix convention diagnostics.
