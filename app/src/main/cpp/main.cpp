@@ -52,7 +52,7 @@ struct Renderer {
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud; ANativeActivity* activity=nullptr; double footstepTimer=0.0;
- bool joystick=false,cameraDrag=false,sprint=false,attack=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1,attackPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f,cameraYawTarget=0.0f,cameraPitchTarget=0.16f; double lastTime=0,previousFrameTime=0;
+ bool joystick=false,cameraDrag=false,sprint=false,attack=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1,attackPointer=-1,sprintPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f,cameraYawTarget=0.0f,cameraPitchTarget=0.16f; double lastTime=0,previousFrameTime=0;
 };
 GLuint shader(GLenum type,const char* src){
  GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);
@@ -749,6 +749,11 @@ void render(Renderer&r){
  hudv.clear();addRect(hudv,fistLeft,fistBottom,fistRight,fistBottom+0.0045f);addRect(hudv,fistLeft,fistTop-0.0045f,fistRight,fistTop);addRect(hudv,fistLeft,fistBottom,fistLeft+0.0045f,fistTop);addRect(hudv,fistRight-0.0045f,fistBottom,fistRight,fistTop);drawHud(hudv,0.72f,0.74f,0.76f,r.attack?1.0f:0.78f);
  hudv.clear();addRect(hudv,fistLeft+0.008f,fistBottom+0.008f,fistRight-0.008f,fistTop-0.008f);drawHud(hudv,0.08f,0.09f,0.10f,0.52f);
  drawHudSprite(r.hudFistTexture,punchCx-fistHalfX*0.62f,punchCy-fistHalfY*0.62f,punchCx+fistHalfX*0.62f,punchCy+fistHalfY*0.62f);
+ // Dedicated hold-to-sprint control in the lower-right corner.
+ const float runCx=0.825f,runCy=-0.595f,runRy=0.078f,runRx=runRy/aspect;
+ hudv.clear();addCircle(hudv,runCx,runCy,runRx,runRy,40);drawHud(hudv,0.035f,0.045f,0.055f,r.sprint?0.86f:0.58f);
+ hudv.clear();addRing(hudv,runCx,runCy,runRx,runRy,0.82f,40);drawHud(hudv,0.88f,0.90f,0.92f,r.sprint?0.96f:0.72f);
+ hudv.clear();addRect(hudv,runCx-runRx*0.28f,runCy-runRy*0.30f,runCx-runRx*0.05f,runCy+runRy*0.30f);addRect(hudv,runCx+runRx*0.05f,runCy-runRy*0.30f,runCx+runRx*0.28f,runCy+runRy*0.30f);drawHud(hudv,1.0f,0.82f,0.18f,0.96f);
  glEnable(GL_DEPTH_TEST);eglSwapBuffers(r.display,r.surface);
 }
 void shutdown(Renderer&r){
@@ -772,7 +777,7 @@ int32_t input(android_app*app,AInputEvent*e){
   if(x>r->width*0.82f&&y<r->height*0.38f&&r->attackPointer<0){r->attack=true;r->attackPointer=id;}
   else if(x<r->width*0.42f&&y>r->height*0.48f&&r->joystickPointer<0){r->joystick=true;r->joystickPointer=id;r->joyOriginX=r->width*0.140625f;r->joyOriginY=r->height*0.754464f;}
   else if(r->cameraPointer<0){r->cameraDrag=true;r->cameraPointer=id;r->cameraLastX=x;r->cameraLastY=y;}
-  if(x>r->width*0.84f&&y>r->height*0.68f)r->sprint=true;
+  if(x>r->width*0.84f&&y>r->height*0.68f&&r->sprintPointer<0){r->sprint=true;r->sprintPointer=id;}
   return 1;
  }
  if(masked==AMOTION_EVENT_ACTION_MOVE){
@@ -793,7 +798,8 @@ int32_t input(android_app*app,AInputEvent*e){
   if(id==r->joystickPointer){r->joystickPointer=-1;r->joystick=false;r->joyX=0;r->joyY=0;}
   if(id==r->cameraPointer){r->cameraPointer=-1;r->cameraDrag=false;}
   if(id==r->attackPointer){r->attackPointer=-1;r->attack=false;}
-  if(masked==AMOTION_EVENT_ACTION_UP||masked==AMOTION_EVENT_ACTION_CANCEL){r->joystickPointer=-1;r->cameraPointer=-1;r->attackPointer=-1;r->attack=false;r->joystick=false;r->cameraDrag=false;r->sprint=false;r->joyX=0;r->joyY=0;}
+  if(id==r->sprintPointer){r->sprintPointer=-1;r->sprint=false;}
+  if(masked==AMOTION_EVENT_ACTION_UP||masked==AMOTION_EVENT_ACTION_CANCEL){r->joystickPointer=-1;r->cameraPointer=-1;r->attackPointer=-1;r->sprintPointer=-1;r->attack=false;r->joystick=false;r->cameraDrag=false;r->sprint=false;r->joyX=0;r->joyY=0;}
   return 1;
  }
  return 1;
