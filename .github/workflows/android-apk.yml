@@ -94,7 +94,7 @@ jobs:
           test "$(stat -c%s app/src/main/assets/sounds/footstep_stone_a.ogg)" -gt 1000
           test "$(stat -c%s app/src/main/assets/sounds/footstep_stone_b.ogg)" -gt 1000
           test "$(stat -c%s app/src/main/assets/sounds/ambience_birds.ogg)" -gt 1000
-      - name: Import CC0 OfficeWorker humanoid and locomotion animations
+      - name: Import one Three.js Soldier humanoid variant and locomotion animations
         run: |
           rm -rf app/src/main/assets/cj
           mkdir -p "$RUNNER_TEMP/humanoid-source" app/src/main/assets/cj app/src/main/assets/animations
@@ -105,7 +105,7 @@ jobs:
           timeout 180s "$RUNNER_TEMP/humanoid-env/bin/python" -u tools/convert_humanoid_glb.py "$RUNNER_TEMP/humanoid-source/Soldier.glb" app/src/main/assets/cj
           test -s app/src/main/assets/cj/part_0.bin
           test -s app/src/main/assets/cj/source.txt
-          grep -q "License: CC0 1.0" app/src/main/assets/cj/source.txt
+          grep -q "License: CC-BY 4.0" app/src/main/assets/cj/source.txt
           test -s app/src/main/assets/animations/ped.bin
           python3 - <<'PY'
           from pathlib import Path
@@ -147,7 +147,7 @@ jobs:
               offset+=frames*64*16*4;names.append(name)
           if offset!=len(data) or names!=["IDLE_VENTURAS","WALK_VENTURAS","RUN_VENTURAS"]:
               raise SystemExit(f"Incomplete animation data: {names}")
-          print(f"Validated CC0 humanoid: {len(parts)} mesh parts, {skeleton['bone_count']} joints, clips={names}")
+          print(f"Validated Soldier humanoid: {len(parts)} mesh parts, {skeleton['bone_count']} joints, clips={names}")
           PY
       # Legacy world props and animation packs are intentionally not imported.
       - name: Install Android SDK and NDK
