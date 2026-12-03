@@ -143,6 +143,10 @@ def main(path: Path):
         "inverse*transpose(global)", "global*transpose(inverse)",
         "transpose(inverse)*global", "rootInv*global*inverse",
         "global*inverse*rootInv", "rootInv*global*inverse*rootGlobal",
+        "atomic*global*inverse", "inverseAtomic*global*inverse",
+        "global*inverse*atomicInverse", "atomic*global*inverse*atomicInverse",
+        "atomicInverse*global*inverse*atomic", "atomic*inverse*global",
+        "global*atomicInverse*inverse",
     )}
     hierarchy_candidates = {name: [] for name in alternate}
     product_sets = {name: [] for name in candidates}
