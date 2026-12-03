@@ -172,7 +172,7 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
                 rot=convert_rotation_to_runtime(rotation_matrix(float(row["rot_x"]),float(row["rot_y"]),float(row["rot_z"])))
                 for axis in range(3): f.write(struct.pack("<4f",*rot[axis],(x,y,z)[axis]))
     collision_records=[]; ground_records=[]
-    road_tags=("road","bridge","street","sidewalk","pavement","kerb","asphalt","dockroads")
+    road_tags=("road","bridge","sidewalk","pavement","kerb","asphalt","dockroads")
     for mid,rows in sorted(grouped.items()):
         bounds=model_bounds[mid]
         min_corner,max_corner=bounds[:3],bounds[3:]
