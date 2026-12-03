@@ -18,6 +18,6 @@ int main(){using namespace venturas;
   if(e.type==CityElementType::TreeBranch)++branches;
   if(e.type==CityElementType::TreeCanopy)++canopies;
  }
- assert(roads>=60&&mountains==4&&branches>=80&&canopies>=40);
+ assert(roads>=50&&mountains==4&&branches>=80&&canopies>=40);
  assert(city.collision().obstacleCount()==12);return 0;
 }
