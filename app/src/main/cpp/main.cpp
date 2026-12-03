@@ -147,7 +147,7 @@ void render(Renderer&r){
  // Full district ground uses the SA desert dirt blend texture beneath streets and lots.
  const int groundIndex=textureIndex("des_dirtgrassmixbmp");
  if(groundIndex>=0&&r.textureReady[static_cast<size_t>(groundIndex)])
-  plane(batches[static_cast<size_t>(groundIndex)],r.player.position.x,-0.14f,r.player.position.z,900.0f,900.0f,cam,right,up,forward,aspect,120,120);
+  plane(batches[static_cast<size_t>(groundIndex)],56.0f,-0.14f,42.0f,900.0f,900.0f,cam,right,up,forward,aspect,120,120);
  for(const auto&e:r.city.elements()){
   int ti=textureIndex(e.materialSlot);if(ti<0||!r.textureReady[static_cast<size_t>(ti)])continue;
   auto&out=batches[static_cast<size_t>(ti)];float x=e.center.x,y=e.center.y,z=e.center.z,sx=e.size.x,sy=e.size.y,sz=e.size.z;
@@ -165,8 +165,25 @@ void render(Renderer&r){
  box(solid,px,1.95f,pz,0.42f,0.42f,0.42f,cam,right,up,forward,aspect);
  box(solid,px-0.16f,0.0f+std::max(0.0f,walk),pz,0.17f,0.75f,0.2f,cam,right,up,forward,aspect);
  box(solid,px+0.16f,0.0f+std::max(0.0f,-walk),pz,0.17f,0.75f,0.2f,cam,right,up,forward,aspect);
- glViewport(0,0,r.width,r.height);glClearColor(0.32f,0.48f,0.58f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
- glUseProgram(r.program);glBindVertexArray(r.vao);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);glUniform1i(r.texLoc,0);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
+ glViewport(0,0,r.width,r.height);glClearColor(0.52f,0.72f,0.88f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
+ glUseProgram(r.program);glBindVertexArray(r.vao);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);glUniform1i(r.texLoc,0);glUniform1i(r.useTexLoc,0);
+ // Sunny sky backdrop with warm horizon, sun and layered cloud puffs.
+ glDisable(GL_DEPTH_TEST);
+ auto skyRect=[&](float x0,float y0,float x1,float y1,float cr,float cg,float cb){
+  std::vector<Vertex> q;rect(q,x0,y0,x1,y1,{});glUniform4f(r.colorLoc,cr,cg,cb,1);
+  glBufferData(GL_ARRAY_BUFFER,q.size()*sizeof(Vertex),q.data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(q.size()));
+ };
+ skyRect(-1.0f,-0.05f,1.0f,0.30f,0.78f,0.78f,0.69f);skyRect(-1.0f,0.30f,1.0f,1.0f,0.38f,0.66f,0.88f);
+ auto skyDisc=[&](float cx,float cy,float radius,float cr,float cg,float cb,float alpha){
+  std::vector<Vertex> q;for(int k=0;k<36;++k){float a0=k*6.2831853f/36,a1=(k+1)*6.2831853f/36;
+   q.push_back({cx,cy,0,1,0,0});q.push_back({cx+std::cos(a0)*radius,cy+std::sin(a0)*radius,0,1,0,0});q.push_back({cx+std::cos(a1)*radius,cy+std::sin(a1)*radius,0,1,0,0});}
+  glUniform4f(r.colorLoc,cr,cg,cb,alpha);glBufferData(GL_ARRAY_BUFFER,q.size()*sizeof(Vertex),q.data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(q.size()));
+ };
+ skyDisc(0.66f,0.72f,0.105f,1.0f,0.83f,0.43f,1);
+ for(int c=0;c<4;++c){float cx=-0.78f+c*0.49f,cy=0.58f+(c%2)*0.12f;
+  skyDisc(cx,cy,0.065f,0.94f,0.97f,1.0f,0.82f);skyDisc(cx+0.07f,cy+0.025f,0.08f,0.98f,0.99f,1.0f,0.88f);skyDisc(cx+0.15f,cy,0.06f,0.93f,0.97f,1.0f,0.80f);
+ }
+ glEnable(GL_DEPTH_TEST);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
  for(size_t i=0;i<batches.size();++i)if(!batches[i].empty()){
   glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glBufferData(GL_ARRAY_BUFFER,batches[i].size()*sizeof(Vertex),batches[i].data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(batches[i].size()));
  }
