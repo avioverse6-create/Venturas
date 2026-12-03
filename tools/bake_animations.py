@@ -64,9 +64,12 @@ def local_matrix(frame, override):
         rot=quat_matrix(override["rotation_xyzw"])
         tr=override.get("translation",p)
         sc=override.get("scale",[1.,1.,1.])
-        rot[0]*=sc[0];rot[1]*=sc[1];rot[2]*=sc[2]
-        rot[4]*=sc[0];rot[5]*=sc[1];rot[6]*=sc[2]
-        rot[8]*=sc[0];rot[9]*=sc[1];rot[10]*=sc[2]
+        # Scale the local basis columns (X, Y, Z), not matrix rows.
+        # This matches the column-vector convention used by the runtime palette.
+        for row in range(3):
+            rot[row*4+0] *= sc[0]
+            rot[row*4+1] *= sc[1]
+            rot[row*4+2] *= sc[2]
         rot[3],rot[7],rot[11]=tr
         m=rot
     return m
