@@ -168,12 +168,43 @@ void AVenturasCityBlockout::AddBuilding(FVector Center, FVector Size, int32 Faca
     AddBox(BuildingWindows, FVector(Center.X + Size.X * 0.22f, FrontY - 3.0f, ShopZ),
            FVector(Size.X * 0.28f, 14.0f, 175.0f), false);
 
+    // Side elevations receive their own window rhythm so buildings read as 3D assets.
+    const int32 SideWindowRows = FMath::Max(1, FloorCount - 1);
+    for (int32 Row = 0; Row < SideWindowRows; ++Row)
+    {
+        const float Z = Center.Z - Size.Z * 0.5f + 260.0f + Row * 300.0f;
+        for (float Side : {-1.0f, 1.0f})
+        {
+            for (int32 Bay = 0; Bay < 2; ++Bay)
+            {
+                const float Y = Center.Y - Size.Y * 0.25f + Bay * Size.Y * 0.5f;
+                AddBox(BuildingWindows,
+                       FVector(Center.X + Side * (HalfWidth + 7.0f), Y, Z),
+                       FVector(12.0f, WindowWidth, WindowHeight), false);
+                AddBox(BuildingStone,
+                       FVector(Center.X + Side * (HalfWidth + 14.0f), Y, Z + WindowHeight * 0.5f + 8.0f),
+                       FVector(24.0f, WindowWidth + 22.0f, 16.0f), false);
+            }
+        }
+    }
+
+    // Rooftop access room and ventilation housings complete the roof silhouette.
+    AddBox(BuildingStone,
+           FVector(Center.X + Size.X * 0.22f, Center.Y + Size.Y * 0.12f,
+                   Center.Z + Size.Z * 0.5f + 105.0f),
+           FVector(FMath::Clamp(Size.X * 0.24f, 220.0f, 420.0f),
+                   FMath::Clamp(Size.Y * 0.22f, 220.0f, 420.0f), 150.0f), false);
+    AddBox(BuildingRoofs,
+           FVector(Center.X - Size.X * 0.22f, Center.Y + Size.Y * 0.16f,
+                   Center.Z + Size.Z * 0.5f + 42.0f),
+           FVector(170.0f, 120.0f, 55.0f), false);
+
     // Add stacked street-facing balconies to give the blockout facades real depth.
     // The stone archive material is reused for concrete balcony slabs and rails.
-    const int32 FloorCount = FMath::Clamp(FMath::FloorToInt(Size.Z / 360.0f), 1, 4);
+    const int32 BalconyFloorCount = FMath::Clamp(FMath::FloorToInt(Size.Z / 360.0f), 1, 4);
     const float BalconyY = Center.Y - Size.Y * 0.5f - 72.0f;
     const float BalconyWidth = FMath::Clamp(Size.X * 0.42f, 260.0f, 620.0f);
-    for (int32 Floor = 0; Floor < FloorCount; ++Floor)
+    for (int32 Floor = 0; Floor < BalconyFloorCount; ++Floor)
     {
         const float Z = Center.Z - Size.Z * 0.5f + 210.0f + Floor * 310.0f;
         AddBox(BuildingStone,
