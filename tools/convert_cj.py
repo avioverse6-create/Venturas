@@ -143,10 +143,10 @@ def main(root: Path, out: Path) -> None:
                      0.0, 0.0, 1.0, 0.0,
                      0.0, 0.0, 0.0, 1.0]
                 )
-            for palette_index, node_index in enumerate(skin_plugin.used_bone_indices):
-                if node_index < 0 or node_index >= 64 or palette_index >= len(skin_plugin.inverse_matrices):
+            for node_index in skin_plugin.used_bone_indices:
+                if node_index < 0 or node_index >= 64 or node_index >= len(skin_plugin.inverse_matrices):
                     raise SystemExit(f"Invalid inverse-bind palette in mesh {mesh.name!r}")
-                matrix = [float(v) for v in skin_plugin.inverse_matrices[palette_index]]
+                matrix = [float(v) for v in skin_plugin.inverse_matrices[node_index]]
                 if len(matrix) != 16 or not all(math.isfinite(v) for v in matrix):
                     raise SystemExit(f"Invalid inverse-bind matrix in mesh {mesh.name!r}")
                 bind_palette[int(node_index)] = matrix
