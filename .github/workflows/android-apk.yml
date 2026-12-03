@@ -71,7 +71,8 @@ jobs:
           skeleton = json.loads((root / "skeleton.json").read_text())
           if not skeleton.get("bone_count") or len(skeleton.get("bones", [])) != skeleton["bone_count"]:
               raise SystemExit("CJ skeleton metadata is incomplete")
-          parts = sorted(root.glob("part_*.bin"),
+          parts = sorted((p for p in root.glob("part_*.bin")
+                          if p.stem.split("_")[1].isdigit()),
                          key=lambda p: int(p.stem.split("_")[1]))
           if not parts:
               raise SystemExit("CJ converter produced no mesh parts")
