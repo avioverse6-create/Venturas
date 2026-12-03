@@ -37,6 +37,9 @@ AVenturasCityBlockout::AVenturasCityBlockout()
     GroundBlend = MakeHISM(TEXT("BlendedSoilInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
     GroundGrassAlt = MakeHISM(TEXT("AlternateGrassInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
     PalmTrunks = MakeHISM(TEXT("PalmTrunkInstances"), TEXT("/Engine/BasicShapes/Cylinder.Cylinder"));
+    Curbs = MakeHISM(TEXT("CurbInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
+    Planters = MakeHISM(TEXT("StreetPlanterInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
+    StreetBenches = MakeHISM(TEXT("StreetBenchInstances"), TEXT("/Engine/BasicShapes/Cube.Cube"));
 
     Roads->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     Sidewalks->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
@@ -51,6 +54,9 @@ AVenturasCityBlockout::AVenturasCityBlockout()
     GroundBlend->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     GroundGrassAlt->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     PalmTrunks->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    Curbs->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    Planters->SetCollisionEnabled(ECollisionEnabled::QueryAndPhysics);
+    StreetBenches->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
     auto ApplySAArchive = [](UHierarchicalInstancedStaticMeshComponent* Component,
                              const TCHAR* MaterialPath) {
@@ -71,6 +77,9 @@ AVenturasCityBlockout::AVenturasCityBlockout()
     ApplySAArchive(GroundBlend, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirt2blend.M_SA_des_dirt2blend"));
     ApplySAArchive(GroundGrassAlt, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirtgrassmixc.M_SA_des_dirtgrassmixc"));
     ApplySAArchive(PalmTrunks, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_vegaspalm01_128.M_SA_vegaspalm01_128"));
+    ApplySAArchive(Curbs, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_comptwall23.M_SA_comptwall23"));
+    ApplySAArchive(Planters, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_sw_wallbrick_06.M_SA_sw_wallbrick_06"));
+    ApplySAArchive(StreetBenches, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_venbuildwh_law2.M_SA_venbuildwh_law2"));
 
     // Warm low-angle sun, subdued sky fill and amber horizon haze: evening scene preset.
     EveningSun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("EveningSun"));
@@ -312,6 +321,9 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
     GroundBlend->ClearInstances();
     GroundGrassAlt->ClearInstances();
     PalmTrunks->ClearInstances();
+    Curbs->ClearInstances();
+    Planters->ClearInstances();
+    StreetBenches->ClearInstances();
 
     constexpr float Block = 2800.0f;
     constexpr int NX = 4, NY = 3;
@@ -323,12 +335,16 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
         AddBox(Roads, FVector(PX, DistrictDepth * 0.5f, -9), FVector(820, DistrictDepth + 900, 18), false);
         AddBox(Sidewalks, FVector(PX - 520, DistrictDepth * 0.5f, 12), FVector(220, DistrictDepth + 900, 24), true);
         AddBox(Sidewalks, FVector(PX + 520, DistrictDepth * 0.5f, 12), FVector(220, DistrictDepth + 900, 24), true);
+        AddBox(Curbs, FVector(PX - 650, DistrictDepth * 0.5f, 24), FVector(42, DistrictDepth + 900, 32), true);
+        AddBox(Curbs, FVector(PX + 650, DistrictDepth * 0.5f, 24), FVector(42, DistrictDepth + 900, 32), true);
     }
     for (int Y = 0; Y <= NY; ++Y) {
         const float PY = Y * Block;
         AddBox(Roads, FVector(DistrictWidth * 0.5f, PY, -9), FVector(DistrictWidth + 900, 820, 18), false);
         AddBox(Sidewalks, FVector(DistrictWidth * 0.5f, PY - 520, 12), FVector(DistrictWidth + 900, 220, 24), true);
         AddBox(Sidewalks, FVector(DistrictWidth * 0.5f, PY + 520, 12), FVector(DistrictWidth + 900, 220, 24), true);
+        AddBox(Curbs, FVector(DistrictWidth * 0.5f, PY - 650, 24), FVector(DistrictWidth + 900, 42, 32), true);
+        AddBox(Curbs, FVector(DistrictWidth * 0.5f, PY + 650, 24), FVector(DistrictWidth + 900, 42, 32), true);
     }
 
     for (int X = 0; X < NX; ++X) for (int Y = 0; Y < NY; ++Y) {
@@ -354,6 +370,12 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
         }
 
         AddBox(GrassPatches, C + FVector(-1050, 0, 6), FVector(180, 1780, 12), false);
+        // SA-textured street furniture and masonry planters around the public green strip.
+        AddBox(Planters, C + FVector(-1050, -690, 62), FVector(190, 300, 110), true);
+        AddBox(Planters, C + FVector(-1050, 690, 62), FVector(190, 300, 110), true);
+        AddBox(StreetBenches, C + FVector(-780, 0, 78), FVector(280, 72, 28), false);
+        AddBox(StreetBenches, C + FVector(-780, -42, 132), FVector(260, 22, 105), false);
+        AddBox(StreetBenches, C + FVector(-780, 42, 132), FVector(260, 22, 105), false);
         for (int Tree = 0; Tree < 2; ++Tree) {
             const float TX = Tree == 0 ? 1050.0f : -1050.0f;
             const float TY = Tree == 0 ? -780.0f : 780.0f;
