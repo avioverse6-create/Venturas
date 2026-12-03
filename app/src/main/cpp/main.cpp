@@ -268,7 +268,7 @@ bool loadStaticObject(Renderer&r,const char*directory,V3 position,float yaw){
  LOGE("Loaded original SA object %s: %d mesh parts",directory,loaded);return loaded>0;
 }
 bool loadWorldModel(Renderer&r,int modelId,WorldModel&world){
- auto fail=[&](){for(auto&item:world.parts)if(item.vbo)glDeleteBuffers(1,&item.vbo);for(GLuint texture:world.ownedTextures)if(texture)glDeleteTextures(1,&texture);world.parts.clear();world.ownedTextures.clear();world.loaded=false;world.attempted=false;return false;};
+ auto fail=[&](){for(auto&item:world.parts)if(item.vbo)glDeleteBuffers(1,&item.vbo);for(GLuint texture:world.ownedTextures)if(texture)glDeleteTextures(1,&texture);world.parts.clear();world.ownedTextures.clear();world.loaded=false;return false;};
  char manifestPath[96];std::snprintf(manifestPath,sizeof(manifestPath),"world/models/%d/manifest.bin",modelId);
  std::vector<unsigned char> manifest;if(!readAsset(r.assets,manifestPath,manifest)||manifest.size()<4)return fail();
  uint32_t partCount=0;std::memcpy(&partCount,manifest.data(),4);
@@ -310,7 +310,7 @@ bool loadWorldModel(Renderer&r,int modelId,WorldModel&world){
 void unloadWorldModel(WorldModel&world){
  for(auto&part:world.parts)if(part.vbo)glDeleteBuffers(1,&part.vbo);
  for(GLuint texture:world.ownedTextures)if(texture)glDeleteTextures(1,&texture);
- world.parts.clear();world.ownedTextures.clear();world.loaded=false;
+ world.parts.clear();world.ownedTextures.clear();world.loaded=false;world.attempted=false;
 }
 bool loadVcs2ompWorld(Renderer&r){
  AAssetDir*dir=AAssetManager_openDir(r.assets,"world/instances");
