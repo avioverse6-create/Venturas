@@ -57,9 +57,10 @@ def sample(keys, t):
 def local_matrix(frame, override):
     r=frame["rotation_matrix"]
     p=frame["position"]
-    # RenderWare frame rotation is row-major 3x3; translation occupies last column.
-    m=[r[0],r[1],r[2],p[0], r[3],r[4],r[5],p[1],
-       r[6],r[7],r[8],p[2], 0.,0.,0.,1.]
+    # DFF frame bases follow RenderWare's row-vector convention. Transpose
+    # the 3x3 basis to our column-vector matrices; translation stays in column 4.
+    m=[r[0],r[3],r[6],p[0], r[1],r[4],r[7],p[1],
+       r[2],r[5],r[8],p[2], 0.,0.,0.,1.]
     if override is not None:
         rot=quat_matrix(override["rotation_xyzw"])
         tr=override.get("translation",p)
