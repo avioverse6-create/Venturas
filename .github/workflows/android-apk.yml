@@ -82,6 +82,10 @@ jobs:
               count, = struct.unpack_from("<I", data)
               if count == 0 or len(data) != 4 + count * 24 or count % 3:
                   raise SystemExit(f"Invalid triangle vertex buffer: {part.name}")
+              bind_path = root / f"{part.stem}.bind.bin"
+              bind = bind_path.read_bytes()
+              if len(bind) != 64 * 16 * 4:
+                  raise SystemExit(f"Invalid inverse-bind matrix palette: {bind_path.name}")
               skin_path = root / f"{part.stem}.skin.bin"
               skin = skin_path.read_bytes()
               skin_count, = struct.unpack_from("<I", skin)
@@ -190,6 +194,9 @@ jobs:
               skin_parts = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".skin.bin")]
               if len(skin_parts) != len(cj_meshes):
                   raise SystemExit("APK missing per-vertex CJ skin weights")
+              bind_parts = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bind.bin")]
+              if len(bind_parts) != len(cj_meshes):
+                  raise SystemExit("APK missing per-mesh CJ inverse-bind matrices")
               sky = [p for p in names if p.endswith("sky/realistic_day_cumulus.png")]
               if not sky:
                   raise SystemExit("APK missing CC0 sky panorama")
