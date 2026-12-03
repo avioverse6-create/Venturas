@@ -6,10 +6,10 @@ filterscript plus DFF model files and TXD texture dictionaries.
 
 ## Rights gate
 
-The GPL-3.0 notice applies to the repository's GPL-licensed code; it does not
-automatically grant rights to redistribute Rockstar Games' Vice City Stories model
-and texture assets. This change does not copy DFF/TXD payloads into Venturas.
-Obtain and document the relevant rights before packaging those assets commercially.
+The repository declares GPL-3.0 for its source code. The project owner has confirmed
+that the required permissions for the VCS2OMP model and texture resources are in
+place. Asset import is still pending; before distribution, preserve any applicable
+third-party attribution and license notices alongside the imported resources.
 
 ## Current implementation status
 
