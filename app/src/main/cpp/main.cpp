@@ -155,22 +155,28 @@ const AnimationClip* chooseCJClip(const Renderer&r){
  }
  return nullptr;
 }
-void uploadCJPalette(Renderer&r,const ModelPart&part,const AnimationClip*clip){
+bool uploadCJPalette(Renderer&r,const ModelPart&part,const AnimationClip*clip){
  std::array<float,64*16> palette{};
- if(!clip||clip->frameCount<2){for(int i=0;i<64;++i){palette[i*16]=palette[i*16+5]=palette[i*16+10]=palette[i*16+15]=1.0f;}}
- else{
+ for(int i=0;i<64;++i)palette[i*16]=palette[i*16+5]=palette[i*16+10]=palette[i*16+15]=1.0f;
+ bool valid=clip&&clip->frameCount>=2&&clip->matrices.size()==static_cast<size_t>(clip->frameCount)*64u*16u&&std::isfinite(clip->duration)&&clip->duration>0.0f;
+ if(valid){
   const float t=std::fmod(static_cast<float>(r.animationClock),clip->duration);
-  const float frame=t*static_cast<float>(r.cjAnimationFps);const uint32_t a=std::min(static_cast<uint32_t>(frame),clip->frameCount-1);
-  const uint32_t b=std::min(a+1,clip->frameCount-1);const float blend=(a==clip->frameCount-1)?0.0f:frame-std::floor(frame);
+  const float frame=std::max(0.0f,t*static_cast<float>(r.cjAnimationFps));
+  const uint32_t a=std::min(static_cast<uint32_t>(frame),clip->frameCount-1);
+  const uint32_t b=std::min(a+1,clip->frameCount-1);
+  const float blend=(a==clip->frameCount-1)?0.0f:frame-std::floor(frame);
   const size_t baseA=static_cast<size_t>(a)*64u*16u,baseB=static_cast<size_t>(b)*64u*16u;
-  for(int bone=0;bone<64;++bone){
+  for(int bone=0;bone<64&&valid;++bone){
    float global[16],inverse[16],skin[16];
    for(int k=0;k<16;++k){const size_t index=static_cast<size_t>(bone)*16u+k;global[k]=clip->matrices[baseA+index]+(clip->matrices[baseB+index]-clip->matrices[baseA+index])*blend;inverse[k]=part.inverseBind[index];}
    multiplyColumnMajor(global,inverse,skin);
-   std::copy(skin,skin+16,palette.begin()+bone*16);
+   for(float value:skin)if(!std::isfinite(value)||std::fabs(value)>10000.0f){valid=false;break;}
+   if(valid)std::copy(skin,skin+16,palette.begin()+bone*16);
   }
  }
+ if(!valid){for(int i=0;i<64;++i){float* m=palette.data()+i*16;std::fill(m,m+16,0.0f);m[0]=m[5]=m[10]=m[15]=1.0f;}}
  glBindBuffer(GL_UNIFORM_BUFFER,r.boneUbo);glBufferSubData(GL_UNIFORM_BUFFER,0,sizeof(palette),palette.data());glBindBufferBase(GL_UNIFORM_BUFFER,0,r.boneUbo);
+ return valid;
 }
 bool loadCJParts(Renderer&r){
  bool complete=true;
@@ -431,8 +437,10 @@ void render(Renderer&r){
  r.hud.sprint=r.sprintEnergy;
  // Close third-person camera, always anchored to the player and rotated by right-side touch.
  const float cy=std::cos(r.cameraYaw), sy=std::sin(r.cameraYaw);
- V3 target{r.player.position.x,1.25f,r.player.position.z};
- V3 cam{target.x-sy*4.2f, target.y+1.45f+r.cameraPitch*3.2f,target.z-cy*4.2f};
+ V3 target{r.player.position.x,1.20f,r.player.position.z};
+ // Tighter third-person follow camera: keep the full upper body readable on a phone.
+ constexpr float followDistance=2.65f;
+ V3 cam{target.x-sy*followDistance, target.y+0.92f+r.cameraPitch*2.0f,target.z-cy*followDistance};
  V3 forward=norm(sub(target,cam)),right=norm(cross({0,1,0},forward)),up=norm(cross(forward,right));
  float aspect=static_cast<float>(r.width)/std::max(1,r.height);
  if(!r.worldBuilt)buildWorld(r);
@@ -462,7 +470,21 @@ void render(Renderer&r){
   glUniform3f(r.modelPositionLoc,r.player.position.x,0.02f,r.player.position.z);
   glUniform1f(r.modelYawLoc,r.player.yawRadians);glUniform1f(r.modelScaleLoc,r.cjModelScale);glUniform3f(r.modelOffsetLoc,r.cjOffsetX,r.cjOffsetY,r.cjOffsetZ);
   glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
-  glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);for(const auto& part : r.cjParts){bindVertexBuffer(r,part.vbo);glUniform1i(r.useTexLoc,part.texture?1:0);if(part.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.texture);}glDrawArrays(GL_TRIANGLES,0,part.count);}
+  const AnimationClip* activeClip=r.cjAnimationsLoaded?chooseCJClip(r):nullptr;
+  for(const auto& part : r.cjParts){
+   const bool animated=part.skinVbo&&uploadCJPalette(r,part,activeClip);
+   glUniform1i(glGetUniformLocation(r.program,"useSkinning"),animated?1:0);
+   bindVertexBuffer(r,part.vbo);
+   if(animated){
+    glBindBuffer(GL_ARRAY_BUFFER,part.skinVbo);
+    glEnableVertexAttribArray(2);glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,GL_FALSE,20,nullptr);
+    glEnableVertexAttribArray(3);glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,20,reinterpret_cast<void*>(4));
+   }
+   glUniform1i(r.useTexLoc,part.texture?1:0);
+   if(part.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.texture);}
+   glDrawArrays(GL_TRIANGLES,0,part.count);
+  }
+  glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);
   glUniform1i(r.modelTransformLoc,0);glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
  }
  // No substitute humanoid is rendered when the imported GTA model is unavailable.
