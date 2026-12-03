@@ -36,7 +36,11 @@ jobs:
           mkdir -p app/src/main/assets/hud
           curl -fL --retry 3 "https://files.prineside.com/gtasa_samp_game_texture/png/hud.radardisc.png" -o app/src/main/assets/hud/radardisc.png
           curl -fL --retry 3 "https://files.prineside.com/gtasa_samp_game_texture/png/hud.fist.png" -o app/src/main/assets/hud/fist.png
+          curl -fL --retry 3 "https://files.prineside.com/gtasa_samp_game_texture/png/hud.radar_north.png" -o app/src/main/assets/hud/radar_north.png
+          curl -fL --retry 3 "https://files.prineside.com/gtasa_samp_game_texture/png/hud.radar_waypoint.png" -o app/src/main/assets/hud/radar_waypoint.png
           file app/src/main/assets/hud/*.png
+          test "$(stat -c%s app/src/main/assets/hud/radar_north.png)" -gt 100
+          test "$(stat -c%s app/src/main/assets/hud/radar_waypoint.png)" -gt 100
           test "$(stat -c%s app/src/main/assets/hud/radardisc.png)" -gt 100
           test "$(stat -c%s app/src/main/assets/hud/fist.png)" -gt 100
       - name: Install Android SDK and NDK
@@ -82,7 +86,7 @@ jobs:
                   if image.read(8) != b"\x89PNG\r\n\x1a\n":
                       raise SystemExit("Sky panorama is not a PNG")
               hud = [p for p in names if p.endswith("hud/radardisc.png") or p.endswith("hud/fist.png")]
-              if len(hud) != 2:
+              if len(hud) != 4:
                   raise SystemExit("APK missing original GTA SA HUD sprites")
               print("Verified 16/16 SA-MP textures, original HUD sprites, CC0 sky panorama and native library:", libs)
           PY
