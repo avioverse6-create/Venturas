@@ -10,12 +10,13 @@ application's packaged asset root; the Android packaging step must copy
 
 | World surface | Source texture |
 | --- | --- |
-| Asphalt / dirt road | `des_dirt2track.png` |
+| Asphalt roads | `road1256.png` |
+| Sidewalks / pavement | `vegaspavement2_256.png` |
 | Terrain blend | `des_dirt2blend.png` |
 | Grass terrain | `des_dirtgrassmixbmp.png` |
 | Alternate grass terrain | `des_dirtgrassmixc.png` |
 | Building brick walls | `brickred.png` |
-| Sidewalks and curbs | `comptwall23.png` |
+| Curbs and concrete trim | `comptwall23.png` |
 | Building window/facade atlas | `badhousewallb01_256.png` |
 | Roofs | `genroof02_128.png` |
 | Stone walls and planters | `sw_wallbrick_06.png` |
