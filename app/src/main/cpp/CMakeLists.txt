@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(venturas_android LANGUAGES CXX)
+project(venturas_android LANGUAGES C CXX)
 
 set(NATIVE_APP_GLUE_DIR "${CMAKE_ANDROID_NDK}/sources/android/native_app_glue")
 add_library(android_native_app_glue STATIC "${NATIVE_APP_GLUE_DIR}/android_native_app_glue.c")
