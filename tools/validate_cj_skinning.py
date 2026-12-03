@@ -109,7 +109,8 @@ def main(path: Path):
     candidates = {name: [] for name in (
         "global*inverse", "inverse*global", "transpose(global)*inverse",
         "inverse*transpose(global)", "global*transpose(inverse)",
-        "transpose(inverse)*global",
+        "transpose(inverse)*global", "rootInv*global*inverse",
+        "global*inverse*rootInv", "rootInv*global*inverse*rootGlobal",
     )}
     failures = []
     for geom_index, geom in enumerate(model.geometries):
