@@ -49,6 +49,15 @@ jobs:
             test "$(stat -c%s "app/src/main/assets/hud/weapons/${id}.png")" -gt 100
           done
           curl -fL --retry 3 "https://raw.githubusercontent.com/akacross/hud/main/LICENSE" -o app/src/main/assets/hud/AKACROSS-GPL-3.0.txt
+      - name: Fetch CC0 footsteps and nature ambience
+        run: |
+          mkdir -p app/src/main/assets/sounds
+          curl -fL --retry 3 "https://raw.githubusercontent.com/petroulacl/fps-asset-kit/main/sfx/footsteps/Fantozzi-footsteps/ogg/Fantozzi-StoneL1.ogg" -o app/src/main/assets/sounds/footstep_stone_a.ogg
+          curl -fL --retry 3 "https://raw.githubusercontent.com/petroulacl/fps-asset-kit/main/sfx/footsteps/Fantozzi-footsteps/ogg/Fantozzi-StoneR1.ogg" -o app/src/main/assets/sounds/footstep_stone_b.ogg
+          curl -fL --retry 3 "https://raw.githubusercontent.com/euuuuuuan/todak-public/main/assets/ambience/birds_dawn.ogg" -o app/src/main/assets/sounds/ambience_birds.ogg
+          test "$(stat -c%s app/src/main/assets/sounds/footstep_stone_a.ogg)" -gt 1000
+          test "$(stat -c%s app/src/main/assets/sounds/footstep_stone_b.ogg)" -gt 1000
+          test "$(stat -c%s app/src/main/assets/sounds/ambience_birds.ogg)" -gt 1000
       - name: Install Android SDK and NDK
         shell: bash
         run: |
