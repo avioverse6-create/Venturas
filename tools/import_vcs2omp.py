@@ -29,6 +29,9 @@ def iter_calls(source: str):
     for name in CALLS:
         needle, pos = name + "(", 0
         while (i := source.find(needle, pos)) >= 0:
+            if i > 0 and (source[i - 1].isalnum() or source[i - 1] == "_"):
+                pos = i + len(needle)
+                continue
             opening = i + len(name)
             depth, quote, escaped = 0, None, False
             for j in range(opening, len(source)):
