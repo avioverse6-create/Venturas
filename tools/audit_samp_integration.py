@@ -34,6 +34,27 @@ def main():
 
     validated_names = {row["texture_name"].strip() for row in validated}
     mapped_names = set(re.findall(r"M_SA_([A-Za-z0-9_]+)", cpp))
+    required_component_materials = {
+        "Roads": "M_SA_des_dirt2track",
+        "Sidewalks": "M_SA_comptwall23",
+        "Buildings": "M_SA_brickred",
+        "BuildingStone": "M_SA_sw_wallbrick_06",
+        "BuildingStucco": "M_SA_venbuildwh_law2",
+        "BuildingRoofs": "M_SA_genroof02_128",
+        "BuildingWindows": "M_SA_badhousewallb01_256",
+        "TreeTrunks": "M_SA_sm_bark_light",
+        "TreeCrowns": "M_SA_newtreeleaves128",
+        "GrassPatches": "M_SA_des_dirtgrassmixbmp",
+        "GroundBlend": "M_SA_des_dirt2blend",
+        "GroundGrassAlt": "M_SA_des_dirtgrassmixc",
+        "PalmTrunks": "M_SA_vegaspalm01_128",
+        "Curbs": "M_SA_comptwall23",
+        "Planters": "M_SA_sw_wallbrick_06",
+        "StreetBenches": "M_SA_sw_wallbrick_06",
+    }
+    for component, material in required_component_materials.items():
+        if component not in cpp or material not in cpp:
+            errors.append("Missing SA material assignment for component: " + component)
     missing_validation = sorted(set(names) - validated_names)
     if missing_validation:
         errors.append("Manifest textures absent from validation report: " + ", ".join(missing_validation))
