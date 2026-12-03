@@ -58,7 +58,26 @@ jobs:
           "$RUNNER_TEMP/rwfury-env/bin/python" tools/convert_cj.py "$RUNNER_TEMP/cj-source" app/src/main/assets/cj
           test -s app/src/main/assets/cj/part_0.bin
           test -s app/src/main/assets/cj/source.txt
-          grep -qi '^DFF: player\\.dff
+          grep -Fqx 'DFF: player.dff' <(sed -n 's/^DFF: /DFF: /p' app/src/main/assets/cj/source.txt)
+          grep -Eq '^Skinned geometries: [1-9]' app/src/main/assets/cj/source.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          import struct
+          parts = sorted(Path("app/src/main/assets/cj").glob("part_*.bin"),
+                         key=lambda p: int(p.stem.split("_")[1]))
+          if not parts:
+              raise SystemExit("CJ converter produced no mesh parts")
+          for expected, part in enumerate(parts):
+              if part.stem != f"part_{expected}":
+                  raise SystemExit(f"Non-contiguous CJ mesh sequence at {part.name}")
+              data = part.read_bytes()
+              if len(data) < 4:
+                  raise SystemExit(f"Truncated CJ mesh: {part.name}")
+              count, = struct.unpack_from("<I", data)
+              if count == 0 or len(data) != 4 + count * 24 or count % 3:
+                  raise SystemExit(f"Invalid triangle vertex buffer: {part.name}")
+          print(f"Validated {len(parts)} CJ pedestrian mesh buffers")
+          PY
       - name: Install Android SDK and NDK
         shell: bash
         run: |
