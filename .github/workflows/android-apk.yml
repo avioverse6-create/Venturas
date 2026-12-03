@@ -1,17 +1,6 @@
 name: Android APK
 on:
   workflow_dispatch:
-  push:
-    paths:
-      - 'app/**'
-      - 'src/**'
-      - 'tests/**'
-      - 'assets/samp/raw/**'
-      - 'assets/samp-texture-manifest.csv'
-      - 'tools/**'
-      - '*.gradle'
-      - 'gradle.properties'
-      - '.github/workflows/android-apk.yml'
 jobs:
   build:
     runs-on: ubuntu-latest
