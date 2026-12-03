@@ -13,7 +13,7 @@ public:
  std::size_t obstacleCount()const{return obstacles_.size();}
 private:
  static constexpr float kCellSize=32.0f;
- static int64_t cellKey(int x,int z){return ((static_cast<uint64_t>(static_cast<uint32_t>(x))<<32)|static_cast<uint32_t>(z);}
+ static int64_t cellKey(int x,int z){return static_cast<int64_t>((static_cast<uint64_t>(static_cast<uint32_t>(x))<<32)|static_cast<uint32_t>(z));}
  std::vector<Aabb> obstacles_;
  std::unordered_map<int64_t,std::vector<std::size_t>> cells_;
  std::vector<std::size_t> largeObstacles_;
