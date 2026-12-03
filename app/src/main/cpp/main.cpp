@@ -332,6 +332,19 @@ bool loadVcs2ompWorld(Renderer&r){
  }
  AAssetDir_close(dir);
  if(r.vcsModels.empty()){LOGE("No VCS2OMP instance streams found");return false;}
+ std::vector<unsigned char>collisionData;
+ if(readAsset(r.assets,"world/collisions.bin",collisionData)&&collisionData.size()>=4){
+  uint32_t count=0;std::memcpy(&count,collisionData.data(),4);
+  if(count<=100000&&collisionData.size()==4ull+static_cast<uint64_t>(count)*6ull*sizeof(float)){
+   const float*values=reinterpret_cast<const float*>(collisionData.data()+4);
+   for(uint32_t i=0;i<count;++i){
+    const float*x=values+i*6;
+    if(!std::all_of(x,x+6,[](float v){return std::isfinite(v);}))continue;
+    r.city.addCollisionObstacle({{x[0],x[1],x[2]},{x[3],x[4],x[5]}});
+   }
+   LOGE("Loaded %u VCS2OMP collision bounds",count);
+  }else LOGE("Invalid VCS2OMP collision stream");
+ }else LOGE("VCS2OMP collision stream missing");
  glGenBuffers(1,&r.instanceVbo);
  LOGE("Indexed VCS2OMP world: %zu model IDs, %zu placements",r.vcsModels.size(),instanceTotal);
  return true;
