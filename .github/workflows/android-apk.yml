@@ -30,6 +30,8 @@ jobs:
             "$RUNNER_TEMP/vcs2omp-manifests/models.csv" \
             "$RUNNER_TEMP/vcs2omp-manifests/fallbacks.csv" \
             app/src/main/assets
+          cp "$RUNNER_TEMP/VCS2OMP/LICENSE" app/src/main/assets/world/VCS2OMP-LICENSE.txt
+          cp "$RUNNER_TEMP/VCS2OMP/README.md" app/src/main/assets/world/VCS2OMP-README.md
           python3 - <<'PY'
           import json
           from pathlib import Path
