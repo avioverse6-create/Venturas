@@ -116,6 +116,23 @@ void AVenturasCityBlockout::AddBuilding(FVector Center, FVector Size, int32 Faca
 void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
+
+    // Re-apply generated archive materials during editor construction refreshes.
+    auto ApplySAArchive = [](UHierarchicalInstancedStaticMeshComponent* Component,
+                             const TCHAR* MaterialPath) {
+        if (!Component) return;
+        if (UMaterialInterface* Material = LoadObject<UMaterialInterface>(nullptr, MaterialPath))
+            Component->SetMaterial(0, Material);
+    };
+    ApplySAArchive(Roads, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirt2track.M_SA_des_dirt2track"));
+    ApplySAArchive(Sidewalks, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_comptwall23.M_SA_comptwall23"));
+    ApplySAArchive(Buildings, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_brickred.M_SA_brickred"));
+    ApplySAArchive(BuildingStone, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_sw_wallbrick_06.M_SA_sw_wallbrick_06"));
+    ApplySAArchive(BuildingStucco, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_venbuildwh_law2.M_SA_venbuildwh_law2"));
+    ApplySAArchive(BuildingRoofs, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_genroof02_128.M_SA_genroof02_128"));
+    ApplySAArchive(BuildingWindows, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_badhousewallb01_256.M_SA_badhousewallb01_256"));
+    ApplySAArchive(GrassPatches, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirtgrassmixbmp.M_SA_des_dirtgrassmixbmp"));
+
     Roads->ClearInstances();
     Sidewalks->ClearInstances();
     Buildings->ClearInstances();
