@@ -218,17 +218,31 @@ def main(root: Path, out: Path) -> None:
                     # inventing a pelvis influence. This makes the vertex move
                     # with the character's root while preserving all valid
                     # per-vertex influences unchanged.
-                    root_bones = [
-                        int(bone.node_index) for bone in skeleton
-                        if 0 <= model.get_hanim_frame_index(bone.node_id) < len(model.frames)
-                        and model.frames[model.get_hanim_frame_index(bone.node_id)].parent < 0
-                    ]
-                    if not root_bones:
+                    # The top HAnim bone is not necessarily attached directly
+                    # to a parent=-1 frame: RenderWare rigs often place a
+                    # non-HAnim dummy/root frame above the HAnim hierarchy.
+                    # Select the shallowest HAnim node in the frame tree.
+                    root_candidates = []
+                    for bone in skeleton:
+                        frame_index = model.get_hanim_frame_index(bone.node_id)
+                        if not 0 <= frame_index < len(model.frames):
+                            continue
+                        depth, cursor, visited = 0, frame_index, set()
+                        while 0 <= cursor < len(model.frames) and cursor not in visited:
+                            visited.add(cursor)
+                            parent = int(model.frames[cursor].parent)
+                            if parent < 0:
+                                break
+                            depth += 1
+                            cursor = parent
+                        root_candidates.append((depth, int(bone.node_index)))
+                    if not root_candidates:
                         raise SystemExit(
                             f"Vertex {idx} in {mesh.name!r} has no valid influences "
-                            "and the CJ skeleton has no identifiable root bone"
+                            "and the CJ skeleton has no HAnim frame hierarchy"
                         )
-                    bones = [root_bones[0], 0, 0, 0]
+                    root_bone = min(root_candidates)[1]
+                    bones = [root_bone, 0, 0, 0]
                     clean_weights = [1.0, 0.0, 0.0, 0.0]
                     total = 1.0
                 skin += struct.pack("<4B4f", *bones, *(w/total for w in clean_weights))
