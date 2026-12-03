@@ -53,7 +53,7 @@ jobs:
               "des_dirt2blend.png", "des_dirt2track.png", "des_dirtgrassmixbmp.png",
               "des_dirtgrassmixc.png", "genroof02_128.png", "newtreeleaves128.png",
               "sm_bark_light.png", "sw_wallbrick_06.png", "vegaspalm01_128.png",
-              "venbuildwh_law2.png",
+              "venbuildwh_law2.png", "road1256.png", "vegaspavement2_256.png",
           ]
           with zipfile.ZipFile(apk) as z:
               names = set(z.namelist())
@@ -69,7 +69,7 @@ jobs:
               with z.open(sky[0]) as image:
                   if image.read(8) != b"\x89PNG\r\n\x1a\n":
                       raise SystemExit("Sky panorama is not a PNG")
-              print("Verified 13/13 SA-MP textures, CC0 sky panorama and native library:", libs)
+              print("Verified 15/15 SA-MP textures, CC0 sky panorama and native library:", libs)
           PY
       - uses: actions/upload-artifact@v4
         with:
