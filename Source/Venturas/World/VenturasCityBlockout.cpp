@@ -95,10 +95,10 @@ AVenturasCityBlockout::AVenturasCityBlockout()
 }
 
 void AVenturasCityBlockout::AddBox(UHierarchicalInstancedStaticMeshComponent* C,
-                                   FVector Center, FVector Size, bool bCollision)
+                                   FVector Center, FVector Size, bool bCollision, FRotator Rotation)
 {
     if (!C) return;
-    C->AddInstance(FTransform(FRotator::ZeroRotator, Center, Size / 100.0f));
+    C->AddInstance(FTransform(Rotation, Center, Size / 100.0f));
     C->SetCollisionEnabled(bCollision ? ECollisionEnabled::QueryAndPhysics : ECollisionEnabled::NoCollision);
 }
 
@@ -198,6 +198,52 @@ void AVenturasCityBlockout::AddBuilding(FVector Center, FVector Size, int32 Faca
            FVector(Center.X - Size.X * 0.22f, Center.Y + Size.Y * 0.16f,
                    Center.Z + Size.Z * 0.5f + 42.0f),
            FVector(170.0f, 120.0f, 55.0f), false);
+
+    // Give each facade family a distinct roofline and street-level identity.
+    if (FacadeStyle == 0)
+    {
+        // Low-rise commercial buildings: sloped canopy beams and a deep shop awning.
+        AddBox(BuildingStone, FVector(Center.X, FrontY - 92.0f, ShopZ + 118.0f),
+               FVector(Size.X * 0.88f, 190.0f, 24.0f), false);
+        AddBox(BuildingStone, FVector(Center.X, FrontY - 178.0f, ShopZ + 68.0f),
+               FVector(Size.X * 0.88f, 18.0f, 110.0f), false);
+        AddBox(BuildingStone, FVector(Center.X - Size.X * 0.43f, FrontY - 100.0f, ShopZ + 58.0f),
+               FVector(20.0f, 180.0f, 120.0f), false);
+        AddBox(BuildingStone, FVector(Center.X + Size.X * 0.43f, FrontY - 100.0f, ShopZ + 58.0f),
+               FVector(20.0f, 180.0f, 120.0f), false);
+        // Raised roof sign panel, kept blank for later project branding.
+        AddBox(BuildingStone, FVector(Center.X, FrontY - 18.0f, Center.Z + Size.Z * 0.5f - 115.0f),
+               FVector(Size.X * 0.62f, 32.0f, 95.0f), false);
+    }
+    else if (FacadeStyle == 1)
+    {
+        // Masonry mid-rise: rooftop elevator/stair core and corner roof piers.
+        AddBox(BuildingStone, FVector(Center.X, Center.Y, Center.Z + Size.Z * 0.5f + 150.0f),
+               FVector(Size.X * 0.30f, Size.Y * 0.28f, 240.0f), false);
+        for (float Side : {-1.0f, 1.0f})
+        {
+            AddBox(BuildingStone,
+                   FVector(Center.X + Side * (HalfWidth - 75.0f), Center.Y, RoofZ + 75.0f),
+                   FVector(100.0f, 100.0f, 150.0f), false);
+        }
+    }
+    else
+    {
+        // Stucco residential block: projecting shade hoods over the ground-floor windows.
+        for (float Side : {-1.0f, 1.0f})
+        {
+            AddBox(BuildingStone,
+                   FVector(Center.X + Side * Size.X * 0.22f, FrontY - 48.0f, ShopZ + 112.0f),
+                   FVector(Size.X * 0.30f, 105.0f, 18.0f), false);
+        }
+        // Recessed-looking entrance canopy and side supports.
+        AddBox(BuildingStone, FVector(Center.X, FrontY - 72.0f, ShopZ + 215.0f),
+               FVector(DoorWidth + 150.0f, 150.0f, 24.0f), false);
+        AddBox(BuildingStone, FVector(Center.X - DoorWidth * 0.5f - 45.0f, FrontY - 72.0f, ShopZ + 105.0f),
+               FVector(22.0f, 22.0f, 210.0f), false);
+        AddBox(BuildingStone, FVector(Center.X + DoorWidth * 0.5f + 45.0f, FrontY - 72.0f, ShopZ + 105.0f),
+               FVector(22.0f, 22.0f, 210.0f), false);
+    }
 
     // Add stacked street-facing balconies to give the blockout facades real depth.
     // The stone archive material is reused for concrete balcony slabs and rails.
