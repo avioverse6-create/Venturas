@@ -210,7 +210,7 @@ bool init(Renderer&r,ANativeWindow*window){
  glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  r.city.generateMediumDistrict();
  int loaded=0;for(size_t i=0;i<r.textures.size();++i)if(loadTexture(r,i))++loaded;
- loadSkyTexture(r);loadCJParts(r);loadCJAnimations(r);loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
+ loadSkyTexture(r);loadCJParts(r);loadCJAnimations(r);if(r.cjModelLoaded&&!r.cjAnimationsLoaded){r.cjModelLoaded=false;LOGE("CJ rendering disabled: original idle/walk/run clips are required");}loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
  for(int id=0;id<=18;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
  for(int id=22;id<=48;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
  LOGE("SA-MP texture count loaded: %d/13",loaded);
