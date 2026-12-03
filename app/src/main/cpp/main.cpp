@@ -30,10 +30,11 @@ float dot(V3 a,V3 b){return a.x*b.x+a.y*b.y+a.z*b.z;}
 V3 cross(V3 a,V3 b){return{a.y*b.z-a.z*b.y,a.z*b.x-a.x*b.z,a.x*b.y-a.y*b.x};}
 V3 norm(V3 a){float l=std::sqrt(std::max(0.000001f,dot(a,a)));return mul(a,1.0f/l);}
 struct Vertex { float x,y,z,w,u,v; };
+struct ModelPart { GLuint vbo=0,texture=0; GLsizei count=0; };
 struct Renderer {
  EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
  AAssetManager* assets=nullptr; int width=0,height=0;
- GLuint program=0,vao=0,vbo=0,worldVbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1,hudClipLoc=-1,hudClipCenterLoc=-1,hudClipRadiusLoc=-1,hudClipAspectLoc=-1;
+ GLuint program=0,vao=0,vbo=0,worldVbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::vector<ModelPart> cjParts; bool cjModelLoaded=false; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1,hudClipLoc=-1,hudClipCenterLoc=-1,hudClipRadiusLoc=-1,hudClipAspectLoc=-1,modelTransformLoc=-1,modelPositionLoc=-1,modelYawLoc=-1;
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud; ANativeActivity* activity=nullptr; double footstepTimer=0.0;
@@ -99,6 +100,23 @@ bool loadHudSprite(Renderer&r,const char*path,GLuint&texture){
  glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
  stbi_image_free(pixels);LOGE("Loaded original GTA HUD sprite %s (%dx%d)",path,w,h);return true;
 }
+bool loadCJParts(Renderer&r){
+ for(int i=0;i<32;++i){
+  char path[64];std::snprintf(path,sizeof(path),"cj/part_%d.bin",i);
+  AAsset*a=AAssetManager_open(r.assets,path,AASSET_MODE_BUFFER);if(!a)break;
+  const off_t len=AAsset_getLength(a);uint32_t count=0;
+  if(len<4||AAsset_read(a,&count,4)!=4||count==0||static_cast<uint64_t>(count)*sizeof(Vertex)+4>static_cast<uint64_t>(len)){AAsset_close(a);break;}
+  std::vector<Vertex> vertices(count);int bytes=AAsset_read(a,vertices.data(),vertices.size()*sizeof(Vertex));AAsset_close(a);
+  if(bytes!=static_cast<int>(vertices.size()*sizeof(Vertex)))break;
+  ModelPart part{};part.count=static_cast<GLsizei>(count);glGenBuffers(1,&part.vbo);glBindBuffer(GL_ARRAY_BUFFER,part.vbo);glBufferData(GL_ARRAY_BUFFER,vertices.size()*sizeof(Vertex),vertices.data(),GL_STATIC_DRAW);
+  char tp[64];std::snprintf(tp,sizeof(tp),"cj/part_%d.png",i);AAsset*ta=AAssetManager_open(r.assets,tp,AASSET_MODE_BUFFER);
+  if(ta){off_t tl=AAsset_getLength(ta);std::vector<unsigned char>tb(static_cast<size_t>(tl));int tg=AAsset_read(ta,tb.data(),tb.size());AAsset_close(ta);int w=0,h=0,n=0;unsigned char*p=tg>0?stbi_load_from_memory(tb.data(),tg,&w,&h,&n,4):nullptr;
+   if(p){glGenTextures(1,&part.texture);glBindTexture(GL_TEXTURE_2D,part.texture);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR_MIPMAP_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_REPEAT);glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_REPEAT);glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,p);glGenerateMipmap(GL_TEXTURE_2D);stbi_image_free(p);}
+  }
+  r.cjParts.push_back(part);LOGE("Loaded CJ RenderWare mesh part %d (%u triangles)",i,count/3);
+ }
+ r.cjModelLoaded=!r.cjParts.empty();return r.cjModelLoaded;
+}
 bool init(Renderer&r,ANativeWindow*window){
  r.display=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(r.display==EGL_NO_DISPLAY||!eglInitialize(r.display,nullptr,nullptr))return false;
  const EGLint attrs[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_ES3_BIT,EGL_SURFACE_TYPE,EGL_WINDOW_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_DEPTH_SIZE,24,EGL_NONE};
@@ -107,18 +125,18 @@ bool init(Renderer&r,ANativeWindow*window){
  r.surface=eglCreateWindowSurface(r.display,cfg,window,nullptr);
  if(r.context==EGL_NO_CONTEXT||r.surface==EGL_NO_SURFACE||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return false;
  eglQuerySurface(r.display,r.surface,EGL_WIDTH,&r.width);eglQuerySurface(r.display,r.surface,EGL_HEIGHT,&r.height);
- const char* vs="#version 300 es\nlayout(location=0)in vec4 p;layout(location=1)in vec2 uvIn;uniform int screenSpace;uniform vec3 cameraPosition;uniform vec3 cameraRight;uniform vec3 cameraUp;uniform vec3 cameraForward;uniform float viewAspect;out vec2 uv;out vec2 screenPos;void main(){screenPos=p.xy;if(screenSpace==1){gl_Position=p;}else{vec3 d=p.xyz-cameraPosition;float z=dot(d,cameraForward);float x=dot(d,cameraRight)/(0.7002*viewAspect);float y=dot(d,cameraUp)/0.7002;float clipZ=((180.0+0.15)/(180.0-0.15))*z-(2.0*180.0*0.15/(180.0-0.15));gl_Position=vec4(x,y,clipZ,z);}uv=uvIn;}";
+ const char* vs="#version 300 es\nlayout(location=0)in vec4 p;layout(location=1)in vec2 uvIn;uniform int screenSpace;uniform int useModelTransform;uniform vec3 modelPosition;uniform float modelYaw;uniform vec3 cameraPosition;uniform vec3 cameraRight;uniform vec3 cameraUp;uniform vec3 cameraForward;uniform float viewAspect;out vec2 uv;out vec2 screenPos;void main(){screenPos=p.xy;if(screenSpace==1){gl_Position=p;}else{vec3 world=p.xyz;if(useModelTransform==1){float c=cos(modelYaw),s=sin(modelYaw);world=vec3(modelPosition.x+c*p.x+s*p.z,modelPosition.y+p.y,modelPosition.z-s*p.x+c*p.z);}vec3 d=world-cameraPosition;float z=dot(d,cameraForward);float x=dot(d,cameraRight)/(0.7002*viewAspect);float y=dot(d,cameraUp)/0.7002;float clipZ=((180.0+0.15)/(180.0-0.15))*z-(2.0*180.0*0.15/(180.0-0.15));gl_Position=vec4(x,y,clipZ,z);}uv=uvIn;}";
  const char* fs="#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform int useSky;uniform vec4 tint;uniform vec3 skyRight;uniform vec3 skyUp;uniform vec3 skyForward;uniform float skyAspect;uniform int hudClipCircle;uniform vec2 hudClipCenter;uniform float hudClipRadius;uniform float hudClipAspect;in vec2 screenPos;out vec4 outColor;void main(){if(hudClipCircle==1&&length(vec2((screenPos.x-hudClipCenter.x)*hudClipAspect,screenPos.y-hudClipCenter.y))>hudClipRadius)discard;if(useSky==1){vec2 ndc=uv*2.0-1.0;vec3 d=normalize(skyForward+skyRight*ndc.x*0.7002*skyAspect+skyUp*ndc.y*0.7002);float lon=atan(d.x,d.z);float lat=asin(clamp(d.y,-1.0,1.0));float skyV=clamp(0.5-lat/3.14159265,0.035,0.965);vec2 suv=vec2(lon/6.28318530718+0.5,skyV);outColor=texture(tex,suv);}else{outColor=useTex==1?texture(tex,uv)*tint:tint;}}";
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);r.program=glCreateProgram();glAttachShader(r.program,v);glAttachShader(r.program,f);glLinkProgram(r.program);glDeleteShader(v);glDeleteShader(f);
  GLint linked=0;glGetProgramiv(r.program,GL_LINK_STATUS,&linked);if(!linked){LOGE("program link failed");return false;}
- r.texLoc=glGetUniformLocation(r.program,"tex");r.useTexLoc=glGetUniformLocation(r.program,"useTex");r.colorLoc=glGetUniformLocation(r.program,"tint");r.useSkyLoc=glGetUniformLocation(r.program,"useSky");r.skyRightLoc=glGetUniformLocation(r.program,"skyRight");r.skyUpLoc=glGetUniformLocation(r.program,"skyUp");r.skyForwardLoc=glGetUniformLocation(r.program,"skyForward");r.skyAspectLoc=glGetUniformLocation(r.program,"skyAspect");r.screenSpaceLoc=glGetUniformLocation(r.program,"screenSpace");r.cameraPosLoc=glGetUniformLocation(r.program,"cameraPosition");r.cameraRightLoc=glGetUniformLocation(r.program,"cameraRight");r.cameraUpLoc=glGetUniformLocation(r.program,"cameraUp");r.cameraForwardLoc=glGetUniformLocation(r.program,"cameraForward");r.viewAspectLoc=glGetUniformLocation(r.program,"viewAspect");r.hudClipLoc=glGetUniformLocation(r.program,"hudClipCircle");r.hudClipCenterLoc=glGetUniformLocation(r.program,"hudClipCenter");r.hudClipRadiusLoc=glGetUniformLocation(r.program,"hudClipRadius");r.hudClipAspectLoc=glGetUniformLocation(r.program,"hudClipAspect");
+ r.modelTransformLoc=glGetUniformLocation(r.program,"useModelTransform");r.modelPositionLoc=glGetUniformLocation(r.program,"modelPosition");r.modelYawLoc=glGetUniformLocation(r.program,"modelYaw");r.texLoc=glGetUniformLocation(r.program,"tex");r.useTexLoc=glGetUniformLocation(r.program,"useTex");r.colorLoc=glGetUniformLocation(r.program,"tint");r.useSkyLoc=glGetUniformLocation(r.program,"useSky");r.skyRightLoc=glGetUniformLocation(r.program,"skyRight");r.skyUpLoc=glGetUniformLocation(r.program,"skyUp");r.skyForwardLoc=glGetUniformLocation(r.program,"skyForward");r.skyAspectLoc=glGetUniformLocation(r.program,"skyAspect");r.screenSpaceLoc=glGetUniformLocation(r.program,"screenSpace");r.cameraPosLoc=glGetUniformLocation(r.program,"cameraPosition");r.cameraRightLoc=glGetUniformLocation(r.program,"cameraRight");r.cameraUpLoc=glGetUniformLocation(r.program,"cameraUp");r.cameraForwardLoc=glGetUniformLocation(r.program,"cameraForward");r.viewAspectLoc=glGetUniformLocation(r.program,"viewAspect");r.hudClipLoc=glGetUniformLocation(r.program,"hudClipCircle");r.hudClipCenterLoc=glGetUniformLocation(r.program,"hudClipCenter");r.hudClipRadiusLoc=glGetUniformLocation(r.program,"hudClipRadius");r.hudClipAspectLoc=glGetUniformLocation(r.program,"hudClipAspect");
  glGenVertexArrays(1,&r.vao);glBindVertexArray(r.vao);glGenBuffers(1,&r.vbo);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);
  glEnableVertexAttribArray(0);glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
  glEnableVertexAttribArray(1);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(4*sizeof(float)));
  glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  r.city.generateMediumDistrict();
  int loaded=0;for(size_t i=0;i<r.textures.size();++i)if(loadTexture(r,i))++loaded;
- loadSkyTexture(r);loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
+ loadSkyTexture(r);loadCJParts(r);loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
  for(int id=0;id<=18;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
  for(int id=22;id<=48;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
  LOGE("SA-MP texture count loaded: %d/13",loaded);
@@ -366,6 +384,7 @@ void render(Renderer&r){
  drawPlayerPart(skin,0.70f,0.48f,0.32f);
  drawPlayerPart(hair,0.08f,0.055f,0.04f);
  drawPlayerPart(shoes,0.035f,0.035f,0.04f);
+ }
  auto drawHudSprite=[&](GLuint texture,float x0,float y0,float x1,float y1){
   if(!texture)return;
   const std::vector<Vertex>v{{x0,y0,0,1,0,1},{x1,y0,0,1,1,1},{x1,y1,0,1,1,0},
@@ -483,7 +502,7 @@ void render(Renderer&r){
 }
 void shutdown(Renderer&r){
  if(r.display!=EGL_NO_DISPLAY){eglMakeCurrent(r.display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
-  for(auto t:r.textures)if(t)glDeleteTextures(1,&t);if(r.skyTexture)glDeleteTextures(1,&r.skyTexture);if(r.hudRadarTexture)glDeleteTextures(1,&r.hudRadarTexture);if(r.hudFistTexture)glDeleteTextures(1,&r.hudFistTexture);if(r.hudNorthTexture)glDeleteTextures(1,&r.hudNorthTexture);if(r.worldVbo)glDeleteBuffers(1,&r.worldVbo);if(r.vbo)glDeleteBuffers(1,&r.vbo);if(r.vao)glDeleteVertexArrays(1,&r.vao);if(r.program)glDeleteProgram(r.program);
+  for(auto t:r.textures)if(t)glDeleteTextures(1,&t);for(auto&p:r.cjParts){if(p.texture)glDeleteTextures(1,&p.texture);if(p.vbo)glDeleteBuffers(1,&p.vbo);}r.cjParts.clear();r.cjModelLoaded=false;if(r.skyTexture)glDeleteTextures(1,&r.skyTexture);if(r.hudRadarTexture)glDeleteTextures(1,&r.hudRadarTexture);if(r.hudFistTexture)glDeleteTextures(1,&r.hudFistTexture);if(r.hudNorthTexture)glDeleteTextures(1,&r.hudNorthTexture);if(r.worldVbo)glDeleteBuffers(1,&r.worldVbo);if(r.vbo)glDeleteBuffers(1,&r.vbo);if(r.vao)glDeleteVertexArrays(1,&r.vao);if(r.program)glDeleteProgram(r.program);
   if(r.context!=EGL_NO_CONTEXT)eglDestroyContext(r.display,r.context);if(r.surface!=EGL_NO_SURFACE)eglDestroySurface(r.display,r.surface);eglTerminate(r.display);}
  r.display=EGL_NO_DISPLAY;r.surface=EGL_NO_SURFACE;r.context=EGL_NO_CONTEXT;r.worldBuilt=false;r.worldVbo=0;
 }
