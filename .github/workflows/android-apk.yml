@@ -187,7 +187,7 @@ jobs:
           if len(data) < 12:
               raise SystemExit("Baked GTA animation file is truncated")
           magic, fps, count = struct.unpack_from("<4sII", data)
-          if magic != b"VAN1" or fps != 30 or count != 3:
+          if magic != b"VAN1" or fps != 60 or count != 3:
               raise SystemExit("Baked GTA animation header/clips are invalid")
           offset = 12
           names = set()
