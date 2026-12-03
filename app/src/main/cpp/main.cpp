@@ -116,7 +116,7 @@ void render(Renderer&r){
  // Close third-person camera, always anchored to the player and rotated by right-side touch.
  const float cy=std::cos(r.cameraYaw), sy=std::sin(r.cameraYaw);
  V3 target{r.player.position.x,1.25f,r.player.position.z};
- V3 cam{target.x-sy*5.0f, target.y+2.0f+ r.cameraPitch*3.0f,target.z-cy*5.0f};
+ V3 cam{target.x-sy*4.2f, target.y+1.45f+r.cameraPitch*3.2f,target.z-cy*4.2f};
  V3 forward=norm(sub(target,cam)),right=norm(cross(forward,{0,1,0})),up=norm(cross(right,forward));
  float aspect=static_cast<float>(r.width)/std::max(1,r.height);
  std::array<std::vector<Vertex>,kSampTextureCatalog.size()> batches;std::vector<Vertex> solid;
