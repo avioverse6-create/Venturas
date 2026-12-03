@@ -19,6 +19,7 @@
 #include <cstdio>
 #include <utility>
 #include <cstring>
+#include <cctype>
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "Venturas", __VA_ARGS__)
 namespace {
@@ -131,7 +132,11 @@ void multiplyColumnMajor(const float*a,const float*b,float*out){
 }
 const AnimationClip* chooseCJClip(const Renderer&r){
  const char* wanted=r.player.animation==PlayerAnimation::Run?"RUN_player":(r.player.animation==PlayerAnimation::Walk?"WALK_player":"IDLE_STANCE");
- for(const auto&clip:r.cjAnimations)if(clip.name==wanted)return &clip;
+ for(const auto&clip:r.cjAnimations){
+  if(clip.name.size()!=std::strlen(wanted))continue;bool same=true;
+  for(size_t i=0;i<clip.name.size();++i)if(std::toupper(static_cast<unsigned char>(clip.name[i]))!=std::toupper(static_cast<unsigned char>(wanted[i]))){same=false;break;}
+  if(same)return &clip;
+ }
  return r.cjAnimations.empty()?nullptr:&r.cjAnimations.front();
 }
 void uploadCJPalette(Renderer&r,const ModelPart&part,const AnimationClip*clip){
