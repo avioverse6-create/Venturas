@@ -20,9 +20,9 @@ void CityLayout::generateMediumDistrict(){
   elements_.push_back({CityElementType::BuildingRoof,{cx,8.05f,cz},{14.2f,.15f,16.2f},"genroof02_128"});
   elements_.push_back({CityElementType::BuildingWindows,{cx,4.2f,cz-8.08f},{8,3.2f,.08f},"badhousewallb01_256"});
   elements_.push_back({CityElementType::Grass,{cx+9,.02f,cz},{5,.04f,14},"des_dirtgrassmixbmp"});
-  elements_.push_back({CityElementType::TreeTrunk,{cx+9,0.08f,cz+4},{.65f,4.8f,.65f},"sm_bark_light"});
+  elements_.push_back({CityElementType::TreeTrunk,{cx+9,0.02f,cz+4},{.65f,4.8f,.65f},"sm_bark_light"});
   elements_.push_back({CityElementType::TreeCanopy,{cx+9,4.65f,cz+4},{3.6f,3.4f,3.6f},"newtreeleaves128"});
-  elements_.push_back({CityElementType::PalmTrunk,{cx-9,0.08f,cz+4},{.8f,6.4f,.8f},"sm_bark_light"});
+  elements_.push_back({CityElementType::PalmTrunk,{cx-9,0.02f,cz+4},{.8f,6.4f,.8f},"sm_bark_light"});
   elements_.push_back({CityElementType::TreeCanopy,{cx-9,6.05f,cz+4},{8.0f,3.8f,8.0f},"vegaspalm01_128"});
   elements_.push_back({CityElementType::Grass,{cx-9,.02f,cz+4},{4,.04f,5},"des_dirtgrassmixc"});
   collision_.addObstacle({{cx-7,0,cz-8},{cx+7,16,cz+8}});
