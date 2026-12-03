@@ -38,6 +38,22 @@ def frame_local(frame):
     ]
 
 
+
+def inverse(a):
+    m = [[float(a[r*4+c]) for c in range(4)] + [1.0 if r == c else 0.0 for c in range(4)] for r in range(4)]
+    for col in range(4):
+        pivot = max(range(col, 4), key=lambda r: abs(m[r][col]))
+        if abs(m[pivot][col]) < 1e-10:
+            raise ValueError("singular matrix")
+        m[col], m[pivot] = m[pivot], m[col]
+        scale = m[col][col]
+        m[col] = [v / scale for v in m[col]]
+        for row in range(4):
+            if row == col: continue
+            factor = m[row][col]
+            m[row] = [m[row][j] - factor*m[col][j] for j in range(8)]
+    return [m[r][c+4] for r in range(4) for c in range(4)]
+
 def transpose(a):
     return [a[c * 4 + r] for r in range(4) for c in range(4)]
 
@@ -77,6 +93,17 @@ def main(path: Path):
         world(i)
 
     by_node = {int(b.node_index): b for b in bones}
+    root_bone = min(bones, key=lambda b: int(b.node_index))
+    root_frame = model.get_hanim_frame_index(int(root_bone.node_id))
+    root_global = global_m[root_frame] if root_frame is not None else IDENTITY
+    root_inverse = inverse(root_global)
+    print(f"HAnim root: node={root_bone.node_index} tag={root_bone.node_id} frame={root_frame} name={model.frames[root_frame].name if root_frame is not None else 'missing'}")
+    print("Root global row-major: " + " ".join(f"{v:.7g}" for v in root_global))
+    for ai, atomic in enumerate(model.atomics):
+        fi = int(atomic.frame_index)
+        print(f"Atomic {ai}: frame={fi} name={model.frames[fi].name if 0 <= fi < len(model.frames) else 'missing'}")
+        if 0 <= fi < len(model.frames):
+            print("Atomic frame local row-major: " + " ".join(f"{v:.7g}" for v in frame_local(model.frames[fi])))
     checked = 0
     worst = (0.0, None)
     candidates = {name: [] for name in (
@@ -123,6 +150,9 @@ def main(path: Path):
                 "inverse*transpose(global)": mul(inv, transpose(g)),
                 "global*transpose(inverse)": mul(g, transpose(inv)),
                 "transpose(inverse)*global": mul(transpose(inv), g),
+                "rootInv*global*inverse": mul(mul(root_inverse, g), inv),
+                "global*inverse*rootInv": mul(mul(g, inv), root_inverse),
+                "rootInv*global*inverse*rootGlobal": mul(mul(mul(root_inverse, g), inv), root_global),
             }
             for name, product in options.items():
                 candidates[name].append(max(abs(a - b) for a, b in zip(product, IDENTITY)))
