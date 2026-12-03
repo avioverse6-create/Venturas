@@ -15,7 +15,7 @@ void PlayerController::update(PlayerState&p,JoystickInput in,float dt,const Coll
   p.verticalVelocity=0.0f;p.grounded=true;p.spawnResolved=true;
  }
  // Snap to nearby walkable support; otherwise apply gravity instead of keeping a false airborne walk state.
- if(world.groundHeightAt(p.position.x,p.position.z,p.position.y,1.8f,0.65f,0.55f,ground)){
+ if(p.verticalVelocity<=0.0f&&world.groundHeightAt(p.position.x,p.position.z,p.position.y,1.8f,0.65f,0.55f,ground)){
   p.position.y=ground+0.045f;p.verticalVelocity=0.0f;p.grounded=true;
  }else{
   p.grounded=false;p.verticalVelocity=std::max(-30.0f,p.verticalVelocity-18.0f*dt);
@@ -40,7 +40,7 @@ void PlayerController::update(PlayerState&p,JoystickInput in,float dt,const Coll
   moved=std::fabs(displacement.x)+std::fabs(displacement.z);
  }
  if(moved<0.00001f){p.animation=PlayerAnimation::IdleLook;return;}
- if(world.groundHeightAt(p.position.x,p.position.z,p.position.y,2.2f,0.65f,0.60f,ground)){
+ if(p.verticalVelocity<=0.0f&&world.groundHeightAt(p.position.x,p.position.z,p.position.y,2.2f,0.65f,0.60f,ground)){
   p.position.y=ground+0.045f;p.verticalVelocity=0.0f;p.grounded=true;
  }
  p.animation=in.sprint?PlayerAnimation::Run:PlayerAnimation::Walk;
