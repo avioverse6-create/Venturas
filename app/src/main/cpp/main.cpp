@@ -37,7 +37,7 @@ struct AnimationClip { std::string name; float duration=0; uint32_t frameCount=0
 struct Renderer {
  EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
  AAssetManager* assets=nullptr; int width=0,height=0;
- GLuint program=0,vao=0,vbo=0,worldVbo=0,boneUbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::vector<ModelPart> cjParts; std::vector<AnimationClip> cjAnimations; bool cjModelLoaded=false,cjSkinDataLoaded=false,cjAnimationsLoaded=false; uint32_t cjAnimationFps=30; double animationClock=0.0; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1,hudClipLoc=-1,hudClipCenterLoc=-1,hudClipRadiusLoc=-1,hudClipAspectLoc=-1,modelTransformLoc=-1,modelPositionLoc=-1,modelYawLoc=-1;
+ GLuint program=0,vao=0,vbo=0,worldVbo=0,boneUbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::vector<ModelPart> cjParts; std::vector<AnimationClip> cjAnimations; bool cjModelLoaded=false,cjSkinDataLoaded=false,cjAnimationsLoaded=false; uint32_t cjAnimationFps=30; double animationClock=0.0; PlayerAnimation lastCJAnimation=PlayerAnimation::IdleLook; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1,hudClipLoc=-1,hudClipCenterLoc=-1,hudClipRadiusLoc=-1,hudClipAspectLoc=-1,modelTransformLoc=-1,modelPositionLoc=-1,modelYawLoc=-1;
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud; ANativeActivity* activity=nullptr; double footstepTimer=0.0;
@@ -388,7 +388,7 @@ void render(Renderer&r){
  const float moveC=std::cos(r.cameraYaw),moveS=std::sin(r.cameraYaw);
  JoystickInput move{r.joyX*moveC+r.joyY*moveS,-r.joyX*moveS+r.joyY*moveC,r.sprint};
  r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());
- r.animationClock+=dt;
+ if(r.player.animation!=r.lastCJAnimation){r.animationClock=0.0;r.lastCJAnimation=r.player.animation;}else r.animationClock+=dt;
  const bool playerMoving=r.player.animation!=PlayerAnimation::IdleLook;
  if(playerMoving){r.footstepTimer+=dt;if(r.footstepTimer>=0.43){r.footstepTimer=0.0;if(r.activity&&r.activity->vm){JavaVM*vm=r.activity->vm;JNIEnv*env=nullptr;bool attached=false;jint state=vm->GetEnv(reinterpret_cast<void**>(&env),JNI_VERSION_1_6);if(state==JNI_EDETACHED&&vm->AttachCurrentThread(&env,nullptr)==JNI_OK)attached=true;if(env){jclass cls=env->GetObjectClass(r.activity->clazz);if(cls){jmethodID method=env->GetMethodID(cls,"playFootstep","(Z)V");if(method)env->CallVoidMethod(r.activity->clazz,method,JNI_FALSE);env->DeleteLocalRef(cls);}if(env->ExceptionCheck())env->ExceptionClear();}if(attached)vm->DetachCurrentThread();}}}else r.footstepTimer=0.0;
  r.hud.health=std::clamp(r.player.health,0.0f,100.0f);
