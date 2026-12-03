@@ -212,7 +212,25 @@ def main(root: Path, out: Path) -> None:
                     bones.append(node); clean_weights.append(float(weight))
                 total = sum(clean_weights)
                 if total <= 1e-8:
-                    raise SystemExit(f"Vertex {idx} in {mesh.name!r} has no valid bone influences; refusing corrupt geometry")
+                    # Some community DFF exports contain isolated vertices with
+                    # no usable SkinPLG weights. Keep them attached to the
+                    # skeleton root rather than aborting the entire model or
+                    # inventing a pelvis influence. This makes the vertex move
+                    # with the character's root while preserving all valid
+                    # per-vertex influences unchanged.
+                    root_bones = [
+                        int(bone.node_index) for bone in skeleton
+                        if 0 <= model.get_hanim_frame_index(bone.node_id) < len(model.frames)
+                        and model.frames[model.get_hanim_frame_index(bone.node_id)].parent < 0
+                    ]
+                    if not root_bones:
+                        raise SystemExit(
+                            f"Vertex {idx} in {mesh.name!r} has no valid influences "
+                            "and the CJ skeleton has no identifiable root bone"
+                        )
+                    bones = [root_bones[0], 0, 0, 0]
+                    clean_weights = [1.0, 0.0, 0.0, 0.0]
+                    total = 1.0
                 skin += struct.pack("<4B4f", *bones, *(w/total for w in clean_weights))
             (out / f"part_{part_id}.skin.bin").write_bytes(struct.pack("<I", len(mesh.indices)) + skin)
             skin_part_count += 1
