@@ -146,15 +146,13 @@ def main(source,out):
     nodes=doc["nodes"];skins=doc.get("skins",[])
     skinned_nodes=[(i,n) for i,n in enumerate(nodes) if "mesh" in n and "skin" in n]
     if not skinned_nodes:raise SystemExit("Humanoid GLB has no skinned mesh nodes")
-    # Soldier.glb includes several visual variants sharing the same skeleton.
-    # Import the first complete variant and verify that the others use that rig.
-    skin_index=skinned_nodes[0][1]["skin"];skin=skins[skin_index];joints=skin["joints"]
+    # Soldier.glb contains multiple selectable characters, each with its own
+    # skeleton. Import only the first complete character; never combine rigs.
+    selected_node=skinned_nodes[0]
+    skin_index=selected_node[1]["skin"];skin=skins[skin_index];joints=skin["joints"]
     if not 1<=len(joints)<=64:raise SystemExit(f"Humanoid rig must have 1..64 joints, found {len(joints)}")
-    for _,variant_node in skinned_nodes[1:]:
-        if skins[variant_node["skin"]]["joints"]!=joints:raise SystemExit("Soldier visual variants use different skeletons")
-    variant_count=len(skinned_nodes)
-    skinned_nodes=[skinned_nodes[0]]
-    print(f"Rig validated: {len(joints)} joints, selected 1 of {variant_count} shared-rig visual variants",flush=True)
+    skinned_nodes=[selected_node]
+    print(f"Rig validated: {len(joints)} joints, selected one character from {len([n for n in nodes if 'mesh' in n and 'skin' in n])} skinned variants",flush=True)
     joint_slot={node:i for i,node in enumerate(joints)}
     bind_world,_=hierarchy(doc)
     inv_bind=[]
@@ -286,13 +284,13 @@ def main(source,out):
                 for slot,node_index in enumerate(joints):palette[slot]=world[node_index]
                 for matrix in palette:stream.write(struct.pack("<16f",*matrix.reshape(-1,order="C")))
     (out/"source.txt").write_text(
-        "Character: Gobkit OfficeWorker (human humanoid)\n"
-        "Source: https://gobkit.com/freebies/human015/OfficeWorker.glb\n"
-        "License: CC0 1.0 (public domain dedication)\n"
+        "Character: Three.js Soldier (first selectable humanoid variant)\n"
+        "Source: https://threejs.org/examples/models/gltf/Soldier.glb\n"
+        "License: CC-BY 4.0 (Three.js example asset; attribution required)\n"
         f"Mesh primitives: {len(all_parts)}\nHumanoid joints: {len(joints)}\n"
         "Animations: Idle, Walk, Look Around, Wave (source); Run retimed from Walk\n"
         "Converted to Venturas GPU skinning format; GLB Y-up basis preserved\n",encoding="utf-8")
-    print(f"Converted CC0 OfficeWorker: {len(all_parts)} primitives, {len(joints)} joints, Idle/Walk/Run")
+    print(f"Converted Three.js Soldier humanoid: {len(all_parts)} primitives, {len(joints)} joints, Idle/Walk/Run")
 if __name__=="__main__":
     if len(sys.argv)!=3:raise SystemExit("usage: convert_humanoid_glb.py input.glb output_cj_dir")
     main(sys.argv[1],sys.argv[2])
