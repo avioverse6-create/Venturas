@@ -2,7 +2,7 @@ name: C++ core
 
 on:
   push:
-    branches: [main]
+    branches: [main, work/vcs2omp-import-pipeline]
   pull_request:
     branches: [main]
 
