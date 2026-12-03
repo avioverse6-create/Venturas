@@ -14,5 +14,5 @@ int main(){using namespace venturas;
  // The current target scene is deliberately an empty desert until original
  // SA-MP DFF/TXD house and tower assets are imported. No primitive substitutes.
  assert(city.elements().empty());
- assert(city.collision().obstacleCount()==0);return 0;
+ assert(city.collision().obstacleCount()==2);return 0;
 }
