@@ -146,6 +146,14 @@ bool loadCJAnimations(Renderer&r){
 void multiplyColumnMajor(const float*a,const float*b,float*out){
  for(int col=0;col<4;++col)for(int row=0;row<4;++row){float v=0;for(int k=0;k<4;++k)v+=a[k*4+row]*b[col*4+k];out[col*4+row]=v;}
 }
+void gtaSkinToRuntimeBasis(const float*source,float*out){
+ // C maps GTA Z-up coordinates (x,y,z) to runtime Y-up (x,z,-y).
+ // Matrices are column-major: runtime skin = C * GTA skin * inverse(C).
+ out[0]= source[0]; out[4]= source[8];  out[8]=-source[4];  out[12]= source[12];
+ out[1]= source[2]; out[5]= source[10]; out[9]=-source[6];  out[13]= source[14];
+ out[2]=-source[1]; out[6]=-source[9];  out[10]=source[5];  out[14]=-source[13];
+ out[3]=0.0f; out[7]=0.0f; out[11]=0.0f; out[15]=1.0f;
+}
 const AnimationClip* chooseCJClip(const Renderer&r){
  const char* wanted=r.player.animation==PlayerAnimation::Run?"RUN_player":(r.player.animation==PlayerAnimation::Walk?"WALK_player":"IDLE_STANCE");
  for(const auto&clip:r.cjAnimations){
@@ -155,22 +163,29 @@ const AnimationClip* chooseCJClip(const Renderer&r){
  }
  return nullptr;
 }
-void uploadCJPalette(Renderer&r,const ModelPart&part,const AnimationClip*clip){
+bool uploadCJPalette(Renderer&r,const ModelPart&part,const AnimationClip*clip){
  std::array<float,64*16> palette{};
- if(!clip||clip->frameCount<2){for(int i=0;i<64;++i){palette[i*16]=palette[i*16+5]=palette[i*16+10]=palette[i*16+15]=1.0f;}}
- else{
+ for(int i=0;i<64;++i)palette[i*16]=palette[i*16+5]=palette[i*16+10]=palette[i*16+15]=1.0f;
+ bool valid=clip&&clip->frameCount>=2&&clip->matrices.size()==static_cast<size_t>(clip->frameCount)*64u*16u&&std::isfinite(clip->duration)&&clip->duration>0.0f&&r.cjAnimationFps>0;
+ if(valid){
   const float t=std::fmod(static_cast<float>(r.animationClock),clip->duration);
-  const float frame=t*static_cast<float>(r.cjAnimationFps);const uint32_t a=std::min(static_cast<uint32_t>(frame),clip->frameCount-1);
-  const uint32_t b=std::min(a+1,clip->frameCount-1);const float blend=(a==clip->frameCount-1)?0.0f:frame-std::floor(frame);
+  const float frame=std::max(0.0f,t*static_cast<float>(r.cjAnimationFps));
+  const uint32_t a=std::min(static_cast<uint32_t>(frame),clip->frameCount-1);
+  const uint32_t b=std::min(a+1,clip->frameCount-1);
+  const float blend=(a==clip->frameCount-1)?0.0f:frame-std::floor(frame);
   const size_t baseA=static_cast<size_t>(a)*64u*16u,baseB=static_cast<size_t>(b)*64u*16u;
-  for(int bone=0;bone<64;++bone){
-   float global[16],inverse[16],skin[16];
+  for(int bone=0;bone<64&&valid;++bone){
+   float global[16],inverse[16],skin[16],runtimeSkin[16];
    for(int k=0;k<16;++k){const size_t index=static_cast<size_t>(bone)*16u+k;global[k]=clip->matrices[baseA+index]+(clip->matrices[baseB+index]-clip->matrices[baseA+index])*blend;inverse[k]=part.inverseBind[index];}
    multiplyColumnMajor(global,inverse,skin);
-   std::copy(skin,skin+16,palette.begin()+bone*16);
+   gtaSkinToRuntimeBasis(skin,runtimeSkin);
+   for(float value:runtimeSkin)if(!std::isfinite(value)||std::fabs(value)>10000.0f){valid=false;break;}
+   if(valid)std::copy(runtimeSkin,runtimeSkin+16,palette.begin()+bone*16);
   }
  }
+ if(!valid){for(int i=0;i<64;++i){float*m=palette.data()+i*16;std::fill(m,m+16,0.0f);m[0]=m[5]=m[10]=m[15]=1.0f;}}
  glBindBuffer(GL_UNIFORM_BUFFER,r.boneUbo);glBufferSubData(GL_UNIFORM_BUFFER,0,sizeof(palette),palette.data());glBindBufferBase(GL_UNIFORM_BUFFER,0,r.boneUbo);
+ return valid;
 }
 bool loadCJParts(Renderer&r){
  bool complete=true;
@@ -463,7 +478,19 @@ void render(Renderer&r){
   glUniform3f(r.modelPositionLoc,r.player.position.x,0.02f,r.player.position.z);
   glUniform1f(r.modelYawLoc,r.player.yawRadians);glUniform1f(r.modelScaleLoc,r.cjModelScale);glUniform3f(r.modelOffsetLoc,r.cjOffsetX,r.cjOffsetY,r.cjOffsetZ);
   glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
-  glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);for(const auto& part : r.cjParts){bindVertexBuffer(r,part.vbo);glUniform1i(r.useTexLoc,part.texture?1:0);if(part.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.texture);}glDrawArrays(GL_TRIANGLES,0,part.count);}
+  const AnimationClip* activeClip=r.cjAnimationsLoaded?chooseCJClip(r):nullptr;
+  bool animateCJ=activeClip!=nullptr&&!r.cjParts.empty();
+  if(animateCJ)for(const auto&part:r.cjParts)if(!part.skinVbo||!uploadCJPalette(r,part,activeClip)){animateCJ=false;break;}
+  for(const auto&part:r.cjParts){
+   const bool animated=animateCJ&&uploadCJPalette(r,part,activeClip);
+   glUniform1i(glGetUniformLocation(r.program,"useSkinning"),animated?1:0);
+   bindVertexBuffer(r,part.vbo);
+   if(animated){glBindBuffer(GL_ARRAY_BUFFER,part.skinVbo);glEnableVertexAttribArray(2);glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,GL_FALSE,20,nullptr);glEnableVertexAttribArray(3);glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,20,reinterpret_cast<void*>(4));}
+   glUniform1i(r.useTexLoc,part.texture?1:0);
+   if(part.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.texture);}
+   glDrawArrays(GL_TRIANGLES,0,part.count);
+  }
+  glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);
   glUniform1i(r.modelTransformLoc,0);glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
  }
  // No substitute humanoid is rendered when the imported GTA model is unavailable.
