@@ -49,8 +49,8 @@ bool CollisionWorld::groundHeightAt(float x,float z,float referenceY,float maxDr
 }
 Vec3 CollisionWorld::moveWithCollision(Vec3 p,Vec3 d,float r,float height)const{
  Vec3 q=p;q.x+=d.x;if(overlaps(q,r,height))q.x=p.x;
- q.z+=d.z;if(overlaps(q,r))q.z=p.z;
- q.y+=d.y;if(overlaps(q,r))q.y=p.y;
+ q.z+=d.z;if(overlaps(q,r,height))q.z=p.z;
+ q.y+=d.y;if(overlaps(q,r,height))q.y=p.y;
  return q;
 }
 }
