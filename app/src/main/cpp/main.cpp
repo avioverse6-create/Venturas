@@ -37,6 +37,7 @@ struct ModelPart { GLuint vbo=0,texture=0,skinVbo=0; GLsizei count=0; std::array
 struct AnimationClip { std::string name; float duration=0; uint32_t frameCount=0; std::vector<float> matrices; };
 struct StaticObjectPart { ModelPart model; V3 position{}; V3 offset{}; float yaw=0.0f, scale=1.0f; };
 struct WorldInstance { float rows[12]{}; };
+struct CarDrawPart { GLuint vbo=0; GLsizei count=0; V3 color{}; };
 struct CachedWorldTexture { GLuint id=0; size_t references=0; };
 struct WorldModel {
  std::vector<WorldInstance> instances;
@@ -48,7 +49,7 @@ struct WorldModel {
 struct Renderer {
  EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
  AAssetManager* assets=nullptr; int width=0,height=0;
- GLuint program=0,vao=0,vbo=0,worldVbo=0,groundVbo=0,boneUbo=0,instanceVbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::vector<ModelPart> cjParts; std::vector<StaticObjectPart> mapObjectParts; std::map<int,WorldModel> vcsModels; std::map<std::string,CachedWorldTexture> worldTextureCache; std::vector<AnimationClip> cjAnimations; bool cjModelLoaded=false,cjSkinDataLoaded=false,cjAnimationsLoaded=false; uint32_t cjAnimationFps=30; double animationClock=0.0; PlayerAnimation lastCJAnimation=PlayerAnimation::IdleLook; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint modelScaleLoc=-1,modelOffsetLoc=-1,useInstancingLoc=-1; float cjModelScale=1.0f,cjOffsetX=0.0f,cjOffsetY=0.0f,cjOffsetZ=0.0f; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1,hudClipLoc=-1,hudClipCenterLoc=-1,hudClipRadiusLoc=-1,hudClipAspectLoc=-1,modelTransformLoc=-1,modelPositionLoc=-1,modelYawLoc=-1;
+ GLuint program=0,vao=0,vbo=0,worldVbo=0,groundVbo=0,boneUbo=0,instanceVbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0,hudNorthTexture=0; std::vector<ModelPart> cjParts; std::vector<StaticObjectPart> mapObjectParts; std::array<CarDrawPart,5> carParts{}; bool carReady=false,carMode=true,carToggleLatch=false; float carSpeed=0.0f; std::map<int,WorldModel> vcsModels; std::map<std::string,CachedWorldTexture> worldTextureCache; std::vector<AnimationClip> cjAnimations; bool cjModelLoaded=false,cjSkinDataLoaded=false,cjAnimationsLoaded=false; uint32_t cjAnimationFps=30; double animationClock=0.0; PlayerAnimation lastCJAnimation=PlayerAnimation::IdleLook; std::array<GLuint,49> weaponTextures{}; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint modelScaleLoc=-1,modelOffsetLoc=-1,useInstancingLoc=-1; float cjModelScale=1.0f,cjOffsetX=0.0f,cjOffsetY=0.0f,cjOffsetZ=0.0f; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1,hudClipLoc=-1,hudClipCenterLoc=-1,hudClipRadiusLoc=-1,hudClipAspectLoc=-1,modelTransformLoc=-1,modelPositionLoc=-1,modelYawLoc=-1;
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud; ANativeActivity* activity=nullptr; double footstepTimer=0.0;
@@ -545,6 +546,34 @@ void rect(std::vector<Vertex>&o,float x0,float y0,float x1,float y1,V3 colorDumm
  o.push_back({x0,y0,0,1,0,0});o.push_back({x1,y0,0,1,0,0});o.push_back({x1,y1,0,1,0,0});
  o.push_back({x0,y0,0,1,0,0});o.push_back({x1,y1,0,1,0,0});o.push_back({x0,y1,0,1,0,0});
 }
+void ensurePlayerCar(Renderer&r){
+ if(r.carReady)return;
+ std::array<std::vector<Vertex>,5> mesh;
+ // A low, wide, mid-engine supercar silhouette: sculpted red body, glass canopy,
+ // four rubber tyres, alloy hubs and bright lamps. All geometry is local-space.
+ box(mesh[0],0.0f,0.12f,0.0f,1.92f,0.48f,3.72f);
+ box(mesh[0],0.0f,0.48f,-1.05f,1.78f,0.30f,1.45f);
+ box(mesh[0],0.0f,0.47f,1.10f,1.78f,0.27f,1.32f);
+ box(mesh[0],0.0f,0.73f,0.05f,1.34f,0.16f,1.55f);
+ // Dark panoramic windscreen and side glazing, with a red roof spine.
+ quad(mesh[1],{-0.66f,0.58f,-0.66f},{0.66f,0.58f,-0.66f},{0.53f,1.03f,0.25f},{-0.53f,1.03f,0.25f});
+ quad(mesh[1],{-0.53f,1.03f,0.25f},{0.53f,1.03f,0.25f},{0.66f,0.58f,0.82f},{-0.66f,0.58f,0.82f});
+ quad(mesh[1],{-0.68f,0.59f,-0.52f},{-0.68f,0.59f,0.62f},{-0.68f,0.91f,0.24f},{-0.68f,0.91f,-0.20f});
+ quad(mesh[1],{0.68f,0.59f,0.62f},{0.68f,0.59f,-0.52f},{0.68f,0.91f,-0.20f},{0.68f,0.91f,0.24f});
+ box(mesh[0],0.0f,0.99f,0.02f,0.98f,0.08f,0.62f);
+ // Wide performance tyres and metallic centres.
+ for(float x:{-0.91f,0.91f})for(float z:{-1.18f,1.18f}){
+  ellipsoid(mesh[2],{x,0.34f,z},0.34f,0.34f,0.22f,10,16);
+  ellipsoid(mesh[3],{x+(x<0?-.205f:.205f),0.34f,z},0.205f,0.205f,0.045f,8,12);
+ }
+ // Headlamps at the pointed nose, rear light bar and side skirts.
+ box(mesh[4],-0.59f,0.48f,-1.88f,0.42f,0.10f,0.035f);
+ box(mesh[4],0.59f,0.48f,-1.88f,0.42f,0.10f,0.035f);
+ box(mesh[4],0.0f,0.43f,1.88f,1.35f,0.10f,0.04f);
+ const std::array<V3,5> colors{{{0.78f,0.025f,0.035f},{0.035f,0.075f,0.11f},{0.018f,0.020f,0.025f},{0.62f,0.66f,0.70f},{1.0f,0.78f,0.34f}}};
+ for(size_t i=0;i<mesh.size();++i){auto&v=mesh[i];if(v.empty())continue;auto&p=r.carParts[i];p.color=colors[i];p.count=static_cast<GLsizei>(v.size());glGenBuffers(1,&p.vbo);glBindBuffer(GL_ARRAY_BUFFER,p.vbo);glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(Vertex),v.data(),GL_STATIC_DRAW);}
+ r.carReady=true;LOGE("Built native Venturas supercar mesh");
+}
 void render(Renderer&r){
  if(r.display==EGL_NO_DISPLAY||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return;
  const double now=std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
@@ -557,7 +586,17 @@ void render(Renderer&r){
  r.cameraPitch+=(r.cameraPitchTarget-r.cameraPitch)*cameraBlend;
  const float moveC=std::cos(r.cameraYaw),moveS=std::sin(r.cameraYaw);
  JoystickInput move{r.joyX*moveC+r.joyY*moveS,-r.joyX*moveS+r.joyY*moveC,r.sprint,r.jump};
- r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());
+ if(!r.player.spawnResolved)r.controller.update(r.player,{},static_cast<float>(dt),r.city.collision());
+ if(r.jump&&!r.carToggleLatch){r.carMode=!r.carMode;r.carSpeed=0.0f;}r.carToggleLatch=r.jump;
+ if(r.carMode&&r.player.spawnResolved){
+  const float throttle=std::clamp(-r.joyY,-1.0f,1.0f);
+  const float targetSpeed=throttle*15.0f;
+  r.carSpeed+=(targetSpeed-r.carSpeed)*(1.0f-std::exp(-(std::fabs(throttle)>0.02f?2.8f:4.5f)*dt));
+  r.player.yawRadians+=r.joyX*dt*1.45f*(0.25f+std::min(1.0f,std::fabs(r.carSpeed)/5.0f))*(r.carSpeed<0?-1.0f:1.0f);
+  r.player.position.x+=std::sin(r.player.yawRadians)*r.carSpeed*dt;
+  r.player.position.z-=std::cos(r.player.yawRadians)*r.carSpeed*dt;
+  float roadY=0.0f;if(r.city.collision().groundHeightAt(r.player.position.x,r.player.position.z,r.player.position.y+0.7f,3.0f,0.8f,0.7f,roadY))r.player.position.y=roadY+0.06f;
+ }else if(!r.carMode){r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());}
  // Advance the Venturas-authored locomotion clip and restart cleanly on state changes.
  if(r.lastCJAnimation!=r.player.animation){r.lastCJAnimation=r.player.animation;r.animationClock=0.0;}
  if(r.cjAnimationsLoaded)r.animationClock+=dt;
@@ -636,7 +675,7 @@ void render(Renderer&r){
   }
  }
  glUniform1i(r.useInstancingLoc,0);
- if(r.cjModelLoaded&&r.player.spawnResolved){
+ if(!r.carMode&&r.cjModelLoaded&&r.player.spawnResolved){
   glUniform1i(r.modelTransformLoc,1);
   glUniform3f(r.modelPositionLoc,r.player.position.x,r.player.position.y,r.player.position.z);
   glUniform1f(r.modelYawLoc,r.player.yawRadians);glUniform1f(r.modelScaleLoc,r.cjModelScale);glUniform3f(r.modelOffsetLoc,r.cjOffsetX,r.cjOffsetY,r.cjOffsetZ);
@@ -653,6 +692,13 @@ void render(Renderer&r){
   }
   glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);
   glUniform1i(r.modelTransformLoc,0);glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
+ }
+ if(r.carMode&&r.player.spawnResolved){
+  ensurePlayerCar(r);glUniform1i(r.modelTransformLoc,1);glUniform3f(r.modelPositionLoc,r.player.position.x,r.player.position.y,r.player.position.z);
+  glUniform1f(r.modelYawLoc,r.player.yawRadians);glUniform1f(r.modelScaleLoc,1.0f);glUniform3f(r.modelOffsetLoc,0.0f,0.0f,0.0f);
+  glUniform1i(r.useTexLoc,0);glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);
+  for(const auto&part:r.carParts){if(!part.vbo||part.count<=0)continue;glUniform4f(r.colorLoc,part.color.x,part.color.y,part.color.z,1.0f);bindVertexBuffer(r,part.vbo);glDrawArrays(GL_TRIANGLES,0,part.count);}
+  glUniform1i(r.modelTransformLoc,0);glUniform4f(r.colorLoc,1,1,1,1);bindVertexBuffer(r,r.vbo);
  }
  // No substitute humanoid is rendered when the imported GTA model is unavailable.
  auto drawHudSprite=[&](GLuint texture,float x0,float y0,float x1,float y1){
