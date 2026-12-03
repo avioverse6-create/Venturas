@@ -43,7 +43,7 @@ struct WorldModel {
  std::vector<GLuint> ownedTextures;
  GLint visibleFirst=0;
  GLsizei visibleCount=0;
- bool loaded=false;
+ bool loaded=false,attempted=false;
 };
 struct Renderer {
  EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
@@ -558,10 +558,43 @@ void render(Renderer&r){
  glEnable(GL_DEPTH_TEST);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);glUniform1i(r.screenSpaceLoc,0);
  if(r.worldVbo){bindVertexBuffer(r,r.worldVbo);for(size_t i=0;i<r.worldCount.size();++i)if(r.worldCount[i]>0&&r.textureReady[i]){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glDrawArrays(GL_TRIANGLES,r.worldFirst[i],r.worldCount[i]);}}
  glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
- if(!r.mapObjectParts.empty()){
-  glUniform1i(r.modelTransformLoc,1);glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
-  for(const auto& part:r.mapObjectParts){glUniform3f(r.modelPositionLoc,part.position.x,part.position.y,part.position.z);glUniform1f(r.modelYawLoc,part.yaw);glUniform1f(r.modelScaleLoc,part.scale);glUniform3f(r.modelOffsetLoc,part.offset.x,part.offset.y,part.offset.z);bindVertexBuffer(r,part.model.vbo);glUniform1i(r.useTexLoc,part.model.texture?1:0);if(part.model.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.model.texture);}glDrawArrays(GL_TRIANGLES,0,part.model.count);}
-  glUniform1i(r.modelTransformLoc,0);glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
+ if(!r.vcsModels.empty()&&r.instanceVbo){
+  std::vector<WorldInstance> visible;visible.reserve(2048);
+  for(auto&entry:r.vcsModels){
+   auto&world=entry.second;world.visibleFirst=static_cast<GLint>(visible.size());world.visibleCount=0;
+   bool withinLoadRadius=false;
+   for(const auto&instance:world.instances){
+    const float dx=instance.rows[3]-cam.x,dy=instance.rows[7]-cam.y,dz=instance.rows[11]-cam.z;
+    const float distance2=dx*dx+dy*dy+dz*dz;
+    if(distance2<1000.0f*1000.0f)withinLoadRadius=true;
+    if(distance2<850.0f*850.0f){visible.push_back(instance);++world.visibleCount;}
+   }
+   if(withinLoadRadius&&!world.attempted){world.attempted=true;loadWorldModel(r,entry.first,world);}
+   if(!withinLoadRadius&&world.loaded)unloadWorldModel(world);
+  }
+  if(!visible.empty()){
+   glBindBuffer(GL_ARRAY_BUFFER,r.instanceVbo);glBufferData(GL_ARRAY_BUFFER,visible.size()*sizeof(WorldInstance),visible.data(),GL_DYNAMIC_DRAW);
+   glUniform1i(r.useInstancingLoc,1);glUniform1i(r.modelTransformLoc,0);glUniform1i(glGetUniformLocation(r.program,"useSkinning"),0);
+   glUniform4f(r.colorLoc,1,1,1,1);
+   for(const auto&entry:r.vcsModels){
+    const auto&world=entry.second;if(!world.loaded||world.visibleCount<=0)continue;
+    const uintptr_t base=static_cast<uintptr_t>(world.visibleFirst)*sizeof(WorldInstance);
+    for(const auto&part:world.parts){
+     bindVertexBuffer(r,part.vbo);
+     glBindBuffer(GL_ARRAY_BUFFER,r.instanceVbo);
+     for(GLuint row=0;row<3;++row){
+      const GLuint attribute=4+row;glEnableVertexAttribArray(attribute);
+      glVertexAttribPointer(attribute,4,GL_FLOAT,GL_FALSE,sizeof(WorldInstance),reinterpret_cast<void*>(base+row*4*sizeof(float)));
+      glVertexAttribDivisor(attribute,1);
+     }
+     glUniform1i(r.useTexLoc,part.texture?1:0);
+     if(part.texture){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,part.texture);}
+     glDrawArraysInstanced(GL_TRIANGLES,0,part.count,world.visibleCount);
+    }
+   }
+   for(GLuint attribute=4;attribute<=6;++attribute)glVertexAttribDivisor(attribute,0);
+   glUniform1i(r.useInstancingLoc,0);glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
+  }
  }
  if(r.cjModelLoaded){
   glUniform1i(r.modelTransformLoc,1);
