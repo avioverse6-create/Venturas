@@ -8,6 +8,7 @@ add_library(venturas_core
     src/core/PlayerController.cpp
     src/world/CityLayout.cpp
     src/ui/HudModel.cpp
+    src/assets/SampTextureCatalog.cpp
 )
 target_include_directories(venturas_core PUBLIC src)
 target_compile_features(venturas_core PUBLIC cxx_std_17)
