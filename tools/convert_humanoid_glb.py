@@ -142,13 +142,14 @@ def write_png(path,rgba):
     Path(path).write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
 
 def main(source,out):
-    doc,binary=read_glb(source);out=Path(out);out.mkdir(parents=True,exist_ok=True)
+    doc,binary=read_glb(source);print(f"GLB loaded: {len(binary)} binary bytes, {len(doc.get(\"nodes\",[]))} nodes",flush=True);out=Path(out);out.mkdir(parents=True,exist_ok=True)
     nodes=doc["nodes"];skins=doc.get("skins",[])
     skinned_nodes=[(i,n) for i,n in enumerate(nodes) if "mesh" in n and "skin" in n]
     if not skinned_nodes:raise SystemExit("Humanoid GLB has no skinned mesh nodes")
     skin_index=skinned_nodes[0][1]["skin"];skin=skins[skin_index];joints=skin["joints"]
     if not 1<=len(joints)<=64:raise SystemExit(f"Humanoid rig must have 1..64 joints, found {len(joints)}")
     if any(n["skin"]!=skin_index for _,n in skinned_nodes):raise SystemExit("Multiple skin palettes are not supported")
+    print(f"Rig validated: {len(joints)} joints, {len(skinned_nodes)} skinned mesh nodes",flush=True)
     joint_slot={node:i for i,node in enumerate(joints)}
     bind_world,_=hierarchy(doc)
     inv_bind=[]
@@ -221,6 +222,7 @@ def main(source,out):
             else:write_png(out/f"part_{part_id}.png",[255,255,255,255])
             all_parts.append((node_index,prim))
     if not all_parts or not bounds:raise SystemExit("GLB conversion produced no renderable geometry")
+    print(f"Mesh conversion complete: {len(all_parts)} primitives",flush=True)
     b=np.asarray(bounds);low=float(b[:,1].min());high=float(b[:,1].max())
     if high-low<0.25:raise SystemExit("Humanoid GLB has invalid vertical bounds")
     scale=1.8/(high-low);cx=float((b[:,0].min()+b[:,0].max())*.5);cz=float((b[:,2].min()+b[:,2].max())*.5)
@@ -248,6 +250,7 @@ def main(source,out):
                 tracks.append((int(target),path,times,values,sampler.get("interpolation","LINEAR")))
             if duration<=0 or not tracks:raise SystemExit(f"Animation {anim.get('name')} has no valid TRS tracks")
             frame_count=max(2,int(math.ceil(duration*30))+1)
+            print(f"Baking {key}: {duration:.3f}s, {frame_count} frames",flush=True)
             name=wanted[key].encode("ascii");stream.write(struct.pack("<32sfI",name+b"\0"*(32-len(name)),duration,frame_count))
             for frame in range(frame_count):
                 t=min(duration,frame/30.0);overrides={}
