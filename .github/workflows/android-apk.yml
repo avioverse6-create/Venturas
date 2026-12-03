@@ -98,11 +98,11 @@ jobs:
         run: |
           rm -rf app/src/main/assets/cj
           mkdir -p "$RUNNER_TEMP/humanoid-source" app/src/main/assets/cj app/src/main/assets/animations
-          curl -fL --retry 4 "https://gobkit.com/freebies/human001/FoodCourier.glb" -o "$RUNNER_TEMP/humanoid-source/FoodCourier.glb"
+          curl -fL --connect-timeout 15 --max-time 90 --retry 4 --retry-all-errors --retry-delay 2 "https://gobkit.com/freebies/human001/FoodCourier.glb" -o "$RUNNER_TEMP/humanoid-source/FoodCourier.glb"
           test "$(stat -c%s "$RUNNER_TEMP/humanoid-source/FoodCourier.glb")" -gt 100000
           python3 -m venv "$RUNNER_TEMP/humanoid-env"
           "$RUNNER_TEMP/humanoid-env/bin/pip" install "numpy==2.2.3"
-          "$RUNNER_TEMP/humanoid-env/bin/python" tools/convert_humanoid_glb.py "$RUNNER_TEMP/humanoid-source/FoodCourier.glb" app/src/main/assets/cj
+          timeout 180s "$RUNNER_TEMP/humanoid-env/bin/python" -u tools/convert_humanoid_glb.py "$RUNNER_TEMP/humanoid-source/FoodCourier.glb" app/src/main/assets/cj
           test -s app/src/main/assets/cj/part_0.bin
           test -s app/src/main/assets/cj/source.txt
           grep -q "License: CC0 1.0" app/src/main/assets/cj/source.txt
