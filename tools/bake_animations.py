@@ -4,7 +4,7 @@ from __future__ import annotations
 import json, math, struct, sys
 from pathlib import Path
 
-FPS = 30
+FPS = 60
 BONES = 64
 IDENTITY = (1.,0.,0.,0., 0.,1.,0.,0., 0.,0.,1.,0., 0.,0.,0.,1.)
 
