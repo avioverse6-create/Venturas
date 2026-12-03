@@ -37,7 +37,7 @@ struct Renderer {
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud; ANativeActivity* activity=nullptr; double footstepTimer=0.0;
- bool joystick=false,cameraDrag=false,sprint=false,attack=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1,attackPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f; double lastTime=0,previousFrameTime=0;
+ bool joystick=false,cameraDrag=false,sprint=false,attack=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1,attackPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f,cameraYawTarget=0.0f,cameraPitchTarget=0.16f; double lastTime=0,previousFrameTime=0;
 };
 GLuint shader(GLenum type,const char* src){
  GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);
@@ -281,6 +281,11 @@ void render(Renderer&r){
  const double now=std::chrono::duration<double>(std::chrono::steady_clock::now().time_since_epoch()).count();
  const float dt=r.previousFrameTime>0.0?static_cast<float>(std::clamp(now-r.previousFrameTime,0.0,0.05)):0.016f;
  r.previousFrameTime=now;r.lastTime=now;
+ // Smooth touch-look to remove the abrupt, pixel-dependent camera jumps on phones.
+ const float cameraBlend=1.0f-std::exp(-13.0f*dt);
+ const float yawDelta=std::remainder(r.cameraYawTarget-r.cameraYaw,6.2831853f);
+ r.cameraYaw+=yawDelta*cameraBlend;
+ r.cameraPitch+=(r.cameraPitchTarget-r.cameraPitch)*cameraBlend;
  const float moveC=std::cos(r.cameraYaw),moveS=std::sin(r.cameraYaw);
  JoystickInput move{r.joyX*moveC+r.joyY*moveS,-r.joyX*moveS+r.joyY*moveC,r.sprint};
  r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());
@@ -494,7 +499,10 @@ int32_t input(android_app*app,AInputEvent*e){
  }
  if(masked==AMOTION_EVENT_ACTION_MOVE){
   int ji=findIndex(r->joystickPointer);
-  if(ji>=0){float x=AMotionEvent_getX(e,ji),y=AMotionEvent_getY(e,ji);float dx=(x-r->joyOriginX)/(r->height*0.089285f),dy=(y-r->joyOriginY)/(r->height*0.075f);float m=std::max(1.0f,std::sqrt(dx*dx+dy*dy));r->joyX=std::clamp(dx/m,-1.0f,1.0f);r->joyY=std::clamp(-dy/m,-1.0f,1.0f);}
+  if(ji>=0){float x=AMotionEvent_getX(e,ji),y=AMotionEvent_getY(e,ji);float dx=(x-r->joyOriginX)/(r->height*0.089285f),dy=(y-r->joyOriginY)/(r->height*0.075f);float m=std::max(1.0f,std::sqrt(dx*dx+dy*dy));const float magnitude=std::min(1.0f,std::sqrt(dx*dx+dy*dy));
+   const float response=std::clamp((magnitude-0.08f)/0.92f,0.0f,1.0f);
+   const float inv=1.0f/std::max(0.0001f,std::sqrt(dx*dx+dy*dy));
+   r->joyX=dx*inv*response;r->joyY=-dy*inv*response;}
   int ci=findIndex(r->cameraPointer);
   if(ci>=0){float x=AMotionEvent_getX(e,ci),y=AMotionEvent_getY(e,ci);r->cameraYaw-=(x-r->cameraLastX)*0.006f;r->cameraPitch=std::clamp(r->cameraPitch-(y-r->cameraLastY)*0.003f,-0.35f,0.75f);r->cameraLastX=x;r->cameraLastY=y;}
   return 1;
