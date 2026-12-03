@@ -47,6 +47,7 @@ private:
     class UExponentialHeightFogComponent* EveningFog;
 
     void AddBox(class UHierarchicalInstancedStaticMeshComponent* Component,
-                FVector Center, FVector Size, bool bCollision);
+                FVector Center, FVector Size, bool bCollision,
+                FRotator Rotation = FRotator::ZeroRotator);
     void AddBuilding(FVector Center, FVector Size, int32 FacadeStyle);
 };
