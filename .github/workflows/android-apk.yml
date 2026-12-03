@@ -8,6 +8,7 @@ on:
       - 'tests/**'
       - 'assets/samp/raw/**'
       - 'assets/samp-texture-manifest.csv'
+      - 'tools/**'
       - '*.gradle'
       - 'gradle.properties'
       - '.github/workflows/android-apk.yml'
@@ -58,6 +59,15 @@ jobs:
           test "$(stat -c%s app/src/main/assets/sounds/footstep_stone_a.ogg)" -gt 1000
           test "$(stat -c%s app/src/main/assets/sounds/footstep_stone_b.ogg)" -gt 1000
           test "$(stat -c%s app/src/main/assets/sounds/ambience_birds.ogg)" -gt 1000
+      - name: Import original CJ RenderWare DFF and TXD model
+        run: |
+          mkdir -p "$RUNNER_TEMP/cj-source" app/src/main/assets/cj
+          curl -fL --retry 4 "https://files.gtainside.com/202306/1687812236_Default%20CJ.zip" -o "$RUNNER_TEMP/default-cj.zip"
+          unzip -q "$RUNNER_TEMP/default-cj.zip" -d "$RUNNER_TEMP/cj-source"
+          python3 -m pip install --user "rwfury==0.6.1"
+          python3 tools/convert_cj.py "$RUNNER_TEMP/cj-source" app/src/main/assets/cj
+          test -s app/src/main/assets/cj/part_0.bin
+          test -s app/src/main/assets/cj/source.txt
       - name: Install Android SDK and NDK
         shell: bash
         run: |
