@@ -52,7 +52,7 @@ struct Renderer {
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud; ANativeActivity* activity=nullptr; double footstepTimer=0.0;
- V3 cameraFollow{}; bool cameraFollowReady=false; bool joystick=false,cameraDrag=false,sprint=false,attack=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1,attackPointer=-1,sprintPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f,cameraYawTarget=0.0f,cameraPitchTarget=0.16f; double lastTime=0,previousFrameTime=0;
+ V3 cameraFollow{}; bool cameraFollowReady=false; bool joystick=false,cameraDrag=false,sprint=false,attack=false,jump=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1,attackPointer=-1,sprintPointer=-1,jumpPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f,cameraYawTarget=0.0f,cameraPitchTarget=0.16f; double lastTime=0,previousFrameTime=0;
 };
 GLuint shader(GLenum type,const char* src){
  GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);
@@ -556,7 +556,7 @@ void render(Renderer&r){
  r.cameraYaw+=yawDelta*cameraBlend;
  r.cameraPitch+=(r.cameraPitchTarget-r.cameraPitch)*cameraBlend;
  const float moveC=std::cos(r.cameraYaw),moveS=std::sin(r.cameraYaw);
- JoystickInput move{r.joyX*moveC+r.joyY*moveS,-r.joyX*moveS+r.joyY*moveC,r.sprint};
+ JoystickInput move{r.joyX*moveC+r.joyY*moveS,-r.joyX*moveS+r.joyY*moveC,r.sprint,r.jump};
  r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());
  // Advance the Venturas-authored locomotion clip and restart cleanly on state changes.
  if(r.lastCJAnimation!=r.player.animation){r.lastCJAnimation=r.player.animation;r.animationClock=0.0;}
@@ -702,25 +702,12 @@ void render(Renderer&r){
   for(int k=0;k<7;++k)if(mask[n%10]&(1<<k))addRect(v,seg[k][0],seg[k][1],seg[k][2],seg[k][3]);
  };
  std::vector<Vertex> hudv;
- // All HUD elements sit along the upper edge, aligned to one baseline.
- int cash=std::max(0,r.hud.dollars),cashDigits=0,cashTmp=cash;do{++cashDigits;cashTmp/=10;}while(cashTmp>0&&cashDigits<8);
- float cashX=0.945f;for(int k=0;k<cashDigits;++k){int d=cash%10;cash/=10;cashX-=0.024f;digit(hudv,d,cashX,0.945f,0.018f,0.040f);}
- drawHud(hudv,0.12f,0.92f,0.28f,1.0f);
- // Ported SA-MP HUD bars: red health and white armour with black outline/fade.
- drawBar(0.785f,0.895f,0.155f,0.039f,r.hud.health,100.0f,1.0f,0.0f,0.0f);
- drawBar(0.785f,0.845f,0.155f,0.039f,r.hud.armour,100.0f,1.0f,1.0f,1.0f);
- drawBar(0.785f,0.795f,0.155f,0.030f,r.hud.sprint,100.0f,1.0f,0.82f,0.0f);
- drawBar(0.785f,0.758f,0.155f,0.030f,r.hud.breath,100.0f,0.0f,0.75f,1.0f);
- if(r.hud.inVehicle)drawBar(0.785f,0.721f,0.155f,0.030f,r.hud.vehicleHealth,1000.0f,0.0f,0.72f,0.12f);
- // Fist / selected weapon and ammunition aligned under the status bars.
- const int weaponId=std::clamp(r.hud.weaponId,0,48);
- drawHudSprite(r.weaponTextures[weaponId]?r.weaponTextures[weaponId]:r.hudFistTexture,0.690f,0.760f,0.690f+0.080f/aspect,0.840f);
- hudv.clear();int ammo=std::max(0,r.hud.ammo),ammoDigits=0,ammoTmp=ammo;do{++ammoDigits;ammoTmp/=10;}while(ammoTmp>0&&ammoDigits<4);
- float ammoX=0.765f;for(int k=0;k<ammoDigits;++k){int d=ammo%10;ammo/=10;ammoX-=0.016f;digit(hudv,d,ammoX,0.730f,0.013f,0.024f);}
- drawHud(hudv,1.0f,1.0f,1.0f,0.96f);
+ // One original GTA fist sprite, with only health and armour directly below.
+ drawHudSprite(r.hudFistTexture,0.820f,0.805f,0.940f,0.955f);
+ drawBar(0.790f,0.755f,0.150f,0.034f,r.hud.health,100.0f,1.0f,0.0f,0.0f);
+ drawBar(0.790f,0.708f,0.150f,0.034f,r.hud.armour,100.0f,1.0f,1.0f,1.0f);
  // Round live minimap, using the SA-MP Mobile native circular radar mask.
  const float mapCx=-0.785f,mapCy=0.735f,mapRadius=0.175f,mapRadiusX=mapRadius/aspect,mapScaleX=mapRadiusX/58.0f,mapScaleY=mapRadius/58.0f;
- hudv.clear();addCircle(hudv,mapCx,mapCy,mapRadiusX,mapRadius,48);drawHud(hudv,0.035f,0.045f,0.055f,0.92f);
  glUniform1i(r.hudClipLoc,1);glUniform2f(r.hudClipCenterLoc,mapCx,mapCy);glUniform1f(r.hudClipRadiusLoc,mapRadius*0.965f);glUniform1f(r.hudClipAspectLoc,aspect);
  drawHudSprite(r.hudRadarTexture,mapCx-mapRadiusX,mapCy-mapRadius,mapCx+mapRadiusX,mapCy+mapRadius);
  auto mapPoint=[&](float wx,float wz){
@@ -752,7 +739,6 @@ void render(Renderer&r){
  const float cy0=mapCy+std::sin(arrowA)*0.010f-std::cos(arrowA)*0.010f;
  hudv.push_back({ax0,ay0,0,1,0,0});hudv.push_back({bx0,by0,0,1,0,0});hudv.push_back({cx0,cy0,0,1,0,0});
  drawHud(hudv,1.0f,1.0f,1.0f,1.0f);glUniform1i(r.hudClipLoc,0);
- hudv.clear();addRing(hudv,mapCx,mapCy,mapRadiusX,mapRadius,0.91f,48);drawHud(hudv,0.08f,0.09f,0.10f,0.98f);
  // SA-MP Mobile on-foot analogue layout from TouchDefaultPhoneWidescreen.cfg.
  const float joyCx=-0.71875f,joyCy=-0.50893f,joyRy=0.17857f,joyRx=joyRy/aspect;
  hudv.clear();addCircle(hudv,joyCx,joyCy,joyRx,joyRy,40);drawHud(hudv,0.035f,0.045f,0.055f,r.joystick?0.48f:0.24f);
@@ -760,19 +746,14 @@ void render(Renderer&r){
  const float thumbX=joyCx+r.joyX*joyRx*0.60f,thumbY=joyCy-r.joyY*joyRy*0.60f;
  hudv.clear();addCircle(hudv,thumbX,thumbY,joyRx*0.34f,joyRy*0.34f,32);drawHud(hudv,0.68f,0.72f,0.76f,r.joystick?0.72f:0.34f);
  hudv.clear();addRing(hudv,thumbX,thumbY,joyRx*0.34f,joyRy*0.34f,0.82f,32);drawHud(hudv,0.12f,0.14f,0.16f,r.joystick?0.82f:0.38f);
- // Touch attack button with the original GTA fist sprite; tap/hold plays a punch.
- const float punchCx=0.895f,punchCy=0.535f,punchRy=0.074f,punchRx=punchRy/aspect;
- // SA-style fist slot: dark square tile, thin frame and undistorted fist glyph.
- const float fistHalfY=0.060f,fistHalfX=fistHalfY/aspect,fistLeft=punchCx-fistHalfX,fistRight=punchCx+fistHalfX,fistBottom=punchCy-fistHalfY,fistTop=punchCy+fistHalfY;
- hudv.clear();addRect(hudv,fistLeft,fistBottom,fistRight,fistTop);drawHud(hudv,0.015f,0.018f,0.020f,r.attack?0.94f:0.72f);
- hudv.clear();addRect(hudv,fistLeft,fistBottom,fistRight,fistBottom+0.0045f);addRect(hudv,fistLeft,fistTop-0.0045f,fistRight,fistTop);addRect(hudv,fistLeft,fistBottom,fistLeft+0.0045f,fistTop);addRect(hudv,fistRight-0.0045f,fistBottom,fistRight,fistTop);drawHud(hudv,0.72f,0.74f,0.76f,r.attack?1.0f:0.78f);
- hudv.clear();addRect(hudv,fistLeft+0.008f,fistBottom+0.008f,fistRight-0.008f,fistTop-0.008f);drawHud(hudv,0.08f,0.09f,0.10f,0.52f);
- drawHudSprite(r.hudFistTexture,punchCx-fistHalfX*0.62f,punchCy-fistHalfY*0.62f,punchCx+fistHalfX*0.62f,punchCy+fistHalfY*0.62f);
- // Dedicated hold-to-sprint control in the lower-right corner.
- const float runCx=0.825f,runCy=-0.595f,runRy=0.078f,runRx=runRy/aspect;
- hudv.clear();addCircle(hudv,runCx,runCy,runRx,runRy,40);drawHud(hudv,0.035f,0.045f,0.055f,r.sprint?0.86f:0.58f);
- hudv.clear();addRing(hudv,runCx,runCy,runRx,runRy,0.82f,40);drawHud(hudv,0.88f,0.90f,0.92f,r.sprint?0.96f:0.72f);
- hudv.clear();addRect(hudv,runCx-runRx*0.28f,runCy-runRy*0.30f,runCx-runRx*0.05f,runCy+runRy*0.30f);addRect(hudv,runCx+runRx*0.05f,runCy-runRy*0.30f,runCx+runRx*0.28f,runCy+runRy*0.30f);drawHud(hudv,1.0f,0.82f,0.18f,0.96f);
+ // SA-MP Mobile WIDGET_POSITION_SPRINT_AND_BASKETBALL_JUMP
+ // Ported from TouchDefaultPhoneWidescreen.cfg (520,348; 120x100 in 640x448 space).
+ const float jumpCx=0.625f,jumpCy=-0.5536f,jumpRx=0.1875f/aspect,jumpRy=0.2232f;
+ hudv.clear();addCircle(hudv,jumpCx,jumpCy,jumpRx,jumpRy,40);drawHud(hudv,0.035f,0.045f,0.055f,r.jump?0.72f:0.48f);
+ hudv.clear();addRing(hudv,jumpCx,jumpCy,jumpRx,jumpRy,0.84f,40);drawHud(hudv,0.62f,0.66f,0.70f,r.jump?0.82f:0.54f);
+ hudv.clear();addRect(hudv,jumpCx-jumpRx*0.12f,jumpCy-jumpRy*0.34f,jumpCx+jumpRx*0.12f,jumpCy+jumpRy*0.34f);
+ addRect(hudv,jumpCx-jumpRx*0.34f,jumpCy-jumpRy*0.10f,jumpCx+jumpRx*0.34f,jumpCy+jumpRy*0.10f);
+ drawHud(hudv,1.0f,1.0f,1.0f,0.92f);
  glEnable(GL_DEPTH_TEST);eglSwapBuffers(r.display,r.surface);
 }
 void shutdown(Renderer&r){
@@ -802,7 +783,7 @@ int32_t input(android_app*app,AInputEvent*e){
    r->joyOriginX=x;r->joyOriginY=y;r->joyX=0.0f;r->joyY=0.0f;
   }
   else if(r->cameraPointer<0){r->cameraDrag=true;r->cameraPointer=id;r->cameraLastX=x;r->cameraLastY=y;}
-  if(x>r->width*0.84f&&y>r->height*0.68f&&r->sprintPointer<0){r->sprint=true;r->sprintPointer=id;}
+  if(x>r->width*0.48f&&x<r->width*0.78f&&y>r->height*0.62f&&r->jumpPointer<0){r->jump=true;r->jumpPointer=id;}
   return 1;
  }
  if(masked==AMOTION_EVENT_ACTION_MOVE){
@@ -829,7 +810,8 @@ int32_t input(android_app*app,AInputEvent*e){
   if(id==r->cameraPointer){r->cameraPointer=-1;r->cameraDrag=false;}
   if(id==r->attackPointer){r->attackPointer=-1;r->attack=false;}
   if(id==r->sprintPointer){r->sprintPointer=-1;r->sprint=false;}
-  if(masked==AMOTION_EVENT_ACTION_UP||masked==AMOTION_EVENT_ACTION_CANCEL){r->joystickPointer=-1;r->cameraPointer=-1;r->attackPointer=-1;r->sprintPointer=-1;r->attack=false;r->joystick=false;r->cameraDrag=false;r->sprint=false;r->joyX=0;r->joyY=0;}
+  if(id==r->jumpPointer){r->jumpPointer=-1;r->jump=false;}
+  if(masked==AMOTION_EVENT_ACTION_UP||masked==AMOTION_EVENT_ACTION_CANCEL){r->joystickPointer=-1;r->cameraPointer=-1;r->attackPointer=-1;r->sprintPointer=-1;r->jumpPointer=-1;r->jump=false;r->attack=false;r->joystick=false;r->cameraDrag=false;r->sprint=false;r->joyX=0;r->joyY=0;}
   return 1;
  }
  return 1;
