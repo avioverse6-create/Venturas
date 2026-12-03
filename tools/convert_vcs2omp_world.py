@@ -106,19 +106,7 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
             if not verts: continue
             (out/f"part_{part}.bin").write_bytes(struct.pack("<I",len(mesh.indices))+verts)
             texture_key=""; name=(mesh.texture_name or "").lower(); tex=texmap.get(name)
-            is_water = any(tag in dff_path.stem.lower() for tag in ("oceandn", "water", "river", "sea", "canal", "lake", "pool"))
-            if is_water:
-                texture_key = "venturas_water"
-                if texture_key not in texture_ids:
-                    rgba = bytearray()
-                    for py in range(64):
-                        for px in range(64):
-                            wave = math.sin(px * 0.34 + math.sin(py * 0.17) * 1.8) + 0.45 * math.sin(py * 0.51 - px * 0.09)
-                            light = int(8 + max(0.0, wave) * 9)
-                            rgba.extend((10 + light, 72 + light * 2, 132 + light * 2, 255))
-                    png(texture_root / "venturas_water.png", 64, 64, bytes(rgba))
-                    texture_ids.add(texture_key)
-            elif tex is not None:
+            if tex is not None:
                 texture_key=hashlib.sha1((txd_label.lower()+"|"+name).encode()).hexdigest()[:16]
                 if texture_key not in texture_ids:
                     mips,_alpha=tex.to_rgba()
