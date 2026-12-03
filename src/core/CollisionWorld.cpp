@@ -2,6 +2,23 @@
 #include <algorithm>
 #include <cmath>
 namespace venturas {
+void CollisionWorld::addGroundSurface(Aabb b){
+ if(b.min.x>b.max.x)std::swap(b.min.x,b.max.x);
+ if(b.min.y>b.max.y)std::swap(b.min.y,b.max.y);
+ if(b.min.z>b.max.z)std::swap(b.min.z,b.max.z);
+ if(b.max.y-b.min.y<=2.0f)groundSurfaces_.push_back(b);
+}
+bool CollisionWorld::nearestGroundPoint(const Vec3& reference,float maxDistance,Vec3& groundPoint)const{
+ const float maxD2=maxDistance*maxDistance;float best=maxD2;bool found=false;
+ for(const auto&b:groundSurfaces_){
+  const float mx=std::min(0.6f,(b.max.x-b.min.x)*0.20f),mz=std::min(0.6f,(b.max.z-b.min.z)*0.20f);
+  const float x=std::clamp(reference.x,b.min.x+mx,b.max.x-mx);
+  const float z=std::clamp(reference.z,b.min.z+mz,b.max.z-mz);
+  const float dx=x-reference.x,dz=z-reference.z,d2=dx*dx+dz*dz;
+  if(d2<best){best=d2;groundPoint={x,b.max.y,z};found=true;}
+ }
+ return found;
+}
 void CollisionWorld::addObstacle(Aabb b){
  if(b.min.x>b.max.x)std::swap(b.min.x,b.max.x);
  if(b.min.y>b.max.y)std::swap(b.min.y,b.max.y);
@@ -35,17 +52,14 @@ bool CollisionWorld::overlaps(const Vec3&p,float r,float height)const{
 bool CollisionWorld::groundHeightAt(float x,float z,float referenceY,float maxDrop,float maxRise,float radius,float&groundY)const{
  if(!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(referenceY)||maxDrop<0.0f||maxRise<0.0f)return false;
  float best=-INFINITY;bool found=false;
- auto test=[&](std::size_t index){const auto&b=obstacles_[index];if(x+radius<b.min.x||x-radius>b.max.x||z+radius<b.min.z||z-radius>b.max.z)return;
-  const float thickness=b.max.y-b.min.y;
-  // Walkable support candidates are thin horizontal surfaces, not building walls or roofs.
-  if(thickness>2.0f)return;
-  const float top=b.max.y;if(top>referenceY+maxRise||top<referenceY-maxDrop)return;
-  if(!found||top>best){best=top;found=true;}};
- const int minX=static_cast<int>(std::floor((x-radius)/kCellSize)),maxX=static_cast<int>(std::floor((x+radius)/kCellSize));
- const int minZ=static_cast<int>(std::floor((z-radius)/kCellSize)),maxZ=static_cast<int>(std::floor((z+radius)/kCellSize));
- for(std::size_t index:largeObstacles_)test(index);
- for(int cx=minX;cx<=maxX;++cx)for(int cz=minZ;cz<=maxZ;++cz){auto it=cells_.find(cellKey(cx,cz));if(it!=cells_.end())for(std::size_t index:it->second)test(index);}
- if(found)groundY=best;return found;
+ for(const auto&b:groundSurfaces_){
+  if(x+radius<b.min.x||x-radius>b.max.x||z+radius<b.min.z||z-radius>b.max.z)continue;
+  const float top=b.max.y;
+  if(top>referenceY+maxRise||top<referenceY-maxDrop)continue;
+  if(!found||top>best){best=top;found=true;}
+ }
+ if(found)groundY=best;
+ return found;
 }
 Vec3 CollisionWorld::moveWithCollision(Vec3 p,Vec3 d,float r,float height)const{
  Vec3 q=p;q.x+=d.x;if(overlaps(q,r,height))q.x=p.x;
