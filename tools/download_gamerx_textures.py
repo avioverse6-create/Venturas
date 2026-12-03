@@ -143,13 +143,13 @@ def main():
         try:
             if not object_page:
                 raise ValueError("manifest row has no source_page for {}".format(name))
-            if object_page not in texture_page_cache:
-                texture_page_cache[object_page] = resolve_texture_page(object_page, txd, html_cache)
-            page = texture_page_cache[object_page]
-            matches = discover_pngs(page, name, html_cache)
-            if not matches:
-                raise ValueError("no original PNG link found on TXD texture page {}".format(page))
-            image_url = matches[0]
+            # Some GamerX TXD catalogue routes linked from object pages return
+            # nginx 404. The working Download PNG route is a direct endpoint;
+            # build it from the exact texture and TXD names in the manifest.
+            txd_stem = os.path.splitext(os.path.basename(txd))[0]
+            image_url = "https://gamerx.mp/objects/texture.png?" + urlencode([
+                ("tex", name), ("txd", txd_stem)
+            ])
             print("[FETCH] {} -> {}".format(name, image_url))
             found += 1
             if args.download:
