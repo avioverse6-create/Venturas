@@ -307,3 +307,5 @@ jobs:
 # Re-run cross-bone matrix consistency diagnostics.
 
 # Re-run DFF hierarchy convention diagnostics.
+
+# Re-run HAnim palette mapping diagnostics.
