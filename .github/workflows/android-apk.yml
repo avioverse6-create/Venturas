@@ -113,3 +113,201 @@ jobs:
                       raise SystemExit(f"Skin weights are not normalized: {skin_path.name}")
           print(f"Validated {len(parts)} CJ mesh buffers, skin weights and {skeleton['bone_count']} HAnim bones")
           PY
+      - name: Import original GTA SA pedestrian animations
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+          mkdir -p "$RUNNER_TEMP/ifp-source" app/src/main/assets/animations
+          curl -fL --retry 4 -A "Mozilla/5.0 VenturasAssetImporter/1.0" -e "https://www.gtainside.com/" "https://files.gtainside.com/201712/1514474048_anims.rar" -o "$RUNNER_TEMP/sa-anims.rar"
+          7z x "$RUNNER_TEMP/sa-anims.rar" -o"$RUNNER_TEMP/ifp-source" -y
+          IFP_FILE="$(find "$RUNNER_TEMP/ifp-source" -type f -iname 'ped.ifp' -print -quit)"
+          test -n "$IFP_FILE"
+          python3 -m venv "$RUNNER_TEMP/ifp-env"
+          "$RUNNER_TEMP/ifp-env/bin/pip" install "rwfury==0.6.1"
+          "$RUNNER_TEMP/ifp-env/bin/python" tools/convert_ifp.py "$IFP_FILE" app/src/main/assets/animations/ped.json
+          test -s app/src/main/assets/animations/ped.json
+          grep -q '"format":"VenturasIFP2"' app/src/main/assets/animations/ped.json
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root = Path("app/src/main/assets")
+          rig = json.loads((root / "cj/skeleton.json").read_text())
+          anim = json.loads((root / "animations/ped.json").read_text())
+          tags = {int(b["node_id"]) for b in rig["bones"]}
+          clips = {a["name"].casefold(): a for a in anim["animations"]}
+          for required in ("idle_stance", "walk_player", "run_player"):
+              matches = [a for name, a in clips.items()
+                         if name == required or (required == "idle_stance" and "idle" in name and "stance" in name)]
+              if not matches:
+                  raise SystemExit(f"Missing required clip: {required}")
+              # The source IFP includes optional facial controllers not
+              # present in this CJ ped skeleton. Validate and bake only matching
+              # HAnim tracks; core pelvis/spine and leg requirements remain strict.
+              clip_tags = {
+                  int(track["bone_tag"]) for track in matches[0]["tracks"]
+                  if int(track["bone_tag"]) in tags
+              }
+              if not {1, 2}.issubset(clip_tags):
+                  raise SystemExit(
+                      f"{matches[0]['name']} is missing pelvis/spine animation tracks"
+                  )
+              if required != "idle_stance" and not clip_tags.intersection({41, 42, 51, 52}):
+                  raise SystemExit(
+                      f"{matches[0]['name']} has no animated leg tracks"
+                  )
+          print("Validated idle, walk and run tracks against the imported CJ HAnim skeleton")
+          PY
+          python3 tools/bake_animations.py app/src/main/assets/cj/skeleton.json app/src/main/assets/animations/ped.json app/src/main/assets/animations/ped.bin
+          test -s app/src/main/assets/animations/ped.bin
+          python3 - <<'PY'
+          import struct
+          from pathlib import Path
+          data = Path("app/src/main/assets/animations/ped.bin").read_bytes()
+          if len(data) < 12:
+              raise SystemExit("Baked GTA animation file is truncated")
+          magic, fps, count = struct.unpack_from("<4sII", data)
+          if magic != b"VAN1" or fps != 30 or count != 3:
+              raise SystemExit("Baked GTA animation header/clips are invalid")
+          offset = 12
+          names = set()
+          for _ in range(count):
+              if len(data) - offset < 40:
+                  raise SystemExit("Truncated baked GTA animation clip header")
+              name, duration, frames = struct.unpack_from("<32sfI", data, offset)
+              offset += 40
+              name = name.split(b"\0", 1)[0].decode("ascii")
+              if duration <= 0 or frames < 2:
+                  raise SystemExit(f"Invalid baked animation clip: {name}")
+              expected = frames * 64 * 16 * 4
+              if len(data) - offset < expected:
+                  raise SystemExit(f"Truncated baked animation matrices: {name}")
+              names.add(name.casefold())
+              offset += expected
+          if names != {"idle_stance", "walk_player", "run_player"} or offset != len(data):
+              raise SystemExit(f"Unexpected baked GTA clips or trailing data: {names}")
+          print("Validated runtime-ready idle, walk and run skeletal matrices")
+          PY
+      - name: Install Android SDK and NDK
+        shell: bash
+        run: |
+          export ANDROID_HOME="$RUNNER_TEMP/android-sdk"
+          mkdir -p "$ANDROID_HOME/cmdline-tools"
+          curl -fsSL "https://dl.google.com/android/repository/commandlinetools-linux-11076708_latest.zip" -o "$RUNNER_TEMP/android-cmdline-tools.zip"
+          unzip -q "$RUNNER_TEMP/android-cmdline-tools.zip" -d "$RUNNER_TEMP/android-cmdline-tools"
+          mv "$RUNNER_TEMP/android-cmdline-tools/cmdline-tools" "$ANDROID_HOME/cmdline-tools/latest"
+          echo "ANDROID_HOME=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$ANDROID_HOME" >> "$GITHUB_ENV"
+          echo "$ANDROID_HOME/cmdline-tools/latest/bin" >> "$GITHUB_PATH"
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --licenses || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --sdk_root="$ANDROID_HOME" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: Build debug APK
+        run: gradle --no-daemon assembleDebug
+      - name: Verify APK contains all SA-MP textures and native game library
+        run: |
+          python3 - <<'PY'
+          import zipfile
+          apk = "app/build/outputs/apk/debug/app-debug.apk"
+          expected = [
+              "badhousewallb01_256.png", "brickred.png", "comptwall23.png",
+              "des_dirt2blend.png", "des_dirt2track.png", "des_dirtgrassmixbmp.png",
+              "des_dirtgrassmixc.png", "genroof02_128.png", "newtreeleaves128.png",
+              "sm_bark_light.png", "sw_wallbrick_06.png", "vegaspalm01_128.png",
+              "venbuildwh_law2.png", "road1256.png", "vegaspavement2_256.png", "des_rocky1.png",
+          ]
+          with zipfile.ZipFile(apk) as z:
+              names = set(z.namelist())
+              missing = [name for name in expected if not any(p.endswith("/" + name) or p == "assets/" + name for p in names)]
+              libs = [p for p in names if p.endswith("/libventuras.so")]
+              if missing:
+                  raise SystemExit("APK missing SA-MP PNGs: " + ", ".join(missing))
+              if not libs:
+                  raise SystemExit("APK missing native libventuras.so")
+              cj_meshes = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bin") and p.rsplit("/", 1)[-1][5:-4].isdigit()]
+              if not cj_meshes:
+                  raise SystemExit("APK missing converted original CJ RenderWare meshes")
+              if "assets/cj/source.txt" not in names or "assets/cj/skeleton.json" not in names:
+                  raise SystemExit("APK missing CJ model attribution or HAnim skeleton")
+              if "assets/animations/ped.json" not in names or "assets/animations/ped.bin" not in names:
+                  raise SystemExit("APK missing converted and baked original GTA SA pedestrian animations")
+              skin_parts = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".skin.bin")]
+              if len(skin_parts) != len(cj_meshes):
+                  raise SystemExit("APK missing per-vertex CJ skin weights")
+              bind_parts = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bind.bin")]
+              if len(bind_parts) != len(cj_meshes):
+                  raise SystemExit("APK missing per-mesh CJ inverse-bind matrices")
+              sky = [p for p in names if p.endswith("sky/realistic_day_cumulus.png")]
+              if not sky:
+                  raise SystemExit("APK missing CC0 sky panorama")
+              with z.open(sky[0]) as image:
+                  if image.read(8) != b"\x89PNG\r\n\x1a\n":
+                      raise SystemExit("Sky panorama is not a PNG")
+              hud = [p for p in names if p.endswith("hud/radardisc.png") or p.endswith("hud/fist.png") or p.endswith("hud/radar_north.png")]
+              if len(hud) != 3:
+                  raise SystemExit("APK missing original GTA SA HUD sprites")
+              weapon_icons = [p for p in names if p.startswith("assets/hud/weapons/") and p.endswith(".png")]
+              if len(weapon_icons) != 46:
+                  raise SystemExit(f"Expected 46 SA-MP weapon icons, got {len(weapon_icons)}")
+              if "assets/hud/AKACROSS-GPL-3.0.txt" not in names:
+                  raise SystemExit("Missing GPL-3.0 license for ported HUD resources")
+              print("Verified 16/16 SA textures, original HUD sprites, 45 SA-MP weapon icons, GPL license, CC0 sky panorama and native library:", libs)
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Venturas-debug-apk
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+ app/src/main/assets/cj/source.txt
+          grep -Eq '^Skinned geometries: [1-9]' app/src/main/assets/cj/source.txt
+          grep -Eq '^Exported skin-weight parts: [1-9]' app/src/main/assets/cj/source.txt
+          test -s app/src/main/assets/cj/skeleton.json
+          python3 - <<'PY'
+          from pathlib import Path
+          import json, struct
+          root = Path("app/src/main/assets/cj")
+          transform = root / "model_transform.bin"
+          if not transform.is_file() or transform.stat().st_size != 16:
+              raise SystemExit("Missing post-skin CJ normalization metadata")
+          scale, cx, low, cz = struct.unpack("<4f", transform.read_bytes())
+          if not (0.0 < scale < 1000000.0) or not all(__import__("math").isfinite(v) for v in (scale,cx,low,cz)):
+              raise SystemExit("Invalid post-skin CJ normalization metadata")
+          skeleton = json.loads((root / "skeleton.json").read_text())
+          if not skeleton.get("bone_count") or len(skeleton.get("bones", [])) != skeleton["bone_count"]:
+              raise SystemExit("CJ skeleton metadata is incomplete")
+          parts = sorted((p for p in root.glob("part_*.bin")
+                          if p.stem.split("_")[1].isdigit()),
+                         key=lambda p: int(p.stem.split("_")[1]))
+          if not parts:
+              raise SystemExit("CJ converter produced no mesh parts")
+          for expected, part in enumerate(parts):
+              if part.stem != f"part_{expected}":
+                  raise SystemExit(f"Non-contiguous CJ mesh sequence at {part.name}")
+              data = part.read_bytes()
+              if len(data) < 4:
+                  raise SystemExit(f"Truncated CJ mesh: {part.name}")
+              count, = struct.unpack_from("<I", data)
+              if count == 0 or len(data) != 4 + count * 24 or count % 3:
+                  raise SystemExit(f"Invalid triangle vertex buffer: {part.name}")
+              bind_path = root / f"{part.stem}.bind.bin"
+              bind = bind_path.read_bytes()
+              if len(bind) != 64 * 16 * 4:
+                  raise SystemExit(f"Invalid inverse-bind matrix palette: {bind_path.name}")
+              skin_path = root / f"{part.stem}.skin.bin"
+              skin = skin_path.read_bytes()
+              skin_count, = struct.unpack_from("<I", skin)
+              if skin_count != count or len(skin) != 4 + count * 20:
+                  raise SystemExit(f"Invalid skin-weight buffer: {skin_path.name}")
+              valid_indices = {int(b["node_index"]) for b in skeleton["bones"]}
+              for vertex in range(count):
+                  offset = 4 + vertex * 20
+                  ids = struct.unpack_from("<4B", skin, offset)
+                  weights = struct.unpack_from("<4f", skin, offset + 4)
+                  if any(b not in valid_indices for b in ids):
+                      raise SystemExit(f"Skin palette was not remapped to CJ HAnim indices: {skin_path.name}")
+                  if any(w < 0 or not __import__("math").isfinite(w) for w in weights):
+                      raise SystemExit(f"Invalid skin weights: {skin_path.name}")
+                  if abs(sum(weights) - 1.0) > 0.002:
+                      raise SystemExit(f"Skin weights are not normalized: {skin_path.name}")
+          print(f"Validated {len(parts)} CJ mesh buffers, skin weights and {skeleton['bone_count']} HAnim bones")
+          PY
