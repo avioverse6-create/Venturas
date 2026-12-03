@@ -180,7 +180,7 @@ jobs:
           done
           echo "Gradle build failed after 4 attempts"
           exit 1
-      - name: Verify APK contains bind-pose player and native game library
+      - name: Verify APK contains CC0 humanoid, locomotion clips and native game library
         run: |
           python3 - <<'PY'
           import zipfile
@@ -192,9 +192,9 @@ jobs:
                   raise SystemExit("APK missing native libventuras.so")
               meshes = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bin") and p.rsplit("/", 1)[-1][5:-4].isdigit()]
               if not meshes:
-                  raise SystemExit("APK missing converted Cesar mesh parts")
-              if "assets/cj/source.txt" not in names or "assets/cj/skeleton.json" not in names:
-                  raise SystemExit("APK missing player source attribution or skeleton metadata")
+                  raise SystemExit("APK missing converted FoodCourier humanoid mesh parts")
+              if "assets/cj/source.txt" not in names or "assets/cj/skeleton.json" not in names or "assets/animations/ped.bin" not in names:
+                  raise SystemExit("APK missing humanoid source, skeleton or Idle/Walk/Run animation data")
               skin = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".skin.bin")]
               bind = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bind.bin")]
               if len(skin) != len(meshes) or len(bind) != len(meshes):
@@ -217,7 +217,7 @@ jobs:
               weapon_icons = [p for p in names if p.startswith("assets/hud/weapons/") and p.endswith(".png")]
               if len(weapon_icons) != 46 or "assets/hud/AKACROSS-GPL-3.0.txt" not in names:
                   raise SystemExit("APK missing weapon icons or their GPL license")
-              print(f"Verified bind-pose player ({len(meshes)} mesh parts), HUD, CC0 sky and native library: {libs}")
+              print(f"Verified CC0 humanoid ({len(meshes)} mesh parts), Idle/Walk/Run clips, HUD, sky and native library: {libs}")
           PY
       - uses: actions/upload-artifact@v4
         with:
