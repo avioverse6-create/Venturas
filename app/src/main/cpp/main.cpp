@@ -321,36 +321,7 @@ void render(Renderer&r){
  V3 forward=norm(sub(target,cam)),right=norm(cross({0,1,0},forward)),up=norm(cross(forward,right));
  float aspect=static_cast<float>(r.width)/std::max(1,r.height);
  if(!r.worldBuilt)buildWorld(r);
- // Third-person humanoid with articulated limbs and a procedural idle/walk/run cycle.
- const float px=r.player.position.x,pz=r.player.position.z,yaw=r.player.yawRadians;
- const float fwdX=std::sin(yaw),fwdZ=std::cos(yaw),rightX=std::cos(yaw),rightZ=-std::sin(yaw);
- auto local=[&](float x,float y,float z){return V3{px+rightX*x+fwdX*z,y,pz+rightZ*x+fwdZ*z};};
- const bool moving=r.player.animation!=PlayerAnimation::IdleLook;
- const float phase=static_cast<float>(r.lastTime)*(r.player.animation==PlayerAnimation::Run?10.5f:7.0f);
- const float swing=moving?std::sin(phase)*0.34f:std::sin(static_cast<float>(r.lastTime)*1.3f)*0.025f;
- std::vector<Vertex> skin,shirt,pants,shoes,hair;
- ellipsoid(shirt,local(0,1.08f,0),0.29f,0.40f,0.19f,9,14);
- ellipsoid(shirt,local(0,1.38f,0),0.25f,0.16f,0.18f,8,12);
- ellipsoid(skin,local(0,1.56f,0),0.105f,0.12f,0.105f,7,10);
- ellipsoid(skin,local(0,1.77f,0),0.155f,0.19f,0.15f,10,14);
- ellipsoid(hair,local(0,1.91f,-0.005f),0.158f,0.075f,0.155f,6,12);
- // Arms swing opposite the legs; forearms and hands are separate articulated pieces.
- for(float side:{-1.0f,1.0f}){
-  V3 shoulder=local(side*0.255f,1.34f,0.0f);
-  const bool punching=r.attack&&side>0.0f;
-  V3 elbow=local(side*0.31f,1.00f,punching?0.28f:-side*swing*0.18f);
-  V3 wrist=local(side*0.30f,0.77f,punching?0.58f:-side*swing*0.26f);
-  V3 hand=local(side*0.30f,0.70f,punching?0.68f:-side*swing*0.28f);
-  branchMesh(shirt,shoulder,elbow,0.105f);branchMesh(skin,elbow,wrist,0.072f);
-  ellipsoid(skin,hand,0.075f,0.075f,0.065f,5,8);
-  const float legSwing=side*swing;
-  V3 hip=local(side*0.135f,0.76f,0.0f);
-  V3 knee=local(side*0.145f,0.39f,legSwing*0.38f);
-  V3 ankle=local(side*0.15f,0.10f,legSwing*0.72f);
-  branchMesh(pants,hip,knee,0.12f);branchMesh(pants,knee,ankle,0.085f);
-  ellipsoid(shoes,local(side*0.15f,0.065f,legSwing*0.72f+0.045f),0.105f,0.065f,0.17f,5,8);
- }
-
+ // The player is rendered exclusively from imported RenderWare model assets.
  glViewport(0,0,r.width,r.height);glClearColor(0.32f,0.52f,0.72f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
  glUseProgram(r.program);glBindVertexArray(r.vao);bindVertexBuffer(r,r.vbo);glUniform1i(r.texLoc,0);glUniform1i(r.useTexLoc,0);glUniform1i(r.useSkyLoc,0);
  glUniform3f(r.cameraPosLoc,cam.x,cam.y,cam.z);glUniform3f(r.cameraRightLoc,right.x,right.y,right.z);glUniform3f(r.cameraUpLoc,up.x,up.y,up.z);glUniform3f(r.cameraForwardLoc,forward.x,forward.y,forward.z);glUniform1f(r.viewAspectLoc,aspect);
