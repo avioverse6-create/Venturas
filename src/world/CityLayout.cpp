@@ -8,9 +8,9 @@ void CityLayout::generateMediumDistrict(){
   elements_.push_back({CityElementType::Sidewalk,{px+5,.08f,42},{2,.16f,112},"comptwall23"});
  }
  for(int z=0;z<=nz;++z){float pz=z*b;
-  elements_.push_back({CityElementType::Road,{42,0,pz},{120,.1f,8},"des_dirt2track"});
-  elements_.push_back({CityElementType::Sidewalk,{42,.08f,pz-5},{120,.16f,2},"comptwall23"});
-  elements_.push_back({CityElementType::Sidewalk,{42,.08f,pz+5},{120,.16f,2},"comptwall23"});
+  elements_.push_back({CityElementType::Road,{42,.025f,pz},{120,.1f,8},"des_dirt2track"});
+  elements_.push_back({CityElementType::Sidewalk,{42,.105f,pz-5},{120,.16f,2},"comptwall23"});
+  elements_.push_back({CityElementType::Sidewalk,{42,.105f,pz+5},{120,.16f,2},"comptwall23"});
  }
  constexpr const char* walls[]{"brickred","venbuildwh_law2","sw_wallbrick_06"};
  for(int x=0;x<nx;++x)for(int z=0;z<nz;++z){
@@ -23,7 +23,7 @@ void CityLayout::generateMediumDistrict(){
   elements_.push_back({CityElementType::TreeTrunk,{cx+9,0.08f,cz+4},{.65f,4.8f,.65f},"sm_bark_light"});
   elements_.push_back({CityElementType::TreeCanopy,{cx+9,4.65f,cz+4},{3.6f,3.4f,3.6f},"newtreeleaves128"});
   elements_.push_back({CityElementType::PalmTrunk,{cx-9,0.08f,cz+4},{.8f,6.4f,.8f},"sm_bark_light"});
-  elements_.push_back({CityElementType::TreeCanopy,{cx-9,6.05f,cz+4},{5.4f,1.8f,5.4f},"newtreeleaves128"});
+  elements_.push_back({CityElementType::TreeCanopy,{cx-9,6.05f,cz+4},{8.0f,3.8f,8.0f},"vegaspalm01_128"});
   elements_.push_back({CityElementType::Grass,{cx-9,.02f,cz+4},{4,.04f,5},"des_dirtgrassmixc"});
   collision_.addObstacle({{cx-7,0,cz-8},{cx+7,16,cz+8}});
  }
