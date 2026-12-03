@@ -34,7 +34,7 @@ struct Renderer {
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud;
- bool joystick=false,cameraDrag=false,sprint=false; float joyX=0,joyY=0,touchX=0,touchY=0,cameraYaw=0.0f,cameraPitch=0.18f; double lastTime=0;
+ bool joystick=false,cameraDrag=false,sprint=false; int joystickPointer=-1,cameraPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f; double lastTime=0;
 };
 GLuint shader(GLenum type,const char* src){
  GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);
