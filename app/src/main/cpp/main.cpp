@@ -31,7 +31,7 @@ struct Vertex { float x,y,z,w,u,v; };
 struct Renderer {
  EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
  AAssetManager* assets=nullptr; int width=0,height=0;
- GLuint program=0,vao=0,vbo=0,worldVbo=0,skyTexture=0; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1;
+ GLuint program=0,vao=0,vbo=0,worldVbo=0,skyTexture=0,hudRadarTexture=0,hudFistTexture=0; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1;
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud;
@@ -81,6 +81,22 @@ bool loadSkyTexture(Renderer&r){
  glGenerateMipmap(GL_TEXTURE_2D);stbi_image_free(pixels);
  LOGE("Loaded CC0 sky panorama (%dx%d)",w,h);return true;
 }
+bool loadHudSprite(Renderer&r,const char*path,GLuint&texture){
+ AAsset*a=AAssetManager_open(r.assets,path,AASSET_MODE_BUFFER);
+ if(!a){LOGE("Missing GTA HUD sprite: %s",path);return false;}
+ const off_t len=AAsset_getLength(a);std::vector<unsigned char>bytes(static_cast<size_t>(len));
+ const int got=AAsset_read(a,bytes.data(),bytes.size());AAsset_close(a);
+ if(got<=0)return false;
+ int w=0,h=0,n=0;unsigned char*pixels=stbi_load_from_memory(bytes.data(),got,&w,&h,&n,4);
+ if(!pixels)return false;
+ glGenTextures(1,&texture);glBindTexture(GL_TEXTURE_2D,texture);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MIN_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_MAG_FILTER,GL_LINEAR);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_S,GL_CLAMP_TO_EDGE);
+ glTexParameteri(GL_TEXTURE_2D,GL_TEXTURE_WRAP_T,GL_CLAMP_TO_EDGE);
+ glPixelStorei(GL_UNPACK_ALIGNMENT,1);glTexImage2D(GL_TEXTURE_2D,0,GL_RGBA,w,h,0,GL_RGBA,GL_UNSIGNED_BYTE,pixels);
+ stbi_image_free(pixels);LOGE("Loaded original GTA HUD sprite %s (%dx%d)",path,w,h);return true;
+}
 bool init(Renderer&r,ANativeWindow*window){
  r.display=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(r.display==EGL_NO_DISPLAY||!eglInitialize(r.display,nullptr,nullptr))return false;
  const EGLint attrs[]={EGL_RENDERABLE_TYPE,EGL_OPENGL_ES3_BIT,EGL_SURFACE_TYPE,EGL_WINDOW_BIT,EGL_RED_SIZE,8,EGL_GREEN_SIZE,8,EGL_BLUE_SIZE,8,EGL_DEPTH_SIZE,24,EGL_NONE};
@@ -100,7 +116,7 @@ bool init(Renderer&r,ANativeWindow*window){
  glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  r.city.generateMediumDistrict();
  int loaded=0;for(size_t i=0;i<r.textures.size();++i)if(loadTexture(r,i))++loaded;
- loadSkyTexture(r);
+ loadSkyTexture(r);loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);
  LOGE("SA-MP texture count loaded: %d/13",loaded);
  return true;
 }
@@ -274,6 +290,15 @@ void render(Renderer&r){
  if(r.worldVbo){bindVertexBuffer(r,r.worldVbo);for(size_t i=0;i<r.worldCount.size();++i)if(r.worldCount[i]>0&&r.textureReady[i]){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glDrawArrays(GL_TRIANGLES,r.worldFirst[i],r.worldCount[i]);}}
  glUniform1i(r.useTexLoc,0);glUniform4f(r.colorLoc,0.15f,0.20f,0.25f,1);bindVertexBuffer(r,r.vbo);
  if(!solid.empty()){glBufferData(GL_ARRAY_BUFFER,solid.size()*sizeof(Vertex),solid.data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(solid.size()));}
+ auto drawHudSprite=[&](GLuint texture,float x0,float y0,float x1,float y1){
+  if(!texture)return;
+  const std::vector<Vertex>v{{x0,y0,0,1,0,1},{x1,y0,0,1,1,1},{x1,y1,0,1,1,0},
+                              {x0,y0,0,1,0,1},{x1,y1,0,1,1,0},{x0,y1,0,1,0,0}};
+  glUniform1i(r.screenSpaceLoc,1);glUniform1i(r.useSkyLoc,0);glUniform1i(r.useTexLoc,1);
+  glUniform4f(r.colorLoc,1,1,1,1);glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,texture);
+  glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(Vertex),v.data(),GL_DYNAMIC_DRAW);
+  glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(v.size()));glUniform1i(r.useTexLoc,0);
+ };
  // Touch HUD: health/armour bars, minimap and virtual joystick.
  glDisable(GL_DEPTH_TEST);glUniform1i(r.screenSpaceLoc,1);
  auto drawHud=[&](const std::vector<Vertex>&v,float cr,float cg,float cb,float ca){
@@ -286,7 +311,7 @@ void render(Renderer&r){
  hudv.clear();rect(hudv,-0.955f,0.84f,-0.955f+0.23f*(r.hud.health/100.0f),0.88f,{});drawHud(hudv,0.18f,0.82f,0.24f,0.96f);
  hudv.clear();rect(hudv,-0.965f,0.745f,-0.715f,0.795f,{});drawHud(hudv,0.025f,0.035f,0.045f,0.82f);
  hudv.clear();rect(hudv,-0.955f,0.758f,-0.955f+0.23f*(r.hud.armour/100.0f),0.782f,{});drawHud(hudv,0.20f,0.55f,0.95f,0.96f);
- hudv.clear();rect(hudv,0.70f,-0.91f,0.97f,-0.49f,{});drawHud(hudv,0.025f,0.04f,0.05f,0.82f);
+ hudv.clear();drawHudSprite(r.hudRadarTexture,0.70f,-0.91f,0.97f,-0.49f);
  // Simplified minimap street grid and player marker.
  hudv.clear();for(int k=0;k<5;++k){float x=0.72f+k*0.055f;rect(hudv,x,-0.89f,x+0.009f,-0.51f,{});}
  for(int k=0;k<5;++k){float y=-0.86f+k*0.085f;rect(hudv,0.71f,y,0.96f,y+0.009f,{});}
@@ -301,7 +326,7 @@ void render(Renderer&r){
 }
 void shutdown(Renderer&r){
  if(r.display!=EGL_NO_DISPLAY){eglMakeCurrent(r.display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
-  for(auto t:r.textures)if(t)glDeleteTextures(1,&t);if(r.skyTexture)glDeleteTextures(1,&r.skyTexture);if(r.worldVbo)glDeleteBuffers(1,&r.worldVbo);if(r.vbo)glDeleteBuffers(1,&r.vbo);if(r.vao)glDeleteVertexArrays(1,&r.vao);if(r.program)glDeleteProgram(r.program);
+  for(auto t:r.textures)if(t)glDeleteTextures(1,&t);if(r.skyTexture)glDeleteTextures(1,&r.skyTexture);if(r.hudRadarTexture)glDeleteTextures(1,&r.hudRadarTexture);if(r.hudFistTexture)glDeleteTextures(1,&r.hudFistTexture);if(r.worldVbo)glDeleteBuffers(1,&r.worldVbo);if(r.vbo)glDeleteBuffers(1,&r.vbo);if(r.vao)glDeleteVertexArrays(1,&r.vao);if(r.program)glDeleteProgram(r.program);
   if(r.context!=EGL_NO_CONTEXT)eglDestroyContext(r.display,r.context);if(r.surface!=EGL_NO_SURFACE)eglDestroySurface(r.display,r.surface);eglTerminate(r.display);}
  r.display=EGL_NO_DISPLAY;r.surface=EGL_NO_SURFACE;r.context=EGL_NO_CONTEXT;r.worldBuilt=false;r.worldVbo=0;
 }
