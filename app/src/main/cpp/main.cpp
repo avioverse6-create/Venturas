@@ -42,7 +42,7 @@ struct Renderer {
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud; ANativeActivity* activity=nullptr; double footstepTimer=0.0;
- bool joystick=false,cameraDrag=false,sprint=false,attack=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1,attackPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f,cameraYawTarget=0.0f,cameraPitchTarget=0.16f; double lastTime=0,previousFrameTime=0;
+ bool joystick=false,cameraDrag=false,sprint=false,attack=false; float sprintEnergy=100.0f; int joystickPointer=-1,cameraPointer=-1,attackPointer=-1; float joyX=0,joyY=0,joyOriginX=0,joyOriginY=0,cameraLastX=0,cameraLastY=0,cameraYaw=0.0f,cameraPitch=0.16f,cameraYawTarget=0.0f,cameraPitchTarget=0.16f,cjRenderYaw=0.0f; bool cjRenderYawInitialized=false; double lastTime=0,previousFrameTime=0;
 };
 GLuint shader(GLenum type,const char* src){
  GLuint s=glCreateShader(type);glShaderSource(s,1,&src,nullptr);glCompileShader(s);
@@ -428,6 +428,7 @@ void render(Renderer&r){
  JoystickInput move{r.joyX*moveC+r.joyY*moveS,-r.joyX*moveS+r.joyY*moveC,r.sprint};
  r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());
  if(r.player.animation!=r.lastCJAnimation){r.animationClock=0.0;r.lastCJAnimation=r.player.animation;}else r.animationClock+=dt;
+ if(!r.cjRenderYawInitialized){r.cjRenderYaw=r.player.yawRadians;r.cjRenderYawInitialized=true;}else{const float turn=std::remainder(r.player.yawRadians-r.cjRenderYaw,6.2831853f);r.cjRenderYaw+=turn*(1.0f-std::exp(-9.0f*dt));}
  const bool playerMoving=r.player.animation!=PlayerAnimation::IdleLook;
  if(playerMoving){r.footstepTimer+=dt;if(r.footstepTimer>=0.43){r.footstepTimer=0.0;if(r.activity&&r.activity->vm){JavaVM*vm=r.activity->vm;JNIEnv*env=nullptr;bool attached=false;jint state=vm->GetEnv(reinterpret_cast<void**>(&env),JNI_VERSION_1_6);if(state==JNI_EDETACHED&&vm->AttachCurrentThread(&env,nullptr)==JNI_OK)attached=true;if(env){jclass cls=env->GetObjectClass(r.activity->clazz);if(cls){jmethodID method=env->GetMethodID(cls,"playFootstep","(Z)V");if(method)env->CallVoidMethod(r.activity->clazz,method,JNI_FALSE);env->DeleteLocalRef(cls);}if(env->ExceptionCheck())env->ExceptionClear();}if(attached)vm->DetachCurrentThread();}}}else r.footstepTimer=0.0;
  r.hud.health=std::clamp(r.player.health,0.0f,100.0f);
@@ -468,7 +469,7 @@ void render(Renderer&r){
  if(r.cjModelLoaded){
   glUniform1i(r.modelTransformLoc,1);
   glUniform3f(r.modelPositionLoc,r.player.position.x,0.02f,r.player.position.z);
-  glUniform1f(r.modelYawLoc,r.player.yawRadians);glUniform1f(r.modelScaleLoc,r.cjModelScale);glUniform3f(r.modelOffsetLoc,r.cjOffsetX,r.cjOffsetY,r.cjOffsetZ);
+  glUniform1f(r.modelYawLoc,r.cjRenderYaw);glUniform1f(r.modelScaleLoc,r.cjModelScale);glUniform3f(r.modelOffsetLoc,r.cjOffsetX,r.cjOffsetY,r.cjOffsetZ);
   glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
   const AnimationClip* activeClip=r.cjAnimationsLoaded?chooseCJClip(r):nullptr;
   for(const auto& part : r.cjParts){
