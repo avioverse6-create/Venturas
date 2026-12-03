@@ -8,8 +8,9 @@ struct Aabb{Vec3 min,max;};
 class CollisionWorld{
 public:
  void addObstacle(Aabb box);
- bool overlaps(const Vec3& point,float radius)const;
- Vec3 moveWithCollision(Vec3 position,Vec3 delta,float radius)const;
+ bool overlaps(const Vec3& point,float radius,float height=1.75f)const;
+ bool groundHeightAt(float x,float z,float referenceY,float maxDrop,float maxRise,float radius,float& groundY)const;
+ Vec3 moveWithCollision(Vec3 position,Vec3 delta,float radius,float height=1.75f)const;
  std::size_t obstacleCount()const{return obstacles_.size();}
 private:
  static constexpr float kCellSize=32.0f;
