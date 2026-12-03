@@ -1,6 +1,8 @@
 #include "core/CollisionWorld.h"
 #include "core/PlayerController.h"
 #include "world/CityLayout.h"
+#include "assets/SampTextureCatalog.h"
+#include <string_view>
 #include <cassert>
 int main(){using namespace venturas;
  CollisionWorld c;c.addObstacle({{1,0,1},{3,5,3}});
