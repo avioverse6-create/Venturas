@@ -607,6 +607,7 @@ void render(Renderer&r){
    glUniform1i(r.useInstancingLoc,0);glUniform1i(r.useTexLoc,0);bindVertexBuffer(r,r.vbo);
   }
  }
+ glUniform1i(r.useInstancingLoc,0);
  if(r.cjModelLoaded){
   glUniform1i(r.modelTransformLoc,1);
   glUniform3f(r.modelPositionLoc,r.player.position.x,r.player.position.y+0.02f,r.player.position.z);
