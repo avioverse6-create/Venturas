@@ -18,6 +18,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: main
+          fetch-depth: 0
       - name: Set up Python
         uses: actions/setup-python@v5
         with:
@@ -26,7 +27,7 @@ jobs:
         run: python -m pip install Pillow
       - name: Download and validate mapped original SA textures
         run: python tools/download_samp_archive_textures.py
-      - name: Commit verified assets and validation report
+      - name: Commit verified assets and retry push safely
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -36,4 +37,12 @@ jobs:
             exit 1
           fi
           git commit -m "Import verified original SA texture archive PNGs"
-          git push
+          for attempt in 1 2 3 4 5; do
+            git pull --rebase origin main
+            if git push origin HEAD:main; then
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Push failed after five rebase attempts."
+          exit 1
