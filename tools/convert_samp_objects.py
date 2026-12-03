@@ -46,6 +46,8 @@ def convert(dff_path: Path, txd_path: Path, out: Path) -> int:
     xs=[p[0] for p in allpoints]; ys=[p[1] for p in allpoints]; zs=[p[2] for p in allpoints]
     bounds={"min":[min(xs),min(ys),min(zs)],"max":[max(xs),max(ys),max(zs)],"parts":written}
     (out/"object.json").write_text(json.dumps(bounds),encoding="utf-8")
+    cx=(min(xs)+max(xs))*0.5; cz=(min(zs)+max(zs))*0.5
+    (out/"transform.bin").write_bytes(struct.pack("<4f",1.0,cx,min(ys),cz))
     (out/"source.txt").write_text(f"Original GTA SA DFF: {dff_path.name}\nOriginal GTA SA TXD: {txd_path.name}\nStatic mesh parts: {written}\n",encoding="utf-8")
     print(f"Converted {dff_path.name}: {written} static parts; bounds={bounds}")
     return written
