@@ -81,7 +81,8 @@ void CityLayout::generateMediumDistrict(){
   const int kind=(x*3+z*5)%4;
   addTree(cx+9,cz+4,kind,0.82f+0.09f*((x+z)%3));
   addTree(cx-9,cz+4,(kind+1)%4,0.88f+0.07f*((x+2*z)%3));
-  if((x+z)%2==0)addTree(cx+8,cz-5,(kind+2)%4,0.68f);
+  addTree(cx+8,cz-5,(kind+2)%4,0.68f+0.06f*((x+z)%3));
+  if((x+z)%2!=0)addTree(cx-8,cz-5,(kind+3)%4,0.62f+0.05f*((2*x+z)%3));
   collision_.addObstacle({{cx-7,0,cz-8},{cx+7,16,cz+8}});
  }
  // Distant irregular mountain ranges around the playable district. Geometry is
