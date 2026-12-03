@@ -101,13 +101,14 @@ bool loadHudSprite(Renderer&r,const char*path,GLuint&texture){
  stbi_image_free(pixels);LOGE("Loaded original GTA HUD sprite %s (%dx%d)",path,w,h);return true;
 }
 bool loadCJParts(Renderer&r){
+ bool complete=true;
  for(int i=0;i<32;++i){
   char path[64];std::snprintf(path,sizeof(path),"cj/part_%d.bin",i);
-  AAsset*a=AAssetManager_open(r.assets,path,AASSET_MODE_BUFFER);if(!a)break;
+  AAsset*a=AAssetManager_open(r.assets,path,AASSET_MODE_BUFFER);if(!a){if(i==0)complete=false;break;}
   const off_t len=AAsset_getLength(a);uint32_t count=0;
-  if(len<4||AAsset_read(a,&count,4)!=4||count==0||static_cast<uint64_t>(count)*sizeof(Vertex)+4>static_cast<uint64_t>(len)){AAsset_close(a);break;}
+  if(len<4||AAsset_read(a,&count,4)!=4||count==0||static_cast<uint64_t>(count)*sizeof(Vertex)+4>static_cast<uint64_t>(len)){AAsset_close(a);complete=false;break;}
   std::vector<Vertex> vertices(count);int bytes=AAsset_read(a,vertices.data(),vertices.size()*sizeof(Vertex));AAsset_close(a);
-  if(bytes!=static_cast<int>(vertices.size()*sizeof(Vertex)))break;
+  if(bytes!=static_cast<int>(vertices.size()*sizeof(Vertex))){complete=false;break;}
   ModelPart part{};part.count=static_cast<GLsizei>(count);glGenBuffers(1,&part.vbo);glBindBuffer(GL_ARRAY_BUFFER,part.vbo);glBufferData(GL_ARRAY_BUFFER,vertices.size()*sizeof(Vertex),vertices.data(),GL_STATIC_DRAW);
   char tp[64];std::snprintf(tp,sizeof(tp),"cj/part_%d.png",i);AAsset*ta=AAssetManager_open(r.assets,tp,AASSET_MODE_BUFFER);
   if(ta){off_t tl=AAsset_getLength(ta);std::vector<unsigned char>tb(static_cast<size_t>(tl));int tg=AAsset_read(ta,tb.data(),tb.size());AAsset_close(ta);int w=0,h=0,n=0;unsigned char*p=tg>0?stbi_load_from_memory(tb.data(),tg,&w,&h,&n,4):nullptr;
@@ -115,16 +116,16 @@ bool loadCJParts(Renderer&r){
   }
   char sp[72];std::snprintf(sp,sizeof(sp),"cj/part_%d.skin.bin",i);
   AAsset*sa=AAssetManager_open(r.assets,sp,AASSET_MODE_BUFFER);
-  if(!sa){if(part.texture)glDeleteTextures(1,&part.texture);glDeleteBuffers(1,&part.vbo);LOGE("Missing CJ skin weights: %s",sp);break;}
+  if(!sa){if(part.texture)glDeleteTextures(1,&part.texture);glDeleteBuffers(1,&part.vbo);LOGE("Missing CJ skin weights: %s",sp);complete=false;break;}
   const off_t slen=AAsset_getLength(sa);uint32_t skinCount=0;
-  if(slen<4||AAsset_read(sa,&skinCount,4)!=4||skinCount!=count||static_cast<uint64_t>(slen)!=4ull+static_cast<uint64_t>(count)*20ull){AAsset_close(sa);if(part.texture)glDeleteTextures(1,&part.texture);glDeleteBuffers(1,&part.vbo);LOGE("Invalid CJ skin stream: %s",sp);break;}
+  if(slen<4||AAsset_read(sa,&skinCount,4)!=4||skinCount!=count||static_cast<uint64_t>(slen)!=4ull+static_cast<uint64_t>(count)*20ull){AAsset_close(sa);if(part.texture)glDeleteTextures(1,&part.texture);glDeleteBuffers(1,&part.vbo);LOGE("Invalid CJ skin stream: %s",sp);complete=false;break;}
   std::vector<unsigned char> skin(static_cast<size_t>(slen-4));
   const int skinBytes=AAsset_read(sa,skin.data(),skin.size());AAsset_close(sa);
-  if(skinBytes!=static_cast<int>(skin.size())){if(part.texture)glDeleteTextures(1,&part.texture);glDeleteBuffers(1,&part.vbo);break;}
+  if(skinBytes!=static_cast<int>(skin.size())){if(part.texture)glDeleteTextures(1,&part.texture);glDeleteBuffers(1,&part.vbo);complete=false;break;}
   glGenBuffers(1,&part.skinVbo);glBindBuffer(GL_ARRAY_BUFFER,part.skinVbo);glBufferData(GL_ARRAY_BUFFER,skin.size(),skin.data(),GL_STATIC_DRAW);
   r.cjParts.push_back(part);LOGE("Loaded CJ RenderWare mesh part %d (%u triangles) with four-bone skin weights",i,count/3);
  }
- r.cjSkinDataLoaded=!r.cjParts.empty();r.cjModelLoaded=r.cjSkinDataLoaded;return r.cjModelLoaded;
+ if(!complete){for(auto&p:r.cjParts){if(p.texture)glDeleteTextures(1,&p.texture);if(p.vbo)glDeleteBuffers(1,&p.vbo);if(p.skinVbo)glDeleteBuffers(1,&p.skinVbo);}r.cjParts.clear();}r.cjSkinDataLoaded=complete&&!r.cjParts.empty();r.cjModelLoaded=r.cjSkinDataLoaded;return r.cjModelLoaded;
 }
 bool init(Renderer&r,ANativeWindow*window){
  r.display=eglGetDisplay(EGL_DEFAULT_DISPLAY);if(r.display==EGL_NO_DISPLAY||!eglInitialize(r.display,nullptr,nullptr))return false;
