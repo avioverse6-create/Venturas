@@ -80,9 +80,12 @@ def main(root: Path, out: Path) -> None:
             x,y,z = p[i:i+3]
             # rwfury exposes the DFF frame rotation as a row-major 3x3.
             # Apply that basis directly to the column-vector vertex.
-            qx = x*m[0] + y*m[1] + z*m[2] + m[12]
-            qy = x*m[4] + y*m[5] + z*m[6] + m[13]
-            qz = x*m[8] + y*m[9] + z*m[10] + m[14]
+            # DFF frame matrices are stored as row-major basis rows for
+            # RenderWare's row-vector convention. Convert with the transposed
+            # basis when applying them to our column-vector vertices.
+            qx = x*m[0] + y*m[4] + z*m[8] + m[12]
+            qy = x*m[1] + y*m[5] + z*m[9] + m[13]
+            qz = x*m[2] + y*m[6] + z*m[10] + m[14]
             xyz.append((qx,qy,qz)); ys.append(qy)
         transformed.append((mesh, xyz))
     low, high = min(ys), max(ys)
