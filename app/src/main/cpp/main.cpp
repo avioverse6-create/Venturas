@@ -351,6 +351,18 @@ bool loadVcs2ompWorld(Renderer&r){
    LOGE("Loaded %u VCS2OMP collision bounds",count);
   }else LOGE("Invalid VCS2OMP collision stream");
  }else LOGE("VCS2OMP collision stream missing");
+ std::vector<unsigned char> groundData;
+ if(readAsset(r.assets,"world/ground.bin",groundData)&&groundData.size()>=4){
+  uint32_t count=0;std::memcpy(&count,groundData.data(),4);
+  if(count<=100000&&groundData.size()==4ull+static_cast<uint64_t>(count)*6ull*sizeof(float)){
+   for(uint32_t i=0;i<count;++i){
+    float box[6]{};std::memcpy(box,groundData.data()+4+static_cast<size_t>(i)*sizeof(box),sizeof(box));
+    if(std::all_of(box,box+6,[](float v){return std::isfinite(v);}))
+     r.city.addGroundSurface({{box[0],box[1],box[2]},{box[3],box[4],box[5]}});
+   }
+   LOGE("Loaded %u road/bridge support surfaces",count);
+  }else LOGE("Invalid road support stream");
+ }else LOGE("VCS2OMP road support stream missing");
  glGenBuffers(1,&r.instanceVbo);
  LOGE("Indexed VCS2OMP world: %zu model IDs, %zu placements",r.vcsModels.size(),instanceTotal);
  return true;
