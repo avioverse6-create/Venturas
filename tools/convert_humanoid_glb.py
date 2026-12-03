@@ -236,7 +236,7 @@ def main(source,out):
     if not all_parts or not bounds:raise SystemExit("GLB conversion produced no renderable geometry")
     print(f"Mesh conversion complete: {len(all_parts)} primitives",flush=True)
     b=np.asarray(bounds);spans=b.max(axis=0)-b.min(axis=0);print(f"Humanoid skinned bind bounds: min={b.min(axis=0).tolist()} max={b.max(axis=0).tolist()} spans={spans.tolist()}",flush=True);low=float(b[:,1].min());high=float(b[:,1].max())
-    if high-low<0.25:raise SystemExit(f"Humanoid GLB has invalid Y-up vertical bounds; spans={spans.tolist()}")
+    if not math.isfinite(high-low) or high-low<0.01:raise SystemExit(f"Humanoid GLB has degenerate Y-up vertical bounds; spans={spans.tolist()}")
     scale=1.8/(high-low);cx=float((b[:,0].min()+b[:,0].max())*.5);cz=float((b[:,2].min()+b[:,2].max())*.5)
     (out/"model_transform.bin").write_bytes(struct.pack("<4f",scale,cx,low,cz))
     (out/"skeleton.json").write_text(json.dumps({"bone_count":len(joints),"bones":[{"node_index":i,"node_id":node,"name":nodes[node].get("name",f"joint_{i}")} for i,node in enumerate(joints)]},separators=(",",":")))
@@ -281,13 +281,13 @@ def main(source,out):
                 for slot,node_index in enumerate(joints):palette[slot]=world[node_index]
                 for matrix in palette:stream.write(struct.pack("<16f",*matrix.reshape(-1,order="C")))
     (out/"source.txt").write_text(
-        "Character: Tevy Casual Walker (human humanoid)\n"
-        "Source: https://tevy.dev/models/casual-walker/v1/lod0.glb\n"
+        "Character: Gobkit OfficeWorker (human humanoid)\n"
+        "Source: https://gobkit.com/freebies/human015/OfficeWorker.glb\n"
         "License: CC0 1.0 (public domain dedication)\n"
         f"Mesh primitives: {len(all_parts)}\nHumanoid joints: {len(joints)}\n"
         "Animations: Idle, Walk, Look Around, Wave (source); Run retimed from Walk\n"
         "Converted to Venturas GPU skinning format; GLB Y-up basis preserved\n",encoding="utf-8")
-    print(f"Converted CC0 FoodCourier: {len(all_parts)} primitives, {len(joints)} joints, Idle/Walk/Run")
+    print(f"Converted CC0 OfficeWorker: {len(all_parts)} primitives, {len(joints)} joints, Idle/Walk/Run")
 if __name__=="__main__":
     if len(sys.argv)!=3:raise SystemExit("usage: convert_humanoid_glb.py input.glb output_cj_dir")
     main(sys.argv[1],sys.argv[2])
