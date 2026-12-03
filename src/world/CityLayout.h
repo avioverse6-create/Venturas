@@ -8,6 +8,7 @@ struct CityElement{CityElementType type;Vec3 center,size;std::string materialSlo
 class CityLayout{
 public:void generateMediumDistrict();const std::vector<CityElement>&elements()const{return elements_;}
  const CollisionWorld&collision()const{return collision_;}
+ void addCollisionObstacle(Aabb box){collision_.addObstacle(box);}
 private:std::vector<CityElement>elements_;CollisionWorld collision_;
 };
 }
