@@ -50,14 +50,17 @@ jobs:
           test "$(stat -c%s app/src/main/assets/sounds/footstep_stone_a.ogg)" -gt 1000
           test "$(stat -c%s app/src/main/assets/sounds/footstep_stone_b.ogg)" -gt 1000
           test "$(stat -c%s app/src/main/assets/sounds/ambience_birds.ogg)" -gt 1000
-      - name: Import original CJ RenderWare DFF and TXD model
+      - name: Import original GTA SA Cesar pedestrian DFF and TXD
         run: |
-          mkdir -p "$RUNNER_TEMP/cj-source" app/src/main/assets/cj
-          curl -fL --retry 4 -A "Mozilla/5.0 VenturasAssetImporter/1.0" -e "https://www.gtainside.com/" "https://files.gtainside.com/202306/1687812236_Default%20CJ.zip" -o "$RUNNER_TEMP/default-cj.zip"
-          unzip -q "$RUNNER_TEMP/default-cj.zip" -d "$RUNNER_TEMP/cj-source"
+          mkdir -p "$RUNNER_TEMP/cesar-source" app/src/main/assets/cj
+          curl -fL --retry 4 "https://raw.githubusercontent.com/Kronavarb/Backup-Skins-GTA-SA/master/cesar.dff" -o "$RUNNER_TEMP/cesar-source/cesar.dff"
+          curl -fL --retry 4 "https://raw.githubusercontent.com/Kronavarb/Backup-Skins-GTA-SA/master/cesar.txd" -o "$RUNNER_TEMP/cesar-source/cesar.txd"
+          file "$RUNNER_TEMP/cesar-source/cesar.dff" "$RUNNER_TEMP/cesar-source/cesar.txd"
+          test "$(stat -c%s "$RUNNER_TEMP/cesar-source/cesar.dff")" -gt 10000
+          test "$(stat -c%s "$RUNNER_TEMP/cesar-source/cesar.txd")" -gt 1000
           python3 -m venv "$RUNNER_TEMP/rwfury-env"
           "$RUNNER_TEMP/rwfury-env/bin/pip" install "rwfury==0.6.1"
-          "$RUNNER_TEMP/rwfury-env/bin/python" tools/convert_cj.py "$RUNNER_TEMP/cj-source" app/src/main/assets/cj
+          "$RUNNER_TEMP/rwfury-env/bin/python" tools/convert_cj.py "$RUNNER_TEMP/cesar-source" app/src/main/assets/cj
           test -s app/src/main/assets/cj/part_0.bin
           test -s app/src/main/assets/cj/source.txt
           grep -Eq "^DFF: [^/]+\\.DFF$" app/src/main/assets/cj/source.txt
@@ -113,7 +116,7 @@ jobs:
                       raise SystemExit(f"Skin weights are not normalized: {skin_path.name}")
           print(f"Validated {len(parts)} CJ mesh buffers, skin weights and {skeleton['bone_count']} HAnim bones")
           PY
-      - name: Import original GTA SA pedestrian animations
+      - name: Import original GTA SA pedestrian animations for Cesar skeleton
         run: |
           sudo apt-get update
           sudo apt-get install -y p7zip-full
@@ -155,7 +158,7 @@ jobs:
                   raise SystemExit(
                       f"{matches[0]['name']} has no animated leg tracks"
                   )
-          print("Validated idle, walk and run tracks against the imported CJ HAnim skeleton")
+          print("Validated idle, walk and run tracks against the imported Cesar HAnim skeleton")
           PY
           python3 tools/bake_animations.py app/src/main/assets/cj/skeleton.json app/src/main/assets/animations/ped.json app/src/main/assets/animations/ped.bin
           test -s app/src/main/assets/animations/ped.bin
@@ -246,10 +249,10 @@ jobs:
                   raise SystemExit("APK missing converted and baked original GTA SA pedestrian animations")
               skin_parts = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".skin.bin")]
               if len(skin_parts) != len(cj_meshes):
-                  raise SystemExit("APK missing per-vertex CJ skin weights")
+                  raise SystemExit("APK missing per-vertex Cesar skin weights")
               bind_parts = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bind.bin")]
               if len(bind_parts) != len(cj_meshes):
-                  raise SystemExit("APK missing per-mesh CJ inverse-bind matrices")
+                  raise SystemExit("APK missing per-mesh Cesar inverse-bind matrices")
               sky = [p for p in names if p.endswith("sky/realistic_day_cumulus.png")]
               if not sky:
                   raise SystemExit("APK missing CC0 sky panorama")
