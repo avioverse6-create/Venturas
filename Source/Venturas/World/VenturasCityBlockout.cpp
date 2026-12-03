@@ -118,6 +118,34 @@ void AVenturasCityBlockout::AddBuilding(FVector Center, FVector Size, int32 Faca
            FVector(230.0f, 12.0f, 150.0f), false);
     AddBox(BuildingWindows, FVector(Center.X + WindowX, FrontY, WindowZ),
            FVector(230.0f, 12.0f, 150.0f), false);
+
+    // Add stacked street-facing balconies to give the blockout facades real depth.
+    // The stone archive material is reused for concrete balcony slabs and rails.
+    const int32 FloorCount = FMath::Clamp(FMath::FloorToInt(Size.Z / 360.0f), 1, 4);
+    const float BalconyY = Center.Y - Size.Y * 0.5f - 72.0f;
+    const float BalconyWidth = FMath::Clamp(Size.X * 0.42f, 260.0f, 620.0f);
+    for (int32 Floor = 0; Floor < FloorCount; ++Floor)
+    {
+        const float Z = Center.Z - Size.Z * 0.5f + 210.0f + Floor * 310.0f;
+        AddBox(BuildingStone,
+               FVector(Center.X, BalconyY, Z),
+               FVector(BalconyWidth, 150.0f, 22.0f), false);
+        AddBox(BuildingStone,
+               FVector(Center.X, BalconyY - 70.0f, Z + 58.0f),
+               FVector(BalconyWidth, 18.0f, 12.0f), false);
+        AddBox(BuildingStone,
+               FVector(Center.X - BalconyWidth * 0.5f + 9.0f, BalconyY, Z + 38.0f),
+               FVector(18.0f, 130.0f, 76.0f), false);
+        AddBox(BuildingStone,
+               FVector(Center.X + BalconyWidth * 0.5f - 9.0f, BalconyY, Z + 38.0f),
+               FVector(18.0f, 130.0f, 76.0f), false);
+    }
+
+    // A visible entrance surround anchors each facade at street level.
+    const float DoorWidth = FMath::Clamp(Size.X * 0.16f, 110.0f, 190.0f);
+    AddBox(BuildingStone,
+           FVector(Center.X, FrontY - 2.0f, Center.Z - Size.Z * 0.5f + 105.0f),
+           FVector(DoorWidth + 34.0f, 18.0f, 220.0f), false);
 }
 
 void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
