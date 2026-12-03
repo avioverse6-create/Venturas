@@ -155,7 +155,11 @@ def main(root: Path, out: Path) -> None:
                 for slot, weight in zip(influences, weights):
                     if weight > 1e-8:
                         if slot < 0 or slot >= len(skin_plugin.used_bone_indices):
-                            raise SystemExit(f"Invalid active skin slot in mesh {mesh.name!r}")
+                            raise SystemExit(
+                                f"Invalid active skin slot {slot} (palette size "
+                                f"{len(skin_plugin.used_bone_indices)}, num_bones "
+                                f"{skin_plugin.num_bones}) in mesh {mesh.name!r}"
+                            )
                         active_bones.add(int(skin_plugin.used_bone_indices[slot]))
             for node_index in skin_plugin.used_bone_indices:
                 if node_index < 0 or node_index >= 64 or node_index >= len(skin_plugin.inverse_matrices):
