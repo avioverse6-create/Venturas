@@ -76,6 +76,8 @@ def main(root: Path, out: Path) -> None:
     for mesh, points in transformed:
         if not mesh.indices:
             continue
+        if not mesh.has_skinning:
+            raise SystemExit(f"Pedestrian mesh {mesh.name!r} has no skin weights; refusing a partly rigid CJ")
         uv = mesh.texcoords[0] if mesh.texcoords else []
         verts = bytearray()
         for idx in mesh.indices:
