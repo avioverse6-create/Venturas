@@ -111,13 +111,62 @@ void AVenturasCityBlockout::AddBuilding(FVector Center, FVector Size, int32 Faca
            Center + FVector(0.0f, 0.0f, Size.Z * 0.5f + 9.0f),
            FVector(Size.X + 28.0f, Size.Y + 28.0f, 18.0f), false);
 
-    const float WindowZ = Center.Z + Size.Z * 0.12f;
-    const float WindowX = Size.X * 0.22f;
     const float FrontY = Center.Y - Size.Y * 0.5f - 8.0f;
-    AddBox(BuildingWindows, FVector(Center.X - WindowX, FrontY, WindowZ),
-           FVector(230.0f, 12.0f, 150.0f), false);
-    AddBox(BuildingWindows, FVector(Center.X + WindowX, FrontY, WindowZ),
-           FVector(230.0f, 12.0f, 150.0f), false);
+    const float HalfWidth = Size.X * 0.5f;
+    const int32 FloorCount = FMath::Clamp(FMath::FloorToInt(Size.Z / 300.0f), 1, 5);
+    const int32 WindowColumns = Size.X > 1050.0f ? 3 : 2;
+    const float WindowWidth = FMath::Clamp(Size.X / (WindowColumns * 3.2f), 105.0f, 220.0f);
+    const float WindowHeight = FMath::Clamp(Size.Z / (FloorCount * 3.4f), 105.0f, 175.0f);
+
+    // Repeated window bays, lintels and floor bands create a readable multi-storey facade.
+    for (int32 Floor = 0; Floor < FloorCount; ++Floor)
+    {
+        const float Z = Center.Z - Size.Z * 0.5f + 155.0f +
+                        Floor * (Size.Z - 220.0f) / FMath::Max(1, FloorCount - 1);
+        for (int32 Column = 0; Column < WindowColumns; ++Column)
+        {
+            const float X = Center.X - HalfWidth * 0.58f +
+                            Column * (Size.X * 1.16f / FMath::Max(1, WindowColumns - 1));
+            AddBox(BuildingWindows, FVector(X, FrontY, Z),
+                   FVector(WindowWidth, 12.0f, WindowHeight), false);
+            AddBox(BuildingStone, FVector(X, FrontY - 7.0f, Z + WindowHeight * 0.5f + 9.0f),
+                   FVector(WindowWidth + 26.0f, 24.0f, 18.0f), false);
+            AddBox(BuildingStone, FVector(X - WindowWidth * 0.5f - 7.0f, FrontY - 7.0f, Z),
+                   FVector(14.0f, 24.0f, WindowHeight + 24.0f), false);
+            AddBox(BuildingStone, FVector(X + WindowWidth * 0.5f + 7.0f, FrontY - 7.0f, Z),
+                   FVector(14.0f, 24.0f, WindowHeight + 24.0f), false);
+        }
+        if (Floor < FloorCount - 1)
+        {
+            const float BandZ = Center.Z - Size.Z * 0.5f + 285.0f +
+                                Floor * (Size.Z - 220.0f) / FMath::Max(1, FloorCount - 1);
+            AddBox(BuildingStone, FVector(Center.X, FrontY - 12.0f, BandZ),
+                   FVector(Size.X + 28.0f, 28.0f, 22.0f), false);
+        }
+    }
+
+    // Corner pilasters and a raised parapet give the building a finished silhouette.
+    for (float Side : {-1.0f, 1.0f})
+    {
+        AddBox(BuildingStone, FVector(Center.X + Side * (HalfWidth - 28.0f), FrontY - 8.0f, Center.Z),
+               FVector(42.0f, 26.0f, Size.Z), false);
+    }
+    const float RoofZ = Center.Z + Size.Z * 0.5f + 30.0f;
+    AddBox(BuildingStone, FVector(Center.X, Center.Y - Size.Y * 0.5f, RoofZ),
+           FVector(Size.X + 40.0f, 38.0f, 60.0f), false);
+    AddBox(BuildingStone, FVector(Center.X, Center.Y + Size.Y * 0.5f, RoofZ),
+           FVector(Size.X + 40.0f, 38.0f, 60.0f), false);
+    AddBox(BuildingStone, FVector(Center.X - HalfWidth, Center.Y, RoofZ),
+           FVector(38.0f, Size.Y, 60.0f), false);
+    AddBox(BuildingStone, FVector(Center.X + HalfWidth, Center.Y, RoofZ),
+           FVector(38.0f, Size.Y, 60.0f), false);
+
+    // Ground-floor shopfront glazing and a distinct doorway.
+    const float ShopZ = Center.Z - Size.Z * 0.5f + 115.0f;
+    AddBox(BuildingWindows, FVector(Center.X - Size.X * 0.22f, FrontY - 3.0f, ShopZ),
+           FVector(Size.X * 0.28f, 14.0f, 175.0f), false);
+    AddBox(BuildingWindows, FVector(Center.X + Size.X * 0.22f, FrontY - 3.0f, ShopZ),
+           FVector(Size.X * 0.28f, 14.0f, 175.0f), false);
 
     // Add stacked street-facing balconies to give the blockout facades real depth.
     // The stone archive material is reused for concrete balcony slabs and rails.
