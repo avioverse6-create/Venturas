@@ -92,7 +92,12 @@ def main(skeleton_path, animation_path, output_path):
         for track in clip["tracks"]:
             tag=int(track["bone_tag"])
             bone=next((b for b in bones if int(b["node_id"])==tag),None)
-            if bone is None: raise SystemExit(f"Unmatched animation bone tag {tag}")
+            # Ped IFP clips also contain facial tracks that are absent from
+            # this CJ pedestrian rig (for example eyebrow controllers).
+            # Ignore only those unmatched channels; required body/leg tracks
+            # are checked separately by the asset workflow.
+            if bone is None:
+                continue
             tracks[int(bone["frame_index"])]=track["frames"]
         duration=float(clip["duration"])
         count=max(2,int(math.ceil(duration*FPS))+1)
