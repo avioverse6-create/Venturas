@@ -132,7 +132,8 @@ void bindVertexBuffer(Renderer&r,GLuint buffer){
  glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
  glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(4*sizeof(float)));
 }
-// Upload the district once in absolute world coordinates; the GPU applies the camera transform each frame.\nvoid buildWorld(Renderer&r){
+// Upload the district once in absolute world coordinates; the GPU applies the camera transform each frame.
+void buildWorld(Renderer&r){
  std::array<std::vector<Vertex>,kSampTextureCatalog.size()> batches;
  const int groundIndex=textureIndex("des_dirtgrassmixbmp");
  if(groundIndex>=0)plane(batches[static_cast<size_t>(groundIndex)],56.0f,-0.14f,42.0f,900.0f,900.0f,120,120);
