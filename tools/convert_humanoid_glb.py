@@ -142,7 +142,7 @@ def write_png(path,rgba):
     Path(path).write_bytes(b"\x89PNG\r\n\x1a\n"+chunk(b"IHDR",struct.pack(">IIBBBBB",1,1,8,6,0,0,0))+chunk(b"IDAT",zlib.compress(raw))+chunk(b"IEND",b""))
 
 def main(source,out):
-    doc,binary=read_glb(source);print(f"GLB loaded: {len(binary)} binary bytes, {len(doc["nodes"])} nodes",flush=True);out=Path(out);out.mkdir(parents=True,exist_ok=True)
+    doc,binary=read_glb(source);node_count=len(doc["nodes"]);print(f"GLB loaded: {len(binary)} binary bytes, {node_count} nodes",flush=True);out=Path(out);out.mkdir(parents=True,exist_ok=True)
     nodes=doc["nodes"];skins=doc.get("skins",[])
     skinned_nodes=[(i,n) for i,n in enumerate(nodes) if "mesh" in n and "skin" in n]
     if not skinned_nodes:raise SystemExit("Humanoid GLB has no skinned mesh nodes")
