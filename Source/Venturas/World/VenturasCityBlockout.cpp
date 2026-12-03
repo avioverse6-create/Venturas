@@ -185,7 +185,11 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
             const float TX = Tree == 0 ? 1050.0f : -1050.0f;
             const float TY = Tree == 0 ? -780.0f : 780.0f;
             AddBox(TreeTrunks, C + FVector(TX, TY, 175), FVector(95, 95, 350), true);
-            AddBox(TreeCrowns, C + FVector(TX, TY, 545), FVector(430, 430, 520), false);
+            // Cluster several alpha-cutout leaf volumes to avoid a single smooth sphere silhouette.
+            AddBox(TreeCrowns, C + FVector(TX, TY, 545), FVector(390, 390, 440), false);
+            AddBox(TreeCrowns, C + FVector(TX - 185, TY, 500), FVector(290, 300, 330), false);
+            AddBox(TreeCrowns, C + FVector(TX + 175, TY + 35, 510), FVector(300, 290, 340), false);
+            AddBox(TreeCrowns, C + FVector(TX, TY - 155, 585), FVector(300, 300, 350), false);
         }
     }
 }
