@@ -452,7 +452,7 @@ void render(Renderer&r){
  drawHud(hudv,1.0f,1.0f,1.0f,1.0f);glUniform1i(r.hudClipLoc,0);
  hudv.clear();addRing(hudv,mapCx,mapCy,mapRadiusX,mapRadius,0.91f,48);drawHud(hudv,0.08f,0.09f,0.10f,0.98f);
  // SA-MP Mobile on-foot analogue layout from TouchDefaultPhoneWidescreen.cfg.
- const float joyCx=-0.70f,joyCy=-0.554f,joyRy=0.15f,joyRx=joyRy/aspect;
+ const float joyCx=-0.71875f,joyCy=-0.50893f,joyRy=0.17857f,joyRx=joyRy/aspect;
  hudv.clear();addCircle(hudv,joyCx,joyCy,joyRx,joyRy,40);drawHud(hudv,0.035f,0.045f,0.055f,r.joystick?0.48f:0.24f);
  hudv.clear();addRing(hudv,joyCx,joyCy,joyRx,joyRy,0.84f,40);drawHud(hudv,0.62f,0.66f,0.70f,r.joystick?0.58f:0.28f);
  const float thumbX=joyCx+r.joyX*joyRx*0.60f,thumbY=joyCy-r.joyY*joyRy*0.60f;
@@ -487,14 +487,14 @@ int32_t input(android_app*app,AInputEvent*e){
  if(masked==AMOTION_EVENT_ACTION_DOWN||masked==AMOTION_EVENT_ACTION_POINTER_DOWN){
   float x=AMotionEvent_getX(e,ai),y=AMotionEvent_getY(e,ai);int id=AMotionEvent_getPointerId(e,ai);
   if(x>r->width*0.82f&&y<r->height*0.38f&&r->attackPointer<0){r->attack=true;r->attackPointer=id;}
-  else if(x<r->width*0.42f&&y>r->height*0.48f&&r->joystickPointer<0){r->joystick=true;r->joystickPointer=id;r->joyOriginX=r->width*0.15f;r->joyOriginY=r->height*0.777f;}
+  else if(x<r->width*0.42f&&y>r->height*0.48f&&r->joystickPointer<0){r->joystick=true;r->joystickPointer=id;r->joyOriginX=r->width*0.140625f;r->joyOriginY=r->height*0.754464f;}
   else if(r->cameraPointer<0){r->cameraDrag=true;r->cameraPointer=id;r->cameraLastX=x;r->cameraLastY=y;}
   if(x>r->width*0.84f&&y>r->height*0.68f)r->sprint=true;
   return 1;
  }
  if(masked==AMOTION_EVENT_ACTION_MOVE){
   int ji=findIndex(r->joystickPointer);
-  if(ji>=0){float x=AMotionEvent_getX(e,ji),y=AMotionEvent_getY(e,ji);float dx=(x-r->joyOriginX)/(r->height*0.075f),dy=(y-r->joyOriginY)/(r->height*0.075f);float m=std::max(1.0f,std::sqrt(dx*dx+dy*dy));r->joyX=std::clamp(dx/m,-1.0f,1.0f);r->joyY=std::clamp(-dy/m,-1.0f,1.0f);}
+  if(ji>=0){float x=AMotionEvent_getX(e,ji),y=AMotionEvent_getY(e,ji);float dx=(x-r->joyOriginX)/(r->height*0.089285f),dy=(y-r->joyOriginY)/(r->height*0.075f);float m=std::max(1.0f,std::sqrt(dx*dx+dy*dy));r->joyX=std::clamp(dx/m,-1.0f,1.0f);r->joyY=std::clamp(-dy/m,-1.0f,1.0f);}
   int ci=findIndex(r->cameraPointer);
   if(ci>=0){float x=AMotionEvent_getX(e,ci),y=AMotionEvent_getY(e,ci);r->cameraYaw-=(x-r->cameraLastX)*0.006f;r->cameraPitch=std::clamp(r->cameraPitch-(y-r->cameraLastY)*0.003f,-0.35f,0.75f);r->cameraLastX=x;r->cameraLastY=y;}
   return 1;
