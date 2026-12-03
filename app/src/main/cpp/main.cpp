@@ -31,7 +31,7 @@ struct Vertex { float x,y,z,w,u,v; };
 struct Renderer {
  EGLDisplay display=EGL_NO_DISPLAY; EGLSurface surface=EGL_NO_SURFACE; EGLContext context=EGL_NO_CONTEXT;
  AAssetManager* assets=nullptr; int width=0,height=0;
- GLuint program=0,vao=0,vbo=0,skyTexture=0; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1;
+ GLuint program=0,vao=0,vbo=0,worldVbo=0,skyTexture=0; std::array<GLint,kSampTextureCatalog.size()> worldFirst{}; std::array<GLsizei,kSampTextureCatalog.size()> worldCount{}; bool worldBuilt=false; GLint texLoc=-1,useTexLoc=-1,colorLoc=-1,useSkyLoc=-1,skyRightLoc=-1,skyUpLoc=-1,skyForwardLoc=-1,skyAspectLoc=-1,screenSpaceLoc=-1,cameraPosLoc=-1,cameraRightLoc=-1,cameraUpLoc=-1,cameraForwardLoc=-1,viewAspectLoc=-1;
  std::array<GLuint,kSampTextureCatalog.size()> textures{};
  std::array<bool,kSampTextureCatalog.size()> textureReady{};
  CityLayout city; PlayerController controller; PlayerState player; HudModel hud;
@@ -89,11 +89,11 @@ bool init(Renderer&r,ANativeWindow*window){
  r.surface=eglCreateWindowSurface(r.display,cfg,window,nullptr);
  if(r.context==EGL_NO_CONTEXT||r.surface==EGL_NO_SURFACE||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return false;
  eglQuerySurface(r.display,r.surface,EGL_WIDTH,&r.width);eglQuerySurface(r.display,r.surface,EGL_HEIGHT,&r.height);
- const char* vs="#version 300 es\nlayout(location=0)in vec4 p;layout(location=1)in vec2 uvIn;out vec2 uv;void main(){gl_Position=p;uv=uvIn;}";
+ const char* vs="#version 300 es\nlayout(location=0)in vec4 p;layout(location=1)in vec2 uvIn;uniform int screenSpace;uniform vec3 cameraPosition;uniform vec3 cameraRight;uniform vec3 cameraUp;uniform vec3 cameraForward;uniform float viewAspect;out vec2 uv;void main(){if(screenSpace==1){gl_Position=p;}else{vec3 d=p.xyz-cameraPosition;float z=dot(d,cameraForward);float x=dot(d,cameraRight)/(0.7002*viewAspect);float y=dot(d,cameraUp)/0.7002;float clipZ=((180.0+0.15)/(180.0-0.15))*z-(2.0*180.0*0.15/(180.0-0.15));gl_Position=vec4(x,y,clipZ,z);}uv=uvIn;}";
  const char* fs="#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform int useSky;uniform vec4 tint;uniform vec3 skyRight;uniform vec3 skyUp;uniform vec3 skyForward;uniform float skyAspect;out vec4 outColor;void main(){if(useSky==1){vec2 ndc=uv*2.0-1.0;vec3 d=normalize(skyForward+skyRight*ndc.x*0.7002*skyAspect+skyUp*ndc.y*0.7002);float lon=atan(d.x,d.z);float lat=asin(clamp(d.y,-1.0,1.0));float skyV=0.36+max(lat,0.0)*0.40743665;vec2 suv=vec2(lon/6.28318530718+0.5,skyV);outColor=texture(tex,suv);}else{outColor=useTex==1?texture(tex,uv)*tint:tint;}}";
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);r.program=glCreateProgram();glAttachShader(r.program,v);glAttachShader(r.program,f);glLinkProgram(r.program);glDeleteShader(v);glDeleteShader(f);
  GLint linked=0;glGetProgramiv(r.program,GL_LINK_STATUS,&linked);if(!linked){LOGE("program link failed");return false;}
- r.texLoc=glGetUniformLocation(r.program,"tex");r.useTexLoc=glGetUniformLocation(r.program,"useTex");r.colorLoc=glGetUniformLocation(r.program,"tint");r.useSkyLoc=glGetUniformLocation(r.program,"useSky");r.skyRightLoc=glGetUniformLocation(r.program,"skyRight");r.skyUpLoc=glGetUniformLocation(r.program,"skyUp");r.skyForwardLoc=glGetUniformLocation(r.program,"skyForward");r.skyAspectLoc=glGetUniformLocation(r.program,"skyAspect");
+ r.texLoc=glGetUniformLocation(r.program,"tex");r.useTexLoc=glGetUniformLocation(r.program,"useTex");r.colorLoc=glGetUniformLocation(r.program,"tint");r.useSkyLoc=glGetUniformLocation(r.program,"useSky");r.skyRightLoc=glGetUniformLocation(r.program,"skyRight");r.skyUpLoc=glGetUniformLocation(r.program,"skyUp");r.skyForwardLoc=glGetUniformLocation(r.program,"skyForward");r.skyAspectLoc=glGetUniformLocation(r.program,"skyAspect");r.screenSpaceLoc=glGetUniformLocation(r.program,"screenSpace");r.cameraPosLoc=glGetUniformLocation(r.program,"cameraPosition");r.cameraRightLoc=glGetUniformLocation(r.program,"cameraRight");r.cameraUpLoc=glGetUniformLocation(r.program,"cameraUp");r.cameraForwardLoc=glGetUniformLocation(r.program,"cameraForward");r.viewAspectLoc=glGetUniformLocation(r.program,"viewAspect");
  glGenVertexArrays(1,&r.vao);glBindVertexArray(r.vao);glGenBuffers(1,&r.vbo);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);
  glEnableVertexAttribArray(0);glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
  glEnableVertexAttribArray(1);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(4*sizeof(float)));
@@ -105,58 +105,56 @@ bool init(Renderer&r,ANativeWindow*window){
  return true;
 }
 int textureIndex(const std::string&slot){for(size_t i=0;i<kSampTextureCatalog.size();++i)if(kSampTextureCatalog[i].name==slot)return static_cast<int>(i);return -1;}
-struct ClipVertex { V3 p; float u,v; };
-float depthOf(V3 p,V3 cam,V3 f){return dot(sub(p,cam),f);}
-void emit(std::vector<Vertex>&out,V3 p,float u,float v,V3 cam,V3 right,V3 up,V3 forward,float aspect){
- V3 d=sub(p,cam);float z=dot(d,forward);
- const float tanHalf=0.7002f,nearZ=0.15f,farZ=180.0f;
- float x=dot(d,right)/(tanHalf*aspect),y=dot(d,up)/tanHalf;
- float clipZ=((farZ+nearZ)/(farZ-nearZ))*z-(2.0f*farZ*nearZ/(farZ-nearZ));
- out.push_back({x,y,clipZ,z,u,v});
+void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,float repeatU=1,float repeatV=1){
+ auto put=[&](V3 p,float u,float v){o.push_back({p.x,p.y,p.z,1,u,v});};
+ put(a,0,0);put(b,repeatU,0);put(c,repeatU,repeatV);
+ put(a,0,0);put(c,repeatU,repeatV);put(d,0,repeatV);
 }
-void clippedTriangle(std::vector<Vertex>&out,ClipVertex a,ClipVertex b,ClipVertex c,V3 cam,V3 rt,V3 up,V3 f,float aspect){
- std::vector<ClipVertex> poly{a,b,c};
- auto clip=[&](float plane,bool greater){
-  std::vector<ClipVertex> next;
-  for(size_t i=0;i<poly.size();++i){
-   ClipVertex cur=poly[i],prev=poly[(i+poly.size()-1)%poly.size()];
-   float dc=depthOf(cur.p,cam,f),dp=depthOf(prev.p,cam,f);
-   bool ic=greater?dc>=plane:dc<=plane,ip=greater?dp>=plane:dp<=plane;
-   if(ic!=ip){float t=(plane-dp)/(dc-dp);next.push_back({add(prev.p,mul(sub(cur.p,prev.p),t)),prev.u+(cur.u-prev.u)*t,prev.v+(cur.v-prev.v)*t});}
-   if(ic)next.push_back(cur);
-  }
-  poly.swap(next);
- };
- clip(0.15f,true);clip(180.0f,false);
- if(poly.size()<3)return;
- for(size_t i=1;i+1<poly.size();++i){
-  emit(out,poly[0].p,poly[0].u,poly[0].v,cam,rt,up,f,aspect);
-  emit(out,poly[i].p,poly[i].u,poly[i].v,cam,rt,up,f,aspect);
-  emit(out,poly[i+1].p,poly[i+1].u,poly[i+1].v,cam,rt,up,f,aspect);
- }
-}
-void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,V3 cam,V3 rt,V3 up,V3 f,float aspect,float repeatU=1,float repeatV=1){
- clippedTriangle(o,{a,0,0},{b,repeatU,0},{c,repeatU,repeatV},cam,rt,up,f,aspect);
- clippedTriangle(o,{a,0,0},{c,repeatU,repeatV},{d,0,repeatV},cam,rt,up,f,aspect);
-}
-void plane(std::vector<Vertex>&o,float x,float y,float z,float sx,float sz,V3 cam,V3 rt,V3 up,V3 f,float aspect,float repeatU=1.0f,float repeatV=1.0f){
+void plane(std::vector<Vertex>&o,float x,float y,float z,float sx,float sz,float repeatU=1.0f,float repeatV=1.0f){
  const float u=repeatU>1.0f?repeatU:std::max(1.0f,sx/4);const float v=repeatV>1.0f?repeatV:std::max(1.0f,sz/4);
- quad(o,{x-sx/2,y,z-sz/2},{x+sx/2,y,z-sz/2},{x+sx/2,y,z+sz/2},{x-sx/2,y,z+sz/2},cam,rt,up,f,aspect,u,v);
+ quad(o,{x-sx/2,y,z-sz/2},{x+sx/2,y,z-sz/2},{x+sx/2,y,z+sz/2},{x-sx/2,y,z+sz/2},u,v);
 }
-void box(std::vector<Vertex>&o,float x,float y,float z,float sx,float sy,float sz,V3 cam,V3 rt,V3 up,V3 f,float aspect){
+void box(std::vector<Vertex>&o,float x,float y,float z,float sx,float sy,float sz){
  float x0=x-sx/2,x1=x+sx/2,y0=y,y1=y+sy,z0=z-sz/2,z1=z+sz/2; float tx=std::max(1.0f,sx/4.0f),ty=std::max(1.0f,sy/4.0f),tz=std::max(1.0f,sz/4.0f);
- quad(o,{x0,y1,z1},{x1,y1,z1},{x1,y1,z0},{x0,y1,z0},cam,rt,up,f,aspect,tx,tz);
- quad(o,{x0,y0,z0},{x1,y0,z0},{x1,y1,z0},{x0,y1,z0},cam,rt,up,f,aspect,tx,ty);
- quad(o,{x1,y0,z1},{x0,y0,z1},{x0,y1,z1},{x1,y1,z1},cam,rt,up,f,aspect,tz,ty);
- quad(o,{x0,y0,z1},{x0,y0,z0},{x0,y1,z0},{x0,y1,z1},cam,rt,up,f,aspect,tz,ty);
- quad(o,{x1,y0,z0},{x1,y0,z1},{x1,y1,z1},{x1,y1,z0},cam,rt,up,f,aspect,tz,ty);
+ quad(o,{x0,y1,z1},{x1,y1,z1},{x1,y1,z0},{x0,y1,z0},tx,tz);
+ quad(o,{x0,y0,z0},{x1,y0,z0},{x1,y1,z0},{x0,y1,z0},tx,ty);
+ quad(o,{x1,y0,z1},{x0,y0,z1},{x0,y1,z1},{x1,y1,z1},tz,ty);
+ quad(o,{x0,y0,z1},{x0,y0,z0},{x0,y1,z0},{x0,y1,z1},tz,ty);
+ quad(o,{x1,y0,z0},{x1,y0,z1},{x1,y1,z1},{x1,y1,z0},tz,ty);
 }
-void treeCross(std::vector<Vertex>&o,float x,float y,float z,float width,float height,V3 cam,V3 rt,V3 up,V3 f,float aspect){
- const float h=height,w=width*0.5f;
- // Two world-space crossed alpha-textured cards; unlike a cube, the foliage
- // silhouette remains readable from every walking direction.
- quad(o,{x-w,y,z},{x+w,y,z},{x+w,y+h,z},{x-w,y+h,z},cam,rt,up,f,aspect);
- quad(o,{x,y,z-w},{x,y,z+w},{x,y+h,z+w},{x,y+h,z-w},cam,rt,up,f,aspect);
+void treeCross(std::vector<Vertex>&o,float x,float y,float z,float width,float height){
+ const float w=width*0.5f,h=height;
+ quad(o,{x-w,y,z},{x+w,y,z},{x+w,y+h,z},{x-w,y+h,z});
+ quad(o,{x,y,z-w},{x,y,z+w},{x,y+h,z+w},{x,y+h,z-w});
+}
+void bindVertexBuffer(Renderer&r,GLuint buffer){
+ glBindBuffer(GL_ARRAY_BUFFER,buffer);
+ glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
+ glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(4*sizeof(float)));
+}
+void buildWorld(Renderer&r){
+ std::array<std::vector<Vertex>,kSampTextureCatalog.size()> batches;
+ const int groundIndex=textureIndex("des_dirtgrassmixbmp");
+ if(groundIndex>=0)plane(batches[static_cast<size_t>(groundIndex)],56.0f,-0.14f,42.0f,900.0f,900.0f,120,120);
+ for(const auto&e:r.city.elements()){
+  int ti=textureIndex(e.materialSlot);if(ti<0)continue;
+  auto&out=batches[static_cast<size_t>(ti)];float x=e.center.x,y=e.center.y,z=e.center.z,sx=e.size.x,sy=e.size.y,sz=e.size.z;
+  switch(e.type){
+   case CityElementType::Road:case CityElementType::Sidewalk:case CityElementType::Grass:plane(out,x,y+0.03f,z,sx,sz);break;
+   case CityElementType::BuildingRoof:plane(out,x,y,z,sx,sz,2,2);break;
+   case CityElementType::BuildingWindows:quad(out,{x-sx/2,y-sy/2,z},{x+sx/2,y-sy/2,z},{x+sx/2,y+sy/2,z},{x-sx/2,y+sy/2,z},2,1);break;
+   case CityElementType::BuildingLot:case CityElementType::TreeTrunk:case CityElementType::PalmTrunk:box(out,x,y,z,sx,sy,sz);break;
+   case CityElementType::TreeCanopy:treeCross(out,x,y,z,sx,sy);break;
+   default:break;
+  }
+ }
+ std::vector<Vertex> combined;
+ for(size_t i=0;i<batches.size();++i){
+  r.worldFirst[i]=static_cast<GLint>(combined.size());r.worldCount[i]=static_cast<GLsizei>(batches[i].size());
+  combined.insert(combined.end(),batches[i].begin(),batches[i].end());
+ }
+ if(!combined.empty()){glGenBuffers(1,&r.worldVbo);bindVertexBuffer(r,r.worldVbo);glBufferData(GL_ARRAY_BUFFER,combined.size()*sizeof(Vertex),combined.data(),GL_STATIC_DRAW);}
+ r.worldBuilt=true;
 }
 void rect(std::vector<Vertex>&o,float x0,float y0,float x1,float y1,V3 colorDummy){
  (void)colorDummy;
@@ -177,48 +175,31 @@ void render(Renderer&r){
  V3 cam{target.x-sy*4.2f, target.y+1.45f+r.cameraPitch*3.2f,target.z-cy*4.2f};
  V3 forward=norm(sub(target,cam)),right=norm(cross(forward,{0,1,0})),up=norm(cross(right,forward));
  float aspect=static_cast<float>(r.width)/std::max(1,r.height);
- std::array<std::vector<Vertex>,kSampTextureCatalog.size()> batches;std::vector<Vertex> solid;
- // Full district ground uses the SA desert dirt blend texture beneath streets and lots.
- const int groundIndex=textureIndex("des_dirtgrassmixbmp");
- if(groundIndex>=0&&r.textureReady[static_cast<size_t>(groundIndex)])
-  plane(batches[static_cast<size_t>(groundIndex)],56.0f,-0.14f,42.0f,900.0f,900.0f,cam,right,up,forward,aspect,120,120);
- for(const auto&e:r.city.elements()){
-  int ti=textureIndex(e.materialSlot);if(ti<0||!r.textureReady[static_cast<size_t>(ti)])continue;
-  auto&out=batches[static_cast<size_t>(ti)];float x=e.center.x,y=e.center.y,z=e.center.z,sx=e.size.x,sy=e.size.y,sz=e.size.z;
-  switch(e.type){
-   case CityElementType::Road:case CityElementType::Sidewalk:case CityElementType::Grass:plane(out,x,y+0.03f,z,sx,sz,cam,right,up,forward,aspect);break;
-   case CityElementType::BuildingRoof:plane(out,x,y,z,sx,sz,cam,right,up,forward,aspect,2,2);break;
-   case CityElementType::BuildingWindows:quad(out,{x-sx/2,y-sy/2,z},{x+sx/2,y-sy/2,z},{x+sx/2,y+sy/2,z},{x-sx/2,y+sy/2,z},cam,right,up,forward,aspect,2,1);break;
-   case CityElementType::BuildingLot:case CityElementType::TreeTrunk:case CityElementType::PalmTrunk:box(out,x,y,z,sx,sy,sz,cam,right,up,forward,aspect);break;
-   case CityElementType::TreeCanopy:treeCross(out,x,y,z,sx,sy,cam,right,up,forward,aspect);break;
-   default:break;
-  }
- }
+ if(!r.worldBuilt)buildWorld(r);
  // Stylized third-person player: torso, head, legs and arms, with animation sway.
- float px=r.player.position.x,pz=r.player.position.z,walk=std::sin(static_cast<float>(r.lastTime)*9.0f)*0.12f;
- box(solid,px,0.85f,pz,0.55f,1.0f,0.34f,cam,right,up,forward,aspect);
- box(solid,px,1.95f,pz,0.42f,0.42f,0.42f,cam,right,up,forward,aspect);
- box(solid,px-0.16f,0.0f+std::max(0.0f,walk),pz,0.17f,0.75f,0.2f,cam,right,up,forward,aspect);
- box(solid,px+0.16f,0.0f+std::max(0.0f,-walk),pz,0.17f,0.75f,0.2f,cam,right,up,forward,aspect);
+ float px=r.player.position.x,pz=r.player.position.z,walk=std::sin(static_cast<float>(r.lastTime)*9.0f)*0.12f;std::vector<Vertex> solid;
+ box(solid,px,0.85f,pz,0.55f,1.0f,0.34f);
+ box(solid,px,1.95f,pz,0.42f,0.42f,0.42f);
+ box(solid,px-0.16f,0.0f+std::max(0.0f,walk),pz,0.17f,0.75f,0.2f);
+ box(solid,px+0.16f,0.0f+std::max(0.0f,-walk),pz,0.17f,0.75f,0.2f);
  glViewport(0,0,r.width,r.height);glClearColor(0.32f,0.52f,0.72f,1);glClear(GL_COLOR_BUFFER_BIT|GL_DEPTH_BUFFER_BIT);
- glUseProgram(r.program);glBindVertexArray(r.vao);glBindBuffer(GL_ARRAY_BUFFER,r.vbo);glUniform1i(r.texLoc,0);glUniform1i(r.useTexLoc,0);glUniform1i(r.useSkyLoc,0);
+ glUseProgram(r.program);glBindVertexArray(r.vao);bindVertexBuffer(r,r.vbo);glUniform1i(r.texLoc,0);glUniform1i(r.useTexLoc,0);glUniform1i(r.useSkyLoc,0);
+ glUniform3f(r.cameraPosLoc,cam.x,cam.y,cam.z);glUniform3f(r.cameraRightLoc,right.x,right.y,right.z);glUniform3f(r.cameraUpLoc,up.x,up.y,up.z);glUniform3f(r.cameraForwardLoc,forward.x,forward.y,forward.z);glUniform1f(r.viewAspectLoc,aspect);
  // Real equirectangular sky panorama; camera rotation changes view, translation does not move the sky.
  if(r.skyTexture){
   const std::vector<Vertex> sky{{-1,-1,0,1,0,0},{1,-1,0,1,1,0},{1,1,0,1,1,1},{-1,-1,0,1,0,0},{1,1,0,1,1,1},{-1,1,0,1,0,1}};
-  glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);glUniform1i(r.useSkyLoc,1);
+  glDisable(GL_DEPTH_TEST);glDepthMask(GL_FALSE);glUniform1i(r.screenSpaceLoc,1);glUniform1i(r.useSkyLoc,1);
   glUniform3f(r.skyRightLoc,right.x,right.y,right.z);glUniform3f(r.skyUpLoc,up.x,up.y,up.z);glUniform3f(r.skyForwardLoc,forward.x,forward.y,forward.z);glUniform1f(r.skyAspectLoc,aspect);
   glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.skyTexture);
   glBufferData(GL_ARRAY_BUFFER,sky.size()*sizeof(Vertex),sky.data(),GL_STATIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(sky.size()));
-  glDepthMask(GL_TRUE);glEnable(GL_DEPTH_TEST);glUniform1i(r.useSkyLoc,0);
+  glDepthMask(GL_TRUE);glEnable(GL_DEPTH_TEST);glUniform1i(r.useSkyLoc,0);glUniform1i(r.screenSpaceLoc,0);
  }
- glEnable(GL_DEPTH_TEST);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
- for(size_t i=0;i<batches.size();++i)if(!batches[i].empty()){
-  glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glBufferData(GL_ARRAY_BUFFER,batches[i].size()*sizeof(Vertex),batches[i].data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(batches[i].size()));
- }
- glUniform1i(r.useTexLoc,0);glUniform4f(r.colorLoc,0.15f,0.20f,0.25f,1);
+ glEnable(GL_DEPTH_TEST);glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);glUniform1i(r.screenSpaceLoc,0);
+ if(r.worldVbo){bindVertexBuffer(r,r.worldVbo);for(size_t i=0;i<r.worldCount.size();++i)if(r.worldCount[i]>0&&r.textureReady[i]){glActiveTexture(GL_TEXTURE0);glBindTexture(GL_TEXTURE_2D,r.textures[i]);glDrawArrays(GL_TRIANGLES,r.worldFirst[i],r.worldCount[i]);}}
+ glUniform1i(r.useTexLoc,0);glUniform4f(r.colorLoc,0.15f,0.20f,0.25f,1);bindVertexBuffer(r,r.vbo);
  if(!solid.empty()){glBufferData(GL_ARRAY_BUFFER,solid.size()*sizeof(Vertex),solid.data(),GL_DYNAMIC_DRAW);glDrawArrays(GL_TRIANGLES,0,static_cast<GLsizei>(solid.size()));}
  // Touch HUD: health/armour bars, minimap and virtual joystick.
- glDisable(GL_DEPTH_TEST);
+ glDisable(GL_DEPTH_TEST);glUniform1i(r.screenSpaceLoc,1);
  auto drawHud=[&](const std::vector<Vertex>&v,float cr,float cg,float cb,float ca){
   if(v.empty())return;glUniform4f(r.colorLoc,cr,cg,cb,ca);
   glBufferData(GL_ARRAY_BUFFER,v.size()*sizeof(Vertex),v.data(),GL_DYNAMIC_DRAW);
@@ -244,9 +225,9 @@ void render(Renderer&r){
 }
 void shutdown(Renderer&r){
  if(r.display!=EGL_NO_DISPLAY){eglMakeCurrent(r.display,EGL_NO_SURFACE,EGL_NO_SURFACE,EGL_NO_CONTEXT);
-  for(auto t:r.textures)if(t)glDeleteTextures(1,&t);if(r.skyTexture)glDeleteTextures(1,&r.skyTexture);if(r.vbo)glDeleteBuffers(1,&r.vbo);if(r.vao)glDeleteVertexArrays(1,&r.vao);if(r.program)glDeleteProgram(r.program);
+  for(auto t:r.textures)if(t)glDeleteTextures(1,&t);if(r.skyTexture)glDeleteTextures(1,&r.skyTexture);if(r.worldVbo)glDeleteBuffers(1,&r.worldVbo);if(r.vbo)glDeleteBuffers(1,&r.vbo);if(r.vao)glDeleteVertexArrays(1,&r.vao);if(r.program)glDeleteProgram(r.program);
   if(r.context!=EGL_NO_CONTEXT)eglDestroyContext(r.display,r.context);if(r.surface!=EGL_NO_SURFACE)eglDestroySurface(r.display,r.surface);eglTerminate(r.display);}
- r.display=EGL_NO_DISPLAY;r.surface=EGL_NO_SURFACE;r.context=EGL_NO_CONTEXT;
+ r.display=EGL_NO_DISPLAY;r.surface=EGL_NO_SURFACE;r.context=EGL_NO_CONTEXT;r.worldBuilt=false;r.worldVbo=0;
 }
 void command(android_app*app,int32_t cmd){auto*r=static_cast<Renderer*>(app->userData);
  if(cmd==APP_CMD_INIT_WINDOW&&app->window){if(!init(*r,app->window))LOGE("OpenGL ES initialization failed");}
