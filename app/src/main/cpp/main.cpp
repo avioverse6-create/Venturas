@@ -91,7 +91,8 @@ void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,V3 cam,V3 right,V3 up,V3 f,f
  emit(o,a,0,0,cam,right,up,f,aspect);emit(o,c,repeatU,repeatV,cam,right,up,f,aspect);emit(o,d,0,repeatV,cam,right,up,f,aspect);
 }
 void plane(std::vector<Vertex>&o,float x,float y,float z,float sx,float sz,V3 cam,V3 rt,V3 up,V3 f,float aspect,float repeatU=1.0f,float repeatV=1.0f){
- quad(o,{x-sx/2,y,z-sz/2},{x+sx/2,y,z-sz/2},{x+sx/2,y,z+sz/2},{x-sx/2,y,z+sz/2},cam,rt,up,f,aspect,repeatU*std::max(1.0f,sx/4),repeatV*std::max(1.0f,sz/4));
+ const float u=repeatU>1.0f?repeatU:std::max(1.0f,sx/4);const float v=repeatV>1.0f?repeatV:std::max(1.0f,sz/4);
+ quad(o,{x-sx/2,y,z-sz/2},{x+sx/2,y,z-sz/2},{x+sx/2,y,z+sz/2},{x-sx/2,y,z+sz/2},cam,rt,up,f,aspect,u,v);
 }
 void box(std::vector<Vertex>&o,float x,float y,float z,float sx,float sy,float sz,V3 cam,V3 rt,V3 up,V3 f,float aspect){
  float x0=x-sx/2,x1=x+sx/2,y0=y,y1=y+sy,z0=z-sz/2,z1=z+sz/2;
