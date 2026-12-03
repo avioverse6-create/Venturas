@@ -89,6 +89,20 @@ jobs:
                   raise SystemExit(f"Invalid skin-weight buffer: {skin_path.name}")
           print(f"Validated {len(parts)} CJ mesh buffers, skin weights and {skeleton['bone_count']} HAnim bones")
           PY
+      - name: Import original GTA SA pedestrian animations
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y p7zip-full
+          mkdir -p "$RUNNER_TEMP/ifp-source" app/src/main/assets/animations
+          curl -fL --retry 4 -A "Mozilla/5.0 VenturasAssetImporter/1.0" -e "https://www.gtainside.com/" "https://files.gtainside.com/201712/1514474048_anims.rar" -o "$RUNNER_TEMP/sa-anims.rar"
+          7z x "$RUNNER_TEMP/sa-anims.rar" -o"$RUNNER_TEMP/ifp-source" -y
+          IFP_FILE="$(find "$RUNNER_TEMP/ifp-source" -type f -iname 'ped.ifp' -print -quit)"
+          test -n "$IFP_FILE"
+          python3 -m venv "$RUNNER_TEMP/ifp-env"
+          "$RUNNER_TEMP/ifp-env/bin/pip" install "rwfury==0.6.1"
+          "$RUNNER_TEMP/ifp-env/bin/python" tools/convert_ifp.py "$IFP_FILE" app/src/main/assets/animations/ped.json
+          test -s app/src/main/assets/animations/ped.json
+          grep -q '"format":"VenturasIFP1"' app/src/main/assets/animations/ped.json
       - name: Install Android SDK and NDK
         shell: bash
         run: |
@@ -130,6 +144,8 @@ jobs:
                   raise SystemExit("APK missing converted original CJ RenderWare meshes")
               if "assets/cj/source.txt" not in names or "assets/cj/skeleton.json" not in names:
                   raise SystemExit("APK missing CJ model attribution or HAnim skeleton")
+              if "assets/animations/ped.json" not in names:
+                  raise SystemExit("APK missing converted original GTA SA pedestrian animations")
               skin_parts = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".skin.bin")]
               if len(skin_parts) != len(cj_meshes):
                   raise SystemExit("APK missing per-vertex CJ skin weights")
