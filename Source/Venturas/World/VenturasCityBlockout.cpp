@@ -140,6 +140,9 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
     ApplySAArchive(GrassPatches, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirtgrassmixbmp.M_SA_des_dirtgrassmixbmp"));
     ApplySAArchive(TreeTrunks, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_sm_bark_light.M_SA_sm_bark_light"));
     ApplySAArchive(TreeCrowns, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_newtreeleaves128.M_SA_newtreeleaves128"));
+    ApplySAArchive(GroundBlend, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirt2blend.M_SA_des_dirt2blend"));
+    ApplySAArchive(GroundGrassAlt, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirtgrassmixc.M_SA_des_dirtgrassmixc"));
+    ApplySAArchive(PalmTrunks, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_vegaspalm01_128.M_SA_vegaspalm01_128"));
 
     Roads->ClearInstances();
     Sidewalks->ClearInstances();
