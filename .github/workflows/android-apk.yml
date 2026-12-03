@@ -309,3 +309,5 @@ jobs:
 # Re-run DFF hierarchy convention diagnostics.
 
 # Re-run HAnim palette mapping diagnostics.
+
+# Rebuild after correcting animation matrix storage order.
