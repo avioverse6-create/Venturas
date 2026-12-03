@@ -176,11 +176,23 @@ def main(source,out):
             indices=[int(v) for v in indices]
             if not indices or len(indices)%3:raise SystemExit("Primitive has an invalid triangle index stream")
             world_positions=[]
-            for p in positions:
-                q=mesh_world@np.array([p[0],p[1],p[2],1.0])
-                world_positions.append((float(q[0]),float(q[1]),float(q[2])))
+            skinned_positions=[]
+            for vertex_index,p in enumerate(positions):
+                source_position=np.array([p[0],p[1],p[2],1.0],dtype=np.float64)
+                mesh_position=mesh_world@source_position
+                world_positions.append((float(mesh_position[0]),float(mesh_position[1]),float(mesh_position[2])))
+                accumulated=np.zeros(4,dtype=np.float64);total_weight=0.0
+                for joint_id,weight in zip(joints0[vertex_index],weights0[vertex_index]):
+                    joint_id=int(joint_id);weight=float(weight)
+                    if weight<=1e-8:continue
+                    if joint_id<0 or joint_id>=len(joints):raise SystemExit("Vertex references an invalid skin joint")
+                    accumulated+=(bind_world[joints[joint_id]]@inv_bind[joint_id]@source_position)*weight
+                    total_weight+=weight
+                if total_weight<=1e-8:accumulated=mesh_position
+                else:accumulated/=total_weight
+                skinned_positions.append((float(accumulated[0]),float(accumulated[1]),float(accumulated[2])))
             if any(i<0 or i>=len(positions) for i in indices):raise SystemExit("Primitive index out of range")
-            for i in indices:bounds.append(world_positions[i])
+            for i in indices:bounds.append(skinned_positions[i])
             vertices=bytearray();skin_blob=bytearray()
             for idx in indices:
                 x,y,z=world_positions[idx];uv=uvs[idx]
@@ -223,7 +235,7 @@ def main(source,out):
             all_parts.append((node_index,prim))
     if not all_parts or not bounds:raise SystemExit("GLB conversion produced no renderable geometry")
     print(f"Mesh conversion complete: {len(all_parts)} primitives",flush=True)
-    b=np.asarray(bounds);spans=b.max(axis=0)-b.min(axis=0);print(f"Humanoid bind bounds: min={b.min(axis=0).tolist()} max={b.max(axis=0).tolist()} spans={spans.tolist()}",flush=True);low=float(b[:,1].min());high=float(b[:,1].max())
+    b=np.asarray(bounds);spans=b.max(axis=0)-b.min(axis=0);print(f"Humanoid skinned bind bounds: min={b.min(axis=0).tolist()} max={b.max(axis=0).tolist()} spans={spans.tolist()}",flush=True);low=float(b[:,1].min());high=float(b[:,1].max())
     if high-low<0.25:raise SystemExit(f"Humanoid GLB has invalid Y-up vertical bounds; spans={spans.tolist()}")
     scale=1.8/(high-low);cx=float((b[:,0].min()+b[:,0].max())*.5);cz=float((b[:,2].min()+b[:,2].max())*.5)
     (out/"model_transform.bin").write_bytes(struct.pack("<4f",scale,cx,low,cz))
