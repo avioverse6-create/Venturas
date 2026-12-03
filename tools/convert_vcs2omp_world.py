@@ -137,6 +137,32 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
             model_bounds[mid]=tuple(min(p[i] for p in model_points) for i in range(3))+tuple(max(p[i] for p in model_points) for i in range(3))
         total_parts+=part; converted+=1
 
+    # Remove foliage and street furniture placed inside the usable road lanes.
+    road_tags=("road","bridge","street","sidewalk","pavement","kerb","asphalt","dockroads")
+    prop_tags=("bush","tree","palm","streetlamp","lamppost","lampost","lamp","bollard","shrub")
+    road_regions=[]
+    for mid,rows in grouped.items():
+        stem=Path(registrations[mid]["dff"]).stem.lower()
+        if mid not in model_bounds or not any(tag in stem for tag in road_tags): continue
+        bounds=model_bounds[mid]; lo,hi=bounds[:3],bounds[3:]
+        for row in rows:
+            pos=runtime_basis(float(row["x"]),float(row["y"]),float(row["z"]))
+            rot=convert_rotation_to_runtime(rotation_matrix(float(row["rot_x"]),float(row["rot_y"]),float(row["rot_z"])))
+            road_regions.append((lo,hi,pos,rot))
+    def placed_inside_road(row):
+        px,py,pz=runtime_basis(float(row["x"]),float(row["y"]),float(row["z"]))
+        for lo,hi,pos,rot in road_regions:
+            delta=(px-pos[0],py-pos[1],pz-pos[2])
+            local=[sum(rot[i][j]*delta[i] for i in range(3)) for j in range(3)]
+            margin_x=min(1.0,(hi[0]-lo[0])*0.15); margin_z=min(1.0,(hi[2]-lo[2])*0.15)
+            if lo[0]+margin_x<=local[0]<=hi[0]-margin_x and lo[2]+margin_z<=local[2]<=hi[2]-margin_z and -3.0<=local[1]<=4.0:
+                return True
+        return False
+    for mid,rows in list(grouped.items()):
+        stem=Path(registrations[mid]["dff"]).stem.lower()
+        if any(tag in stem for tag in prop_tags):
+            grouped[mid]=[row for row in rows if not placed_inside_road(row)]
+
     # Each placement is a 3x4 affine matrix in the runtime coordinate basis.
     for mid,rows in sorted(grouped.items()):
         with (instance_root/f"{mid}.bin").open("wb") as f:
