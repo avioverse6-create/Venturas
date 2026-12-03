@@ -3,7 +3,7 @@
 #include <string>
 #include <vector>
 namespace venturas {
-enum class CityElementType{Road,Sidewalk,BuildingLot,Tree,StreetLight,Grass};
+enum class CityElementType{Road,Sidewalk,BuildingLot,BuildingRoof,BuildingWindows,TreeTrunk,TreeCanopy,PalmTrunk,StreetLight,Grass};
 struct CityElement{CityElementType type;Vec3 center,size;std::string materialSlot;};
 class CityLayout{
 public:void generateMediumDistrict();const std::vector<CityElement>&elements()const{return elements_;}
