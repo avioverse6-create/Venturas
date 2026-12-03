@@ -46,7 +46,6 @@ AVenturasCityBlockout::AVenturasCityBlockout()
     TreeCrowns->SetCollisionEnabled(ECollisionEnabled::NoCollision);
     GrassPatches->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 
-    // All assigned materials are generated from individually verified SA archive PNGs.
     auto ApplySAArchive = [](UHierarchicalInstancedStaticMeshComponent* Component,
                              const TCHAR* MaterialPath) {
         if (!Component) return;
@@ -61,6 +60,8 @@ AVenturasCityBlockout::AVenturasCityBlockout()
     ApplySAArchive(BuildingRoofs, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_genroof02_128.M_SA_genroof02_128"));
     ApplySAArchive(BuildingWindows, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_badhousewallb01_256.M_SA_badhousewallb01_256"));
     ApplySAArchive(GrassPatches, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirtgrassmixbmp.M_SA_des_dirtgrassmixbmp"));
+    ApplySAArchive(TreeTrunks, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_sm_bark_light.M_SA_sm_bark_light"));
+    ApplySAArchive(TreeCrowns, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_newtreeleaves128.M_SA_newtreeleaves128"));
 
     // Warm low-angle sun, subdued sky fill and amber horizon haze: evening scene preset.
     EveningSun = CreateDefaultSubobject<UDirectionalLightComponent>(TEXT("EveningSun"));
@@ -97,13 +98,10 @@ void AVenturasCityBlockout::AddBuilding(FVector Center, FVector Size, int32 Faca
     UHierarchicalInstancedStaticMeshComponent* Facade =
         FacadeStyle == 1 ? BuildingStone : (FacadeStyle == 2 ? BuildingStucco : Buildings);
     AddBox(Facade, Center, Size, true);
-
-    // Flat roof cap receives its own roof-tile material.
     AddBox(BuildingRoofs,
            Center + FVector(0.0f, 0.0f, Size.Z * 0.5f + 9.0f),
            FVector(Size.X + 28.0f, Size.Y + 28.0f, 18.0f), false);
 
-    // Two small street-facing window panels use the extracted house-window atlas.
     const float WindowZ = Center.Z + Size.Z * 0.12f;
     const float WindowX = Size.X * 0.22f;
     const float FrontY = Center.Y - Size.Y * 0.5f - 8.0f;
@@ -117,7 +115,6 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
 {
     Super::OnConstruction(Transform);
 
-    // Re-apply generated archive materials during editor construction refreshes.
     auto ApplySAArchive = [](UHierarchicalInstancedStaticMeshComponent* Component,
                              const TCHAR* MaterialPath) {
         if (!Component) return;
@@ -132,6 +129,8 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
     ApplySAArchive(BuildingRoofs, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_genroof02_128.M_SA_genroof02_128"));
     ApplySAArchive(BuildingWindows, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_badhousewallb01_256.M_SA_badhousewallb01_256"));
     ApplySAArchive(GrassPatches, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_des_dirtgrassmixbmp.M_SA_des_dirtgrassmixbmp"));
+    ApplySAArchive(TreeTrunks, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_sm_bark_light.M_SA_sm_bark_light"));
+    ApplySAArchive(TreeCrowns, TEXT("/Game/Venturas/Materials/SAArchive/M_SA_newtreeleaves128.M_SA_newtreeleaves128"));
 
     Roads->ClearInstances();
     Sidewalks->ClearInstances();
@@ -144,7 +143,6 @@ void AVenturasCityBlockout::OnConstruction(const FTransform& Transform)
     TreeCrowns->ClearInstances();
     GrassPatches->ClearInstances();
 
-    // Unreal uses X/Y for the ground plane and Z for height.
     constexpr float Block = 2800.0f;
     constexpr int NX = 4, NY = 3;
     const float DistrictWidth = NX * Block;
