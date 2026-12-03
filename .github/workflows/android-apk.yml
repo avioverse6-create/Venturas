@@ -148,6 +148,8 @@ jobs:
                   )
           print("Validated idle, walk and run tracks against the imported CJ HAnim skeleton")
           PY
+          python3 tools/bake_animations.py app/src/main/assets/cj/skeleton.json app/src/main/assets/animations/ped.json app/src/main/assets/animations/ped.bin
+          test -s app/src/main/assets/animations/ped.bin
       - name: Install Android SDK and NDK
         shell: bash
         run: |
@@ -189,8 +191,8 @@ jobs:
                   raise SystemExit("APK missing converted original CJ RenderWare meshes")
               if "assets/cj/source.txt" not in names or "assets/cj/skeleton.json" not in names:
                   raise SystemExit("APK missing CJ model attribution or HAnim skeleton")
-              if "assets/animations/ped.json" not in names:
-                  raise SystemExit("APK missing converted original GTA SA pedestrian animations")
+              if "assets/animations/ped.json" not in names or "assets/animations/ped.bin" not in names:
+                  raise SystemExit("APK missing converted and baked original GTA SA pedestrian animations")
               skin_parts = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".skin.bin")]
               if len(skin_parts) != len(cj_meshes):
                   raise SystemExit("APK missing per-vertex CJ skin weights")
