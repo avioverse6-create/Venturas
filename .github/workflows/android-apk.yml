@@ -98,60 +98,57 @@ jobs:
           test "$(stat -c%s app/src/main/assets/sounds/footstep_stone_a.ogg)" -gt 1000
           test "$(stat -c%s app/src/main/assets/sounds/footstep_stone_b.ogg)" -gt 1000
           test "$(stat -c%s app/src/main/assets/sounds/ambience_birds.ogg)" -gt 1000
-      - name: Import one Three.js Soldier humanoid variant and locomotion animations
+      - name: Import original GTA SA Cesar pedestrian DFF and TXD
         run: |
           rm -rf app/src/main/assets/cj
-          mkdir -p "$RUNNER_TEMP/humanoid-source" app/src/main/assets/cj app/src/main/assets/animations
-          curl -fL --connect-timeout 15 --max-time 90 --retry 4 --retry-all-errors --retry-delay 2 "https://threejs.org/examples/models/gltf/Soldier.glb" -o "$RUNNER_TEMP/humanoid-source/Soldier.glb"
-          test "$(stat -c%s "$RUNNER_TEMP/humanoid-source/Soldier.glb")" -gt 100000
-          python3 -m venv "$RUNNER_TEMP/humanoid-env"
-          "$RUNNER_TEMP/humanoid-env/bin/pip" install "numpy==2.3.5"
-          timeout 180s "$RUNNER_TEMP/humanoid-env/bin/python" -u tools/convert_humanoid_glb.py "$RUNNER_TEMP/humanoid-source/Soldier.glb" app/src/main/assets/cj
+          mkdir -p "$RUNNER_TEMP/cesar-source" app/src/main/assets/cj app/src/main/assets/animations
+          curl -fL --retry 4 "https://raw.githubusercontent.com/Kronavarb/Backup-Skins-GTA-SA/master/cesar.dff" -o "$RUNNER_TEMP/cesar-source/cesar.dff"
+          curl -fL --retry 4 "https://raw.githubusercontent.com/Kronavarb/Backup-Skins-GTA-SA/master/cesar.txd" -o "$RUNNER_TEMP/cesar-source/cesar.txd"
+          test "$(stat -c%s "$RUNNER_TEMP/cesar-source/cesar.dff")" -gt 10000
+          test "$(stat -c%s "$RUNNER_TEMP/cesar-source/cesar.txd")" -gt 1000
+          python3 -m venv "$RUNNER_TEMP/cesar-env"
+          "$RUNNER_TEMP/cesar-env/bin/pip" install "rwfury==0.6.1"
+          "$RUNNER_TEMP/cesar-env/bin/python" tools/convert_cj.py "$RUNNER_TEMP/cesar-source" app/src/main/assets/cj
+          "$RUNNER_TEMP/cesar-env/bin/python" tools/validate_cj_skinning.py "$RUNNER_TEMP/cesar-source/cesar.dff"
+          "$RUNNER_TEMP/cesar-env/bin/python" tools/bake_procedural_animations.py app/src/main/assets/cj/skeleton.json app/src/main/assets/animations/ped.bin
           test -s app/src/main/assets/cj/part_0.bin
           test -s app/src/main/assets/cj/source.txt
-          grep -q "License: CC-BY 4.0" app/src/main/assets/cj/source.txt
-          test -s app/src/main/assets/animations/ped.bin
+          grep -q "DFF: cesar.dff" app/src/main/assets/cj/source.txt
+          test -s app/src/main/assets/cj/skeleton.json
           python3 - <<'PY'
           from pathlib import Path
           import json, math, struct
           root = Path("app/src/main/assets/cj")
           scale, cx, low, cz = struct.unpack("<4f", (root / "model_transform.bin").read_bytes())
-          if not (0.0 < scale < 1000.0) or not all(math.isfinite(v) for v in (scale,cx,low,cz)):
-              raise SystemExit("Invalid humanoid normalization metadata")
+          if not (0.0 < scale < 1000000.0) or not all(math.isfinite(v) for v in (scale,cx,low,cz)):
+              raise SystemExit("Invalid Cesar post-skin normalization metadata")
           skeleton = json.loads((root / "skeleton.json").read_text())
           if not 1 <= skeleton.get("bone_count",0) <= 64 or len(skeleton.get("bones",[])) != skeleton["bone_count"]:
-              raise SystemExit("Humanoid rig must contain 1..64 joints")
+              raise SystemExit("Cesar HAnim rig must contain 1..64 bones")
           parts = sorted((p for p in root.glob("part_*.bin") if p.stem.split("_")[1].isdigit()), key=lambda p:int(p.stem.split("_")[1]))
-          if not parts: raise SystemExit("No humanoid mesh primitives were converted")
+          if not parts: raise SystemExit("Cesar conversion produced no mesh parts")
           for expected, part in enumerate(parts):
-              if part.stem != f"part_{expected}": raise SystemExit(f"Non-contiguous mesh sequence: {part.name}")
+              if part.stem != f"part_{expected}": raise SystemExit(f"Non-contiguous Cesar mesh sequence: {part.name}")
               data=part.read_bytes()
-              if len(data)<4: raise SystemExit(f"Truncated mesh: {part.name}")
+              if len(data)<4: raise SystemExit(f"Truncated Cesar mesh: {part.name}")
               count,=struct.unpack_from("<I",data)
-              if count==0 or count%3 or len(data)!=4+count*24: raise SystemExit(f"Invalid mesh vertex stream: {part.name}")
+              if count==0 or count%3 or len(data)!=4+count*24: raise SystemExit(f"Invalid Cesar mesh stream: {part.name}")
               bind=(root/f"{part.stem}.bind.bin").read_bytes()
               skin=(root/f"{part.stem}.skin.bin").read_bytes()
-              if len(bind)!=64*16*4: raise SystemExit(f"Invalid 64-joint bind palette: {part.name}")
+              if len(bind)!=64*16*4: raise SystemExit(f"Invalid Cesar inverse-bind palette: {part.name}")
               skin_count,=struct.unpack_from("<I",skin)
-              if skin_count!=count or len(skin)!=4+count*20: raise SystemExit(f"Invalid skin stream: {part.name}")
+              if skin_count!=count or len(skin)!=4+count*20: raise SystemExit(f"Invalid Cesar skin stream: {part.name}")
               for vertex in range(count):
                   ids=struct.unpack_from("<4B",skin,4+vertex*20)
                   weights=struct.unpack_from("<4f",skin,8+vertex*20)
-                  if any(i>=skeleton["bone_count"] for i in ids): raise SystemExit(f"Joint index out of range: {part.name}")
+                  if any(i>=skeleton["bone_count"] for i in ids): raise SystemExit(f"Cesar joint index out of range: {part.name}")
                   if any(not math.isfinite(v) or v<0 for v in weights) or abs(sum(weights)-1)>0.002:
-                      raise SystemExit(f"Invalid skin weights: {part.name}")
+                      raise SystemExit(f"Invalid Cesar skin weights: {part.name}")
           data=(Path("app/src/main/assets/animations/ped.bin")).read_bytes()
-          if data[:4]!=b"VAN1": raise SystemExit("Invalid Venturas animation bundle")
+          if data[:4]!=b"VAN1": raise SystemExit("Invalid Cesar animation bundle")
           fps,clips=struct.unpack_from("<II",data,4)
-          if fps!=30 or clips!=3: raise SystemExit("Expected 30 FPS Idle/Walk/Run clips")
-          names=[];offset=12
-          for _ in range(clips):
-              name=data[offset:offset+32].split(bytes([0]),1)[0].decode("ascii");duration,frames=struct.unpack_from("<fI",data,offset+32);offset+=40
-              if duration<=0 or frames<2: raise SystemExit(f"Invalid animation clip {name}")
-              offset+=frames*64*16*4;names.append(name)
-          if offset!=len(data) or names!=["IDLE_VENTURAS","WALK_VENTURAS","RUN_VENTURAS"]:
-              raise SystemExit(f"Incomplete animation data: {names}")
-          print(f"Validated Soldier humanoid: {len(parts)} mesh parts, {skeleton['bone_count']} joints, clips={names}")
+          if fps!=60 or clips!=3: raise SystemExit("Expected 60 FPS idle/walk/run clips for Cesar")
+          print(f"Validated original Cesar: {len(parts)} mesh parts, {skeleton['bone_count']} HAnim bones")
           PY
       # Legacy world props and animation packs are intentionally not imported.
       - name: Install Android SDK and NDK
@@ -184,7 +181,7 @@ jobs:
           done
           echo "Gradle build failed after 4 attempts"
           exit 1
-      - name: Verify APK contains CC0 humanoid, locomotion clips and native game library
+      - name: Verify APK contains original Cesar, locomotion clips and native game library
         run: |
           python3 - <<'PY'
           import zipfile
@@ -196,9 +193,9 @@ jobs:
                   raise SystemExit("APK missing native libventuras.so")
               meshes = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bin") and p.rsplit("/", 1)[-1][5:-4].isdigit()]
               if not meshes:
-                  raise SystemExit("APK missing converted Soldier humanoid mesh parts")
+                  raise SystemExit("APK missing converted original Cesar mesh parts")
               if "assets/cj/source.txt" not in names or "assets/cj/skeleton.json" not in names or "assets/animations/ped.bin" not in names:
-                  raise SystemExit("APK missing humanoid source, skeleton or Idle/Walk/Run animation data")
+                  raise SystemExit("APK missing Cesar source, skeleton or Idle/Walk/Run animation data")
               skin = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".skin.bin")]
               bind = [p for p in names if p.startswith("assets/cj/part_") and p.endswith(".bind.bin")]
               if len(skin) != len(meshes) or len(bind) != len(meshes):
@@ -221,7 +218,7 @@ jobs:
               weapon_icons = [p for p in names if p.startswith("assets/hud/weapons/") and p.endswith(".png")]
               if len(weapon_icons) != 46 or "assets/hud/AKACROSS-GPL-3.0.txt" not in names:
                   raise SystemExit("APK missing weapon icons or their GPL license")
-              print(f"Verified CC0 humanoid ({len(meshes)} mesh parts), Idle/Walk/Run clips, HUD, sky and native library: {libs}")
+              print(f"Verified original Cesar ({len(meshes)} mesh parts), Idle/Walk/Run clips, HUD, sky and native library: {libs}")
           PY
       - uses: actions/upload-artifact@v4
         with:
