@@ -11,7 +11,6 @@ struct HudModel {
  float sprint{100.0f};
  float breath{100.0f};
  float vehicleHealth{1000.0f};
- int wantedLevel{0};
  bool inVehicle{false};
  std::string district{"VENTURAS"};
  bool minimapVisible{true};
