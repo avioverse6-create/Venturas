@@ -7,6 +7,9 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Configure Git for SHA-256 repository
+        run: git config --global init.defaultObjectFormat sha256
+      - uses: actions/checkout@v4
       - name: Inventory VCS2OMP object placements (metadata only)
         run: |
           curl -fL --retry 3 "https://raw.githubusercontent.com/spicybung/VCS2OMP/omp/filterscripts/VCS2OMP.pwn" -o "$RUNNER_TEMP/VCS2OMP.pwn"
@@ -21,9 +24,6 @@ jobs:
           models = {row["model_id"] for row in rows}
           print(f"Validated {len(rows)} object placements across {len(models)} model IDs")
           PY
-      - name: Configure Git for SHA-256 repository
-        run: git config --global init.defaultObjectFormat sha256
-      - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
