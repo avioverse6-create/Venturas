@@ -80,9 +80,11 @@ def main():
     ap.add_argument("pawn_file",type=Path)
     ap.add_argument("--output",type=Path,default=Path("vcs2omp-placements.csv"))
     ap.add_argument("--models-output",type=Path,default=Path("vcs2omp-models.csv"))
+    ap.add_argument("--fallbacks-output",type=Path,default=Path("vcs2omp-fallbacks.csv"))
     ap.add_argument("--summary",type=Path,default=None)
     args=ap.parse_args()
-    source=strip_comments(args.pawn_file.read_text(encoding="utf-8",errors="replace"))
+    raw_source=args.pawn_file.read_text(encoding="utf-8",errors="replace")
+    source=strip_comments(raw_source)
     models={}; bad_models=0
     for name,body in iter_calls(source,("AddSimpleModel","AddSimpleModelTimed")):
         p=split_args(body)
@@ -113,8 +115,18 @@ def main():
         for mid,item in sorted(models.items()): w.writerow((mid,item["dff"],item["txd"],int(item["timed"])))
     used={row[0] for row in rows}
     missing=sorted(used-set(models))
+    fallback_names={}
+    for line in raw_source.splitlines():
+        match=re.search(r"VCSCreateDynamicObject\s*\(\s*(-?\d+)\s*,[^;]*;\s*//\s*([A-Za-z0-9_.-]+)",line)
+        if match:
+            mid=int(match.group(1))
+            if mid in missing: fallback_names.setdefault(mid,match.group(2).split(".")[0])
+    with args.fallbacks_output.open("w",newline="",encoding="utf-8") as f:
+        w=csv.writer(f); w.writerow(("model_id","dff_stem"))
+        for mid,stem in sorted(fallback_names.items()): w.writerow((mid,stem))
     summary={"placements":len(rows),"registered_models":len(models),"used_model_ids":len(used),
-             "used_without_registration":missing,"rejected_placements":rejected,"rejected_model_registrations":bad_models}
+             "used_without_registration":missing,"fallback_names":fallback_names,
+             "rejected_placements":rejected,"rejected_model_registrations":bad_models}
     if args.summary:
         args.summary.parent.mkdir(parents=True,exist_ok=True)
         args.summary.write_text(json.dumps(summary,indent=2)+"\n",encoding="utf-8")
