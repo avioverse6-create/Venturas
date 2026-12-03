@@ -157,6 +157,8 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
     for mid,rows in sorted(grouped.items()):
         bounds=model_bounds[mid]
         min_corner,max_corner=bounds[:3],bounds[3:]
+        model_stem=Path(registrations[mid]["dff"]).stem.lower()
+        is_road_surface=any(tag in model_stem for tag in road_tags)
         if any(max_corner[i]-min_corner[i]<0.05 for i in range(3)) or max(max_corner[i]-min_corner[i] for i in range(3))>120.0:
             continue
         corners=[(x,y,z) for x in (min_corner[0],max_corner[0])
@@ -169,9 +171,13 @@ def main(source: Path, placements_csv: Path, models_csv: Path, fallbacks_csv: Pa
             lo=[min(p[i] for p in world_points) for i in range(3)]
             hi=[max(p[i] for p in world_points) for i in range(3)]
             record=(lo[0]-0.12,lo[1],lo[2]-0.12,hi[0]+0.12,hi[1],hi[2]+0.12)
-            collision_records.append(record)
-            if any(tag in Path(registrations[mid]["dff"]).stem.lower() for tag in road_tags):
+            # Road/bridge meshes are walkable support, not solid vertical
+            # obstacles. Treating their full AABB as a wall blocks the player
+            # on the very surface they are supposed to walk across.
+            if is_road_surface:
                 ground_records.append(record)
+            else:
+                collision_records.append(record)
     with (root/"collisions.bin").open("wb") as f:
         f.write(struct.pack("<I",len(collision_records)))
         for record in collision_records: f.write(struct.pack("<6f",*record))
