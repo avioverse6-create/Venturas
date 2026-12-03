@@ -184,8 +184,8 @@ void mountainRange(std::vector<Vertex>&o,float cx,float cz,float length,float pe
  auto point=[&](int ix,int iz){
   const float u=static_cast<float>(ix)/nx,v=static_cast<float>(iz)/nz;
   const float along=(u-.5f)*length,across=(v-.5f)*depth;
-  const float side=std::fabs(across)/(depth*.5f);
-  const float envelope=std::pow(std::max(0.0f,1.0f-side),1.45f);
+  const float edge=std::max(std::fabs(along)/(length*.5f),std::fabs(across)/(depth*.5f));
+  const float envelope=std::pow(std::max(0.0f,1.0f-edge),1.45f);
   // Several independent summits and saddles, not one smooth circular mound.
   float peaks=0.0f;
   for(int p=0;p<5;++p){
@@ -200,7 +200,7 @@ void mountainRange(std::vector<Vertex>&o,float cx,float cz,float length,float pe
                      std::sin(u*173.0f-v*83.0f+seed*3)*1.0f+
                      std::cos(u*39.0f+v*119.0f+seed*7)*1.4f);
   const float terraces=std::sin(u*17.0f+seed)*1.8f+std::cos(v*13.0f+seed)*1.1f;
-  const float y=-.24f+std::max(0.0f,envelope*(ridge+crags+terraces));
+  const float y=-.12f+std::max(0.0f,envelope*(ridge+crags+terraces));
   return V3{cx+along,y,cz+across};
  };
  for(int z=0;z<nz;++z)for(int x=0;x<nx;++x){
@@ -208,6 +208,14 @@ void mountainRange(std::vector<Vertex>&o,float cx,float cz,float length,float pe
   auto put=[&](V3 p){o.push_back({p.x,p.y,p.z,1,p.x/19.0f,p.z/19.0f});};
   put(a);put(b);put(c);put(a);put(c);put(d);
  }
+ // Close every cut edge with a deep skirt so the range is embedded in the terrain.
+ auto skirt=[&](V3 a,V3 b){
+  V3 lowA{a.x,-9.0f,a.z},lowB{b.x,-9.0f,b.z};
+  auto put=[&](V3 p){o.push_back({p.x,p.y,p.z,1,p.x/19.0f,p.z/19.0f});};
+  put(a);put(b);put(lowB);put(a);put(lowB);put(lowA);
+ };
+ for(int x=0;x<nx;++x){skirt(point(x,0),point(x+1,0));skirt(point(x+1,nz),point(x,nz));}
+ for(int z=0;z<nz;++z){skirt(point(0,z+1),point(0,z));skirt(point(nx,z),point(nx,z+1));}
 }
 
 void bindVertexBuffer(Renderer&r,GLuint buffer){
