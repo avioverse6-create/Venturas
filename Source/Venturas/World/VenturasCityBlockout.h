@@ -20,11 +20,27 @@ private:
     UPROPERTY()
     class UHierarchicalInstancedStaticMeshComponent* Buildings;
     UPROPERTY()
+    class UHierarchicalInstancedStaticMeshComponent* BuildingStone;
+    UPROPERTY()
+    class UHierarchicalInstancedStaticMeshComponent* BuildingStucco;
+    UPROPERTY()
+    class UHierarchicalInstancedStaticMeshComponent* BuildingRoofs;
+    UPROPERTY()
+    class UHierarchicalInstancedStaticMeshComponent* BuildingWindows;
+    UPROPERTY()
     class UHierarchicalInstancedStaticMeshComponent* TreeTrunks;
     UPROPERTY()
     class UHierarchicalInstancedStaticMeshComponent* TreeCrowns;
     UPROPERTY()
     class UHierarchicalInstancedStaticMeshComponent* GrassPatches;
+    UPROPERTY()
+    class class UDirectionalLightComponent* EveningSun;
+    UPROPERTY()
+    class class USkyLightComponent* EveningSky;
+    UPROPERTY()
+    class class UExponentialHeightFogComponent* EveningFog;
+
     void AddBox(class UHierarchicalInstancedStaticMeshComponent* Component,
                 FVector Center, FVector Size, bool bCollision);
+    void AddBuilding(FVector Center, FVector Size, int32 FacadeStyle);
 };
