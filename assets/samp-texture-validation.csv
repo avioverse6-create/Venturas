@@ -5,3 +5,7 @@ des_dirtgrassmixbmp,des_s.txd,128,128,RGB,34472,03bf29de9b285d9d9c286366035b4469
 des_dirtgrassmixc,LODcunty.txd,64,64,RGB,7203,f8d5bfa4c04c43a06af5cd9e44bdef4b364c32a472da59685778654f46d931c8,https://files.prineside.com/gtasa_samp_game_texture/png/lodcunty.des_dirtgrassmixc.png
 brickred,bdupshouse_lae.txd,128,128,RGB,23596,f5cd3d86ffdcd914d01b2058898cd42c1abfdb45cf8f29fa7d878e0fb98da77e,https://files.prineside.com/gtasa_samp_game_texture/png/bdupshouse_lae.brickred.png
 comptwall23,bdupshouse_lae.txd,256,256,RGB,77085,0a9c72382091376ccf109816ff8fab5f29140a6a718a64d59a18a2178eccded3,https://files.prineside.com/gtasa_samp_game_texture/png/bdupshouse_lae.comptwall23.png
+badhousewallb01_256,vgesvhouse01.txd,256,128,RGB,24088,3a360a59ffe3978b5f06ab74becd8e9715686a5313dc7aecd112150d565a60fd,https://files.prineside.com/gtasa_samp_game_texture/png/vgesvhouse01.badhousewallb01_256.png
+genroof02_128,vgesvhouse01.txd,64,64,P,2527,a0977d351cf1456c0ae89d09376ffea708115bc5c5fb21c38b836dae6e779f27,https://files.prineside.com/gtasa_samp_game_texture/png/vgesvhouse01.genroof02_128.png
+sw_wallbrick_06,vgesvhouse01.txd,256,256,RGB,94804,fb8c9418a59dc277aa25f7b94b36eb67efa0b46d42267515d490f8d47dfa12b5,https://files.prineside.com/gtasa_samp_game_texture/png/vgesvhouse01.sw_wallbrick_06.png
+venbuildwh_law2,vgesvhouse01.txd,128,128,P,9215,c3201cb6dc9d718cda39556425be453e11b1f797f4ac9a9531906ef2900c8f5c,https://files.prineside.com/gtasa_samp_game_texture/png/vgesvhouse01.venbuildwh_law2.png
