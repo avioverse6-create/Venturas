@@ -26,6 +26,26 @@ protected:
     void Turn(float Value);
     void LookUp(float Value);
 private:
+    UPROPERTY(VisibleAnywhere, Category="Visual")
+    class UStaticMeshComponent* BodyTorso;
+    UPROPERTY(VisibleAnywhere, Category="Visual")
+    class UStaticMeshComponent* BodyHead;
+    UPROPERTY(VisibleAnywhere, Category="Visual")
+    class UStaticMeshComponent* BodyHair;
+    UPROPERTY(VisibleAnywhere, Category="Visual")
+    class UStaticMeshComponent* BodyNeck;
+    UPROPERTY(VisibleAnywhere, Category="Visual")
+    class UStaticMeshComponent* LeftArm;
+    UPROPERTY(VisibleAnywhere, Category="Visual")
+    class UStaticMeshComponent* RightArm;
+    UPROPERTY(VisibleAnywhere, Category="Visual")
+    class UStaticMeshComponent* LeftLeg;
+    UPROPERTY(VisibleAnywhere, Category="Visual")
+    class UStaticMeshComponent* RightLeg;
+    UPROPERTY(VisibleAnywhere, Category="Visual")
+    class UStaticMeshComponent* LeftShoe;
+    UPROPERTY(VisibleAnywhere, Category="Visual")
+    class UStaticMeshComponent* RightShoe;
     UPROPERTY(VisibleAnywhere, Category="Camera")
     class USpringArmComponent* CameraBoom;
     UPROPERTY(VisibleAnywhere, Category="Camera")
