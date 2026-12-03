@@ -1,4 +1,6 @@
 name: Android APK
+permissions:
+  contents: write
 on:
   workflow_dispatch:
   push:
@@ -239,3 +241,11 @@ jobs:
 # Re-run HAnim palette mapping diagnostics.
 
 # Rebuild after correcting animation matrix storage order.
+
+      - name: Publish direct APK download
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: venturas-debug-${{ github.run_number }}
+          name: Venturas Android debug build ${{ github.run_number }}
+          prerelease: true
+          files: app/build/outputs/apk/debug/app-debug.apk
