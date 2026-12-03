@@ -275,11 +275,11 @@ bool init(Renderer&r,ANativeWindow*window){
  glEnableVertexAttribArray(1);glVertexAttribPointer(1,2,GL_FLOAT,GL_FALSE,sizeof(Vertex),reinterpret_cast<void*>(4*sizeof(float)));glEnableVertexAttribArray(2);glVertexAttribPointer(2,4,GL_FLOAT,GL_FALSE,20,nullptr);glEnableVertexAttribArray(3);glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,20,reinterpret_cast<void*>(4*sizeof(float)));
  glEnable(GL_DEPTH_TEST);glEnable(GL_BLEND);glBlendFunc(GL_SRC_ALPHA,GL_ONE_MINUS_SRC_ALPHA);
  r.city.generateMediumDistrict();
- int loaded=0;for(size_t i=0;i<r.textures.size();++i)if(loadTexture(r,i))++loaded;
- loadSkyTexture(r);loadCJParts(r);loadStaticObject(r,"objects/house",{16.0f,0.0f,22.0f},0.0f);loadStaticObject(r,"objects/tower",{-18.0f,0.0f,30.0f},0.0f);if(r.cjModelLoaded&&!loadCJTransform(r)){r.cjModelLoaded=false;LOGE("CJ rendering disabled: normalization metadata is invalid");}loadCJAnimations(r);if(r.cjModelLoaded&&!r.cjAnimationsLoaded){LOGE("CJ bind-pose test mode: animations unavailable; rendering source mesh without skinning");}loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
+ // Legacy SA world textures, blockout props and animation clips are not loaded.
+ loadSkyTexture(r);loadCJParts(r);if(r.cjModelLoaded&&!loadCJTransform(r)){r.cjModelLoaded=false;LOGE("Character rendering disabled: normalization metadata is invalid");}loadHudSprite(r,"hud/radardisc.png",r.hudRadarTexture);loadHudSprite(r,"hud/fist.png",r.hudFistTexture);loadHudSprite(r,"hud/radar_north.png",r.hudNorthTexture);
  for(int id=0;id<=18;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
  for(int id=22;id<=48;++id){char path[64];std::snprintf(path,sizeof(path),"hud/weapons/%d.png",id);loadHudSprite(r,path,r.weaponTextures[id]);}
- LOGE("SA-MP texture count loaded: %d/13",loaded);
+ LOGE("Legacy world textures skipped; awaiting VCS2OMP import.");
  return true;
 }
 int textureIndex(const std::string&slot){for(size_t i=0;i<kSampTextureCatalog.size();++i)if(kSampTextureCatalog[i].name==slot)return static_cast<int>(i);return -1;}
@@ -396,7 +396,7 @@ void bindVertexBuffer(Renderer&r,GLuint buffer){
 void buildWorld(Renderer&r){
  std::array<std::vector<Vertex>,kSampTextureCatalog.size()> batches;
  const int groundIndex=textureIndex("des_dirt2blend");
- if(groundIndex>=0)plane(batches[static_cast<size_t>(groundIndex)],56.0f,-0.14f,42.0f,900.0f,900.0f,120,120);
+ // Legacy blockout ground removed; no substitute primitive is generated.
  for(const auto&e:r.city.elements()){
   int ti=textureIndex(e.materialSlot);if(ti<0)continue;
   auto&out=batches[static_cast<size_t>(ti)];float x=e.center.x,y=e.center.y,z=e.center.z,sx=e.size.x,sy=e.size.y,sz=e.size.z;
@@ -447,9 +447,7 @@ void render(Renderer&r){
  const float moveC=std::cos(r.cameraYaw),moveS=std::sin(r.cameraYaw);
  JoystickInput move{r.joyX*moveC+r.joyY*moveS,-r.joyX*moveS+r.joyY*moveC,r.sprint};
  r.controller.update(r.player,move,static_cast<float>(dt),r.city.collision());
- if(r.player.animation!=r.lastCJAnimation){r.animationClock=0.0;r.lastCJAnimation=r.player.animation;}else r.animationClock+=dt;
- const bool playerMoving=r.player.animation!=PlayerAnimation::IdleLook;
- if(playerMoving){r.footstepTimer+=dt;if(r.footstepTimer>=0.43){r.footstepTimer=0.0;if(r.activity&&r.activity->vm){JavaVM*vm=r.activity->vm;JNIEnv*env=nullptr;bool attached=false;jint state=vm->GetEnv(reinterpret_cast<void**>(&env),JNI_VERSION_1_6);if(state==JNI_EDETACHED&&vm->AttachCurrentThread(&env,nullptr)==JNI_OK)attached=true;if(env){jclass cls=env->GetObjectClass(r.activity->clazz);if(cls){jmethodID method=env->GetMethodID(cls,"playFootstep","(Z)V");if(method)env->CallVoidMethod(r.activity->clazz,method,JNI_FALSE);env->DeleteLocalRef(cls);}if(env->ExceptionCheck())env->ExceptionClear();}if(attached)vm->DetachCurrentThread();}}}else r.footstepTimer=0.0;
+ // Animation clocks and animation-triggered footstep callbacks are disabled; the character stays in bind pose.
  r.hud.health=std::clamp(r.player.health,0.0f,100.0f);
  r.hud.armour=std::clamp(r.player.armour,0.0f,100.0f);
  r.hud.dollars=r.player.dollars;
@@ -489,11 +487,8 @@ void render(Renderer&r){
   glUniform3f(r.modelPositionLoc,r.player.position.x,0.02f,r.player.position.z);
   glUniform1f(r.modelYawLoc,r.player.yawRadians);glUniform1f(r.modelScaleLoc,r.cjModelScale);glUniform3f(r.modelOffsetLoc,r.cjOffsetX,r.cjOffsetY,r.cjOffsetZ);
   glUniform1i(r.useTexLoc,1);glUniform4f(r.colorLoc,1,1,1,1);
-  const AnimationClip* activeClip=r.cjAnimationsLoaded?chooseCJClip(r):nullptr;
-  bool animateCJ=activeClip!=nullptr&&!r.cjParts.empty();
-  if(animateCJ)for(const auto&part:r.cjParts)if(!part.skinVbo||!uploadCJPalette(r,part,activeClip)){animateCJ=false;break;}
   for(const auto&part:r.cjParts){
-   const bool animated=animateCJ&&uploadCJPalette(r,part,activeClip);
+   const bool animated=false;
    glUniform1i(glGetUniformLocation(r.program,"useSkinning"),animated?1:0);
    bindVertexBuffer(r,part.vbo);
    if(animated){glBindBuffer(GL_ARRAY_BUFFER,part.skinVbo);glEnableVertexAttribArray(2);glVertexAttribPointer(2,4,GL_UNSIGNED_BYTE,GL_FALSE,20,nullptr);glEnableVertexAttribArray(3);glVertexAttribPointer(3,4,GL_FLOAT,GL_FALSE,20,reinterpret_cast<void*>(4));}
@@ -651,7 +646,10 @@ int32_t input(android_app*app,AInputEvent*e){
    const float inv=1.0f/std::max(0.0001f,std::sqrt(dx*dx+dy*dy));
    r->joyX=dx*inv*response;r->joyY=-dy*inv*response;}
   int ci=findIndex(r->cameraPointer);
-  if(ci>=0){float x=AMotionEvent_getX(e,ci),y=AMotionEvent_getY(e,ci);r->cameraYaw-=(x-r->cameraLastX)*0.006f;r->cameraPitch=std::clamp(r->cameraPitch-(y-r->cameraLastY)*0.003f,-0.35f,0.75f);r->cameraLastX=x;r->cameraLastY=y;}
+  if(ci>=0){float x=AMotionEvent_getX(e,ci),y=AMotionEvent_getY(e,ci);const float yawSensitivity=6.2831853f/std::max(1,r->width)*1.10f;
+   const float pitchSensitivity=3.1415927f/std::max(1,r->height)*0.85f;
+   r->cameraYawTarget-=(x-r->cameraLastX)*yawSensitivity;
+   r->cameraPitchTarget=std::clamp(r->cameraPitchTarget-(y-r->cameraLastY)*pitchSensitivity,-0.35f,0.75f);r->cameraLastX=x;r->cameraLastY=y;}
   return 1;
  }
  if(masked==AMOTION_EVENT_ACTION_POINTER_UP||masked==AMOTION_EVENT_ACTION_UP||masked==AMOTION_EVENT_ACTION_CANCEL){
