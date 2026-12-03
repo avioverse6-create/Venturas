@@ -76,7 +76,7 @@ def main(root: Path, out: Path) -> None:
     if part_id == 0:
         raise SystemExit("DFF contained no triangle meshes")
     (out / "source.txt").write_text(
-        f"Source archive: Default Cutscene and Ped CJ Model\nDFF: {dff_path.name}\nTXD: {txd_path.name}\n"
+        f"Source archive: Default Cutscene and Ped CJ Model\nSource page: https://www.gtainside.com/sanandreas/skins/188366-default-cutscene-and-ped-cj-model/\nDFF: {dff_path.name}\nTXD: {txd_path.name}\n"
         f"RenderWare meshes: {part_id}\nOriginal model skeleton: {len(model.get_hanim_bones())} HAnim bones\n",
         encoding="utf-8")
     print(f"Converted {dff_path.name}: {part_id} textured mesh parts, {len(model.get_hanim_bones())} skeleton bones")
