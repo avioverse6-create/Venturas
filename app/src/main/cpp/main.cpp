@@ -124,8 +124,11 @@ bool loadCJAnimations(Renderer&r){
   const size_t bytes=static_cast<size_t>(clip.frameCount)*frameBytes;
   if(bytes>static_cast<size_t>(data.data()+data.size()-p))return false;
   clip.matrices.resize(static_cast<size_t>(clip.frameCount)*64u*16u);
-  std::memcpy(clip.matrices.data(),p,bytes);p+=bytes;r.cjAnimations.push_back(std::move(clip));
+  std::memcpy(clip.matrices.data(),p,bytes);p+=bytes;
+  if(!std::all_of(clip.matrices.begin(),clip.matrices.end(),[](float v){return std::isfinite(v);})){LOGE("Non-finite matrix in GTA clip %s",name);return false;}
+  r.cjAnimations.push_back(std::move(clip));
  }
+ if(p!=data.data()+data.size()){LOGE("Unexpected trailing bytes in baked GTA animation bundle");return false;}
  auto hasClip=[&](const char* wanted){for(const auto& clip:r.cjAnimations){if(clip.name.size()!=std::strlen(wanted))continue;bool same=true;for(size_t i=0;i<clip.name.size();++i)if(std::toupper(static_cast<unsigned char>(clip.name[i]))!=std::toupper(static_cast<unsigned char>(wanted[i]))){same=false;break;}if(same)return true;}return false;};
  r.cjAnimationsLoaded=hasClip("IDLE_STANCE")&&hasClip("WALK_player")&&hasClip("RUN_player");
  if(!r.cjAnimationsLoaded){r.cjAnimations.clear();LOGE("Baked animation bundle must contain idle, walk and run clips");return false;}
