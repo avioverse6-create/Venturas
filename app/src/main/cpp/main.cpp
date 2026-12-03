@@ -90,7 +90,7 @@ bool init(Renderer&r,ANativeWindow*window){
  if(r.context==EGL_NO_CONTEXT||r.surface==EGL_NO_SURFACE||!eglMakeCurrent(r.display,r.surface,r.surface,r.context))return false;
  eglQuerySurface(r.display,r.surface,EGL_WIDTH,&r.width);eglQuerySurface(r.display,r.surface,EGL_HEIGHT,&r.height);
  const char* vs="#version 300 es\nlayout(location=0)in vec4 p;layout(location=1)in vec2 uvIn;uniform int screenSpace;uniform vec3 cameraPosition;uniform vec3 cameraRight;uniform vec3 cameraUp;uniform vec3 cameraForward;uniform float viewAspect;out vec2 uv;void main(){if(screenSpace==1){gl_Position=p;}else{vec3 d=p.xyz-cameraPosition;float z=dot(d,cameraForward);float x=dot(d,cameraRight)/(0.7002*viewAspect);float y=dot(d,cameraUp)/0.7002;float clipZ=((180.0+0.15)/(180.0-0.15))*z-(2.0*180.0*0.15/(180.0-0.15));gl_Position=vec4(x,y,clipZ,z);}uv=uvIn;}";
- const char* fs="#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform int useSky;uniform vec4 tint;uniform vec3 skyRight;uniform vec3 skyUp;uniform vec3 skyForward;uniform float skyAspect;out vec4 outColor;void main(){if(useSky==1){vec2 ndc=uv*2.0-1.0;vec3 d=normalize(skyForward+skyRight*ndc.x*0.7002*skyAspect+skyUp*ndc.y*0.7002);float lon=atan(d.x,d.z);float lat=asin(clamp(d.y,-1.0,1.0));float skyV=0.5-lat/3.14159265;vec2 suv=vec2(lon/6.28318530718+0.5,skyV);outColor=texture(tex,suv);}else{outColor=useTex==1?texture(tex,uv)*tint:tint;}}";
+ const char* fs="#version 300 es\nprecision highp float;in vec2 uv;uniform sampler2D tex;uniform int useTex;uniform int useSky;uniform vec4 tint;uniform vec3 skyRight;uniform vec3 skyUp;uniform vec3 skyForward;uniform float skyAspect;out vec4 outColor;void main(){if(useSky==1){vec2 ndc=uv*2.0-1.0;vec3 d=normalize(skyForward+skyRight*ndc.x*0.7002*skyAspect+skyUp*ndc.y*0.7002);float lon=atan(d.x,d.z);float lat=asin(clamp(d.y,-1.0,1.0));float skyV=clamp(0.5-lat/3.14159265,0.035,0.965);vec2 suv=vec2(lon/6.28318530718+0.5,skyV);outColor=texture(tex,suv);}else{outColor=useTex==1?texture(tex,uv)*tint:tint;}}";
  GLuint v=shader(GL_VERTEX_SHADER,vs),f=shader(GL_FRAGMENT_SHADER,fs);r.program=glCreateProgram();glAttachShader(r.program,v);glAttachShader(r.program,f);glLinkProgram(r.program);glDeleteShader(v);glDeleteShader(f);
  GLint linked=0;glGetProgramiv(r.program,GL_LINK_STATUS,&linked);if(!linked){LOGE("program link failed");return false;}
  r.texLoc=glGetUniformLocation(r.program,"tex");r.useTexLoc=glGetUniformLocation(r.program,"useTex");r.colorLoc=glGetUniformLocation(r.program,"tint");r.useSkyLoc=glGetUniformLocation(r.program,"useSky");r.skyRightLoc=glGetUniformLocation(r.program,"skyRight");r.skyUpLoc=glGetUniformLocation(r.program,"skyUp");r.skyForwardLoc=glGetUniformLocation(r.program,"skyForward");r.skyAspectLoc=glGetUniformLocation(r.program,"skyAspect");r.screenSpaceLoc=glGetUniformLocation(r.program,"screenSpace");r.cameraPosLoc=glGetUniformLocation(r.program,"cameraPosition");r.cameraRightLoc=glGetUniformLocation(r.program,"cameraRight");r.cameraUpLoc=glGetUniformLocation(r.program,"cameraUp");r.cameraForwardLoc=glGetUniformLocation(r.program,"cameraForward");r.viewAspectLoc=glGetUniformLocation(r.program,"viewAspect");
@@ -111,9 +111,16 @@ void quad(std::vector<Vertex>&o,V3 a,V3 b,V3 c,V3 d,float repeatU=1,float repeat
  put(a,0,0);put(c,repeatU,repeatV);put(d,0,repeatV);
 }
 void plane(std::vector<Vertex>&o,float x,float y,float z,float sx,float sz,float repeatU=1.0f,float repeatV=1.0f){
- const float u=repeatU>0.0f?repeatU:std::max(1.0f,sx/4);const float v=repeatV>0.0f?repeatV:std::max(1.0f,sz/4);
- quad(o,{x-sx/2,y,z-sz/2},{x+sx/2,y,z-sz/2},{x+sx/2,y,z+sz/2},{x-sx/2,y,z+sz/2},u,v);
+ const float ru=repeatU>0.0f?repeatU:std::max(1.0f,sx/4);
+ const float rv=repeatV>0.0f?repeatV:std::max(1.0f,sz/4);
+ const float pu=sx/ru,pv=sz/rv;
+ const float x0=x-sx*.5f,x1=x+sx*.5f,z0=z-sz*.5f,z1=z+sz*.5f;
+ auto put=[&](V3 p,float u,float v){o.push_back({p.x,p.y,p.z,1,u,v});};
+ // Absolute world-space UVs keep the material fixed to the map and continuous across segments.
+ put({x0,y,z0},x0/pu,z0/pv);put({x1,y,z0},x1/pu,z0/pv);put({x1,y,z1},x1/pu,z1/pv);
+ put({x0,y,z0},x0/pu,z0/pv);put({x1,y,z1},x1/pu,z1/pv);put({x0,y,z1},x0/pu,z1/pv);
 }
+
 void box(std::vector<Vertex>&o,float x,float y,float z,float sx,float sy,float sz){
  float x0=x-sx/2,x1=x+sx/2,y0=y,y1=y+sy,z0=z-sz/2,z1=z+sz/2; float tx=std::max(1.0f,sx/4.0f),ty=std::max(1.0f,sy/4.0f),tz=std::max(1.0f,sz/4.0f);
  quad(o,{x0,y1,z1},{x1,y1,z1},{x1,y1,z0},{x0,y1,z0},tx,tz);
@@ -123,13 +130,22 @@ void box(std::vector<Vertex>&o,float x,float y,float z,float sx,float sy,float s
  quad(o,{x1,y0,z0},{x1,y0,z1},{x1,y1,z1},{x1,y1,z0},tz,ty);
 }
 void treeCross(std::vector<Vertex>&o,float x,float y,float z,float width,float height){
- const float w=width*0.5f,h=height;
- // Three intersecting leaf planes make a volumetric crown instead of a flat billboard.
- quad(o,{x-w,y,z},{x+w,y,z},{x+w,y+h,z},{x-w,y+h,z});
- quad(o,{x,y,z-w},{x,y,z+w},{x,y+h,z+w},{x,y+h,z-w});
- const float d=w*0.70710678f;
- quad(o,{x-d,y,z-d},{x+d,y,z+d},{x+d,y+h,z+d},{x-d,y+h,z-d});
+ // Six differently oriented leaf sheets create a fuller, irregular 3-D crown.
+ const float w=width*.5f,h=height;
+ for(int k=0;k<4;++k){
+  const float a=0.785398163f*k+0.19f;
+  const float dx=std::cos(a)*w,dz=std::sin(a)*w;
+  const float lift=(k%2?0.10f:0.0f)*h;
+  quad(o,{x-dx,y+lift,z-dz},{x+dx,y+lift,z+dz},
+         {x+dx*.92f,y+h,z+dz*.92f},{x-dx*.92f,y+h,z-dz*.92f});
+ }
+ // Layered horizontal foliage softens the flat billboard silhouette.
+ quad(o,{x-w*.72f,y+h*.34f,z-w*.72f},{x+w*.72f,y+h*.34f,z-w*.72f},
+        {x+w*.72f,y+h*.34f,z+w*.72f},{x-w*.72f,y+h*.34f,z+w*.72f});
+ quad(o,{x-w*.48f,y+h*.78f,z-w*.48f},{x+w*.48f,y+h*.78f,z-w*.48f},
+        {x+w*.48f,y+h*.78f,z+w*.48f},{x-w*.48f,y+h*.78f,z+w*.48f});
 }
+
 void branchMesh(std::vector<Vertex>&o,V3 a,V3 b,float radius){
  V3 axis=norm(sub(b,a));V3 ref=std::fabs(axis.y)<0.88f?V3{0,1,0}:V3{1,0,0};
  V3 side=norm(cross(axis,ref)),up=norm(cross(axis,side));
@@ -144,24 +160,36 @@ void branchMesh(std::vector<Vertex>&o,V3 a,V3 b,float radius){
  }
 }
 void mountainRange(std::vector<Vertex>&o,float cx,float cz,float length,float peak,float depth,int seed){
- constexpr int nx=44,nz=18;
+ constexpr int nx=96,nz=34;
  auto point=[&](int ix,int iz){
-  float u=static_cast<float>(ix)/nx,v=static_cast<float>(iz)/nz;
-  float along=(u-.5f)*length,across=(v-.5f)*depth;
-  float envelope=std::exp(-(across*across)/(depth*depth*.105f));
-  float ridge=peak*(.60f+.19f*std::sin(u*13.7f+seed)+.13f*std::sin(u*29.1f+seed*2)+.08f*std::cos(u*47.3f+seed*3));
-  float crags=2.8f*std::sin(u*36.0f+v*21.0f+seed)+1.3f*std::cos(u*71.0f-v*33.0f+seed);
-  float y=-.10f+std::max(0.0f,envelope*(ridge+crags));
+  const float u=static_cast<float>(ix)/nx,v=static_cast<float>(iz)/nz;
+  const float along=(u-.5f)*length,across=(v-.5f)*depth;
+  const float side=std::fabs(across)/(depth*.5f);
+  const float envelope=std::pow(std::max(0.0f,1.0f-side),1.45f);
+  // Several independent summits and saddles, not one smooth circular mound.
+  float peaks=0.0f;
+  for(int p=0;p<5;++p){
+   const float center=.09f+p*.205f+.025f*std::sin(seed*1.7f+p*2.1f);
+   const float width=.075f+.025f*(.5f+.5f*std::sin(seed+p*3.4f));
+   const float q=(u-center)/width;
+   const float summit=std::exp(-q*q*1.35f)*(0.58f+.42f*std::sin(seed*2.7f+p*4.1f)*.5f+.21f);
+   peaks=std::max(peaks,summit);
+  }
+  const float ridge=peak*(.12f+.88f*peaks);
+  const float crags=(std::sin(u*91.0f+v*47.0f+seed)*2.1f+
+                     std::sin(u*173.0f-v*83.0f+seed*3)*1.0f+
+                     std::cos(u*39.0f+v*119.0f+seed*7)*1.4f);
+  const float terraces=std::sin(u*17.0f+seed)*1.8f+std::cos(v*13.0f+seed)*1.1f;
+  const float y=-.12f+std::max(0.0f,envelope*(ridge+crags+terraces));
   return V3{cx+along,y,cz+across};
  };
  for(int z=0;z<nz;++z)for(int x=0;x<nx;++x){
-  V3 a=point(x,z),b=point(x+1,z),c=point(x+1,z+1),d=point(x,z+1);
-  auto put=[&](V3 p,float u,float v){o.push_back({p.x,p.y,p.z,1,u,v});};
-  float u0=static_cast<float>(x)/nx*length/18.0f,u1=static_cast<float>(x+1)/nx*length/18.0f;
-  float v0=static_cast<float>(z)/nz*depth/18.0f,v1=static_cast<float>(z+1)/nz*depth/18.0f;
-  put(a,u0,v0);put(b,u1,v0);put(c,u1,v1);put(a,u0,v0);put(c,u1,v1);put(d,u0,v1);
+  const V3 a=point(x,z),b=point(x+1,z),c=point(x+1,z+1),d=point(x,z+1);
+  auto put=[&](V3 p){o.push_back({p.x,p.y,p.z,1,p.x/19.0f,p.z/19.0f});};
+  put(a);put(b);put(c);put(a);put(c);put(d);
  }
 }
+
 void bindVertexBuffer(Renderer&r,GLuint buffer){
  glBindBuffer(GL_ARRAY_BUFFER,buffer);
  glVertexAttribPointer(0,4,GL_FLOAT,GL_FALSE,sizeof(Vertex),nullptr);
@@ -221,7 +249,7 @@ void render(Renderer&r){
  const float cy=std::cos(r.cameraYaw), sy=std::sin(r.cameraYaw);
  V3 target{r.player.position.x,1.25f,r.player.position.z};
  V3 cam{target.x-sy*4.2f, target.y+1.45f+r.cameraPitch*3.2f,target.z-cy*4.2f};
- V3 forward=norm(sub(target,cam)),right=norm(cross(forward,{0,1,0})),up=norm(cross(right,forward));
+ V3 forward=norm(sub(target,cam)),right=norm(cross({0,1,0},forward)),up=norm(cross(forward,right));
  float aspect=static_cast<float>(r.width)/std::max(1,r.height);
  if(!r.worldBuilt)buildWorld(r);
  // Stylized third-person player: torso, head, legs and arms, with animation sway.
